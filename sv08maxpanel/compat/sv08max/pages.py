@@ -16,7 +16,10 @@ class Page(IntEnum):
     MAIN = 10
     PRINTING = 21
     OPERATE = 22
+    FILAMENT_ERROR = 24
     IF_STOP = 32
+    STOPPING = 33
+    PRINT_FINISH = 36
     PRINT_FILAMENT = 78
     PAUSE_TIP = 84
     FILAMENT = 40
@@ -68,6 +71,15 @@ class FilamentToolsWidget(IntEnum):
     LONG_RETRACT = 7
 
 
+class FilamentErrorWidget(IntEnum):
+    CONFIRM = 0
+
+
+class FinishWidget(IntEnum):
+    REPRINT = 1
+    DONE = 2
+
+
 class MoveWidget(IntEnum):
     STEP_1 = 0
     STEP_5 = 1
@@ -100,6 +112,8 @@ _WIDGETS = {
     Page.MOVE: MoveWidget,
     Page.MOVE_ERROR: MoveErrorWidget,
     Page.FILAMENT: FilamentToolsWidget,
+    Page.PRINT_FINISH: FinishWidget,
+    Page.FILAMENT_ERROR: FilamentErrorWidget,
 }
 
 

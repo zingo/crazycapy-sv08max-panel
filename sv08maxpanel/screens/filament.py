@@ -38,6 +38,7 @@ class FilamentScreen(BaseScreen):
                 self.state.messages.warning(
                     "Buffer disabled in macros; long unload unavailable",
                     "Filament",
+                    timeout=5.0,
                 )
             return True
         return False

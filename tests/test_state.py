@@ -175,6 +175,20 @@ class StateTests(unittest.TestCase):
         self.assertEqual(state.messages.current.severity, "error")
         self.assertEqual(state.messages.current.text, "heater error")
 
+    def test_demon_bed_checker_warnings_are_short_info(self):
+        for text in (
+            "⚠️ BED_CHECKER: Probing ref_point first attempt!",
+            "🚫 BED_CHECKER: Tolerance chain broken, retrying...",
+            "⏳ BED_CHECKER: Extra initial wait of 5 minutes",
+        ):
+            state = PrinterState()
+            state.apply_gcode_response(f"!! {text}")
+            self.assertEqual(state.messages.current.severity, "info")
+            self.assertEqual(state.messages.current.source, "Demon")
+            expires = state.messages.current.expires_at
+            self.assertTrue(state.messages.tick(expires + 0.1))
+            self.assertIsNone(state.messages.current)
+
     def test_success_respond_error_is_info(self):
         state = PrinterState()
         state.apply_gcode_response("!! ✅ NEVERMORE FAN ENABLED!")
@@ -203,6 +217,39 @@ class StateTests(unittest.TestCase):
         self.assertEqual(state.messages.current.severity, "error")
         state.klippy_ready()
         self.assertIsNone(state.messages.current)
+
+    def test_filament_sensor_errors(self):
+        state = PrinterState()
+        state.apply_status(
+            {
+                "print_stats": {"state": "printing"},
+                "filament_switch_sensor added_switch": {
+                    "enabled": True,
+                    "filament_detected": False,
+                },
+            }
+        )
+        self.assertEqual(state.filament_error, "switch")
+
+        state = PrinterState()
+        state.apply_status(
+            {
+                "print_stats": {"state": "printing"},
+                "filament_motion_sensor added_encoder": {
+                    "enabled": True,
+                    "filament_detected": False,
+                },
+            }
+        )
+        self.assertEqual(state.filament_error, "encoder")
+
+    def test_print_layers(self):
+        state = PrinterState()
+        state.apply_status(
+            {"print_stats": {"info": {"current_layer": 12, "total_layer": 298}}}
+        )
+        self.assertEqual(state.layer_current, 12)
+        self.assertEqual(state.layer_total, 298)
 
     def test_print_error_message(self):
         state = PrinterState()

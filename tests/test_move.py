@@ -3,7 +3,7 @@ import unittest
 from sv08maxpanel.compat.sv08max.pages import MainWidget, MoveWidget, Page
 from sv08maxpanel.config import UiConfig
 from sv08maxpanel.moonraker.state import PrinterState
-from sv08maxpanel.screens.filament import FilamentToolsScreen
+from sv08maxpanel.screens.filament import FilamentScreen, FilamentToolsScreen
 from sv08maxpanel.screens.homing import HomingScreen
 from sv08maxpanel.screens.main import MainScreen
 from sv08maxpanel.screens.move import MoveScreen
@@ -99,6 +99,23 @@ class MoveTests(unittest.TestCase):
         self.state.has_long_unload = True
         self.assertTrue(screen.handle_component(7, self.ctx))
         self.assertEqual(self.ctx.gcode, ["BUFFER_LONG_UNLOAD_FILAMENT"])
+
+    def test_filament_pages_send_same_commands(self):
+        self.state.has_long_unload = True
+        results = []
+        for screen in (
+            FilamentScreen(self.panel, self.state),
+            FilamentToolsScreen(self.panel, self.state),
+        ):
+            ctx = FakeContext()
+            for widget in (5, 6, 7):
+                self.assertTrue(screen.handle_component(widget, ctx))
+            results.append(ctx.gcode)
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(
+            results[0],
+            ["LOAD_FILAMENT", "UNLOAD_FILAMENT", "BUFFER_LONG_UNLOAD_FILAMENT"],
+        )
 
     def test_filament_tools_actions_and_navigation(self):
         screen = FilamentToolsScreen()

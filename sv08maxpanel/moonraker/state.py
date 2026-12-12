@@ -43,7 +43,12 @@ class PrinterState:
     messages: MessageCenter = field(default_factory=MessageCenter)
     display_message: str = ""
     total_duration: float = 0.0
+    estimated_total: float = 0.0
     filament_used: float = 0.0
+    layer_current: int = 0
+    layer_total: int = 0
+    filament_sensors: Dict[str, Tuple[bool, bool]] = field(default_factory=dict)
+    filament_error: str = ""
     is_paused: bool = False
     idle_state: str = ""
     fake_print: bool = False
@@ -94,6 +99,14 @@ class PrinterState:
             return
         if line.startswith("!!"):
             payload = line[2:].strip()
+            if "BED_CHECKER" in payload.upper() or "BED CHECKER" in payload.upper():
+                self.messages.info(
+                    payload,
+                    "Demon",
+                    timeout=5.0,
+                    long_timeout=5.0,
+                )
+                return
             severity = _response_severity(payload)
             if severity == "info":
                 self.messages.info(payload, "Klipper")
@@ -204,6 +217,12 @@ class PrinterState:
         for name, value in status.items():
             if not isinstance(value, dict):
                 continue
+            if name.startswith(("filament_switch_sensor ", "filament_motion_sensor ")):
+                enabled, detected = self.filament_sensors.get(name, (False, True))
+                self.filament_sensors[name] = (
+                    bool(value.get("enabled", enabled)),
+                    bool(value.get("filament_detected", detected)),
+                )
             if name == "fan" or name.startswith("fan_generic "):
                 if "speed" in value:
                     self.fans[name] = _number(value["speed"])
@@ -271,6 +290,10 @@ class PrinterState:
                 self.total_duration = _number(print_stats["total_duration"])
             if "filament_used" in print_stats:
                 self.filament_used = _number(print_stats["filament_used"])
+            info = print_stats.get("info")
+            if isinstance(info, dict):
+                self.layer_current = int(_number(info.get("current_layer", self.layer_current)))
+                self.layer_total = int(_number(info.get("total_layer", self.layer_total)))
 
         pause = status.get("pause_resume")
         if isinstance(pause, dict):
@@ -297,6 +320,16 @@ class PrinterState:
                     )
                 except (TypeError, ValueError):
                     pass
+
+        if self.print_state == "printing" and not self.filament_error:
+            for sensor, (enabled, detected) in self.filament_sensors.items():
+                if enabled and not detected:
+                    self.filament_error = (
+                        "encoder"
+                        if sensor.startswith("filament_motion_sensor ")
+                        else "switch"
+                    )
+                    break
 
         if self.fake_print:
             self.print_state = "paused" if self.fake_paused else "printing"

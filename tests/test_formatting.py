@@ -5,6 +5,7 @@ from sv08maxpanel.formatting import (
     format_duration_compact,
     format_filament,
     format_remaining,
+    is_layer_message,
 )
 
 
@@ -22,6 +23,11 @@ class FormattingTests(unittest.TestCase):
     def test_remaining(self):
         self.assertEqual(format_remaining(100.0, 40.0), "1m 00s")
         self.assertEqual(format_remaining(10.0, 20.0), "0s")
+
+    def test_layer_message(self):
+        self.assertTrue(is_layer_message("Layer 3/298 : Elegoo PLA"))
+        self.assertTrue(is_layer_message(" layer 1/2"))
+        self.assertFalse(is_layer_message("BED_CHECKER: layer change"))
 
     def test_filament(self):
         self.assertEqual(format_filament(500), "500 mm")

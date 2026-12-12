@@ -55,6 +55,13 @@ class MessageCenterTests(unittest.TestCase):
         self.assertTrue(center.tick(15.0))
         self.assertIsNone(center.current)
 
+    def test_warning_can_timeout(self):
+        center = MessageCenter()
+        center.warning("Buffer unavailable", timeout=5.0, now=10.0)
+        self.assertFalse(center.tick(14.0))
+        self.assertTrue(center.tick(15.0))
+        self.assertIsNone(center.current)
+
     def test_sticky_errors_do_not_auto_dismiss(self):
         center = MessageCenter(error_auto_dismiss_sec=5)
         center.error("Klipper shutdown", now=10.0, sticky=True)

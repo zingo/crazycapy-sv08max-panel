@@ -6,6 +6,8 @@ import asyncio
 import itertools
 import json
 import logging
+import urllib.parse
+import urllib.request
 from typing import Any, Dict, Optional
 
 import websockets
@@ -36,13 +38,17 @@ IDENTIFY = {
 
 
 class MoonrakerClient:
-    def __init__(self, websocket_url: str, state: PrinterState) -> None:
+    def __init__(
+        self, websocket_url: str, state: PrinterState, http_url: str = ""
+    ) -> None:
         self.url = websocket_url
+        self.http_url = http_url.rstrip("/")
         self.state = state
         self._ws: Optional[Any] = None
         self._pending: Dict[int, asyncio.Future] = {}
         self._ids = itertools.count(1)
         self._send_lock = asyncio.Lock()
+        self._metadata_filename =""
 
     async def run(self) -> None:
         backoff = 1.0
@@ -96,6 +102,7 @@ class MoonrakerClient:
                 params = message.get("params") or []
                 if params and isinstance(params[0], dict):
                     self.state.apply_status(params[0])
+                    await self._fetch_metadata()
             elif method == "notify_gcode_response":
                 params = message.get("params") or []
                 if params and isinstance(params[0], str):
@@ -128,6 +135,28 @@ class MoonrakerClient:
                     self.state.apply_announcement_update(params[0])
             elif method == "notify_announcement_dismissed":
                 self.state.clear_announcement()
+
+    async def _fetch_metadata(self) -> None:
+        filename = self.state.filename
+        if not filename or filename == self._metadata_filename:
+            return
+        self._metadata_filename = filename
+        if not self.http_url:
+            return
+        url = (
+            f"{self.http_url}/server/files/metadata?"
+            + urllib.parse.urlencode({"filename": filename})
+        )
+        try:
+            loop = asyncio.get_running_loop()
+            payload = await loop.run_in_executor(None, _read_json, url)
+            result = payload.get("result") or {}
+            estimated = result.get("estimated_time")
+            if estimated is not None:
+                self.state.estimated_total = float(estimated)
+                log.debug("moonraker: estimated total %.1fs", self.state.estimated_total)
+        except Exception as exc:
+            log.debug("moonraker: metadata unavailable for %s: %s", filename, exc)
 
     async def _request(
         self, method: str, params: Optional[dict] = None, timeout: float = 10.0
@@ -185,6 +214,11 @@ class MoonrakerClient:
         )
 
         objects = {name: None for name in DESIRED_OBJECTS if name in available}
+        for sensor in sorted(available):
+            if sensor.startswith(
+                ("filament_switch_sensor ", "filament_motion_sensor ")
+            ):
+                objects[sensor] = None
         objects.update({name: None for name in self.state.fan_objects})
         if self.state.led_object is not None:
             objects[self.state.led_object] = None
@@ -195,6 +229,7 @@ class MoonrakerClient:
         status = (response.get("result") or {}).get("status")
         if isinstance(status, dict):
             self.state.apply_status(status)
+            await self._fetch_metadata()
         log.info("moonraker: subscribed to %d objects", len(objects))
 
         try:
@@ -223,3 +258,8 @@ class MoonrakerClient:
             await self._request("printer.gcode.script", {"script": script})
         except Exception as exc:
             log.warning("moonraker: gcode failed (%s): %s", script, exc)
+
+
+def _read_json(url: str) -> dict:
+    with urllib.request.urlopen(url, timeout=5) as response:
+        return json.loads(response.read().decode("utf-8"))

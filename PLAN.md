@@ -1,6 +1,6 @@
 # SV08 Max Panel — Python client for the stock TJC screen
 
-**Status:** compatibility mode v1 (M0/M1/M2 complete; files, filament calibration, system/network and canvas milestones remain)
+**Status:** compatibility mode v1 (M0/M1/M2 complete, M2a printing-lifecycle follow-up pending; files, filament calibration, system/network and canvas milestones remain)
 **Target:** Sovol SV08 Max (SPI-XI host, Debian 11 Bullseye, aarch64)
 **Panel:** TJC4827X243_011C, 480×272, 16 MB flash, capacitive, `/dev/ttyS4` @ 115200 8N1
 **License:** MIT
@@ -692,6 +692,14 @@ implemented, including relative jog, home, motor release, and Z clamping.
   temperature pages.
 - Pause/resume/cancel, speed/flow/fan/Z-offset, jog/home/motors off.
 - Confirmation dialogs for destructive actions.
+
+### M2a — printing lifecycle follow-up (P0)
+- [x] Port page 36: print-finished summary (filename, duration, done/reprint).
+- [x] Port page 33: stopping progress while cancelling.
+- [x] Port page 24: filament error/runout safety page.
+- Port pages 23/25–31 only if the stock filament state machine is ported; the
+  current direct-macro flow bypasses them.
+- Pages 34/35 are not needed and are unused (the save-Z-offset branch is commented out; not applicable to Eddy).
 
 ### M3 — files / preview / job queue via stock pages (P1)
 - Port `TJC_PAGE_FILE_LIST`, `TJC_PAGE_PREVIEW`, timelapse list.

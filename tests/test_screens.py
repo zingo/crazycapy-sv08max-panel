@@ -6,11 +6,14 @@ from sv08maxpanel.moonraker.state import PrinterState
 from sv08maxpanel.panel.protocol import TERM
 from sv08maxpanel.screens.fan import FanScreen
 from sv08maxpanel.screens.filament import FilamentScreen
+from sv08maxpanel.screens.filament_error import FilamentErrorScreen
+from sv08maxpanel.screens.finish import FinishScreen
 from sv08maxpanel.screens.main import MainScreen
 from sv08maxpanel.screens.operate import OperateScreen
 from sv08maxpanel.screens.pause_tip import PauseTipScreen
 from sv08maxpanel.screens.printing import PrintingScreen
 from sv08maxpanel.screens.stop_confirm import StopConfirmScreen
+from sv08maxpanel.screens.stopping import StoppingScreen
 from sv08maxpanel.screens.widgets import TftWriter
 from sv08maxpanel.screens.wifi import WifiScreen
 
@@ -95,6 +98,7 @@ class ScreenTests(unittest.TestCase):
         state.filename = "part.gcode"
         state.print_duration = 60.0
         state.total_duration = 120.0
+        state.estimated_total = 120.0
         state.progress = 50.0
         state.print_speed = 600.0
         state.print_speed_factor = 1.0
@@ -112,6 +116,41 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(b'text15.txt="215"', sent)
         self.assertIn(b'extruder_temp.txt="210/"', sent)
         self.assertIn(b'extru_target.txt="215"', sent)
+
+    def test_printing_message_panel(self):
+        state = PrinterState()
+        screen = PrintingScreen(self.panel, state)
+        screen.show_message("Layer 3 of 100", "Klipper")
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"vis exp0,0", sent)
+        self.assertIn(b"fill 29,45,310,160", sent)
+        self.assertIn(b"Layer 3 of 100", sent)
+        screen.clear_message()
+        self.assertIn(b"vis exp0,1", b"".join(self.panel.sent))
+
+    def test_printing_layer_message_buffer_without_draw(self):
+        screen = PrintingScreen(self.panel, PrinterState())
+        screen.append_message("Layer 3/298 : PLA", "Display")
+        self.assertEqual(screen._message_lines, ["Display: Layer 3/298 : PLA"])
+        self.assertTrue(screen._redraw_message)
+        self.assertEqual(self.panel.sent, [])
+
+    def test_printing_message_survives_page_reentry(self):
+        state = PrinterState()
+        screen = PrintingScreen(self.panel, state)
+        screen.show_message("Persistent message", "Klipper")
+        screen.reset()
+        self.panel.sent.clear()
+        screen.update()
+        self.assertIn(b"Persistent message", b"".join(self.panel.sent))
+
+    def test_printing_layer_counter(self):
+        state = PrinterState()
+        state.layer_current = 12
+        state.layer_total = 298
+        screen = PrintingScreen(self.panel, state)
+        screen.update()
+        self.assertIn(b"12/298", b"".join(self.panel.sent))
 
     def test_printing_pause_stop(self):
         state = PrinterState()
@@ -176,8 +215,41 @@ class ScreenTests(unittest.TestCase):
         screen = StopConfirmScreen()
         self.assertTrue(screen.handle_component(0, self.ctx))
         self.assertEqual(self.ctx.gcode, ["CANCEL_PRINT"])
-        self.assertEqual(self.ctx.pages, [Page.MAIN])
+        self.assertEqual(self.ctx.pages, [Page.STOPPING])
         self.assertTrue(screen.handle_component(1, self.ctx))
+
+    def test_filament_error_messages(self):
+        state = PrinterState()
+        state.filament_error = "encoder"
+        state.print_state = "paused"
+        screen = FilamentErrorScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"Encoder sensor detected no filament movement", sent)
+        self.assertTrue(screen.handle_component(0, self.ctx))
+        self.assertEqual(state.filament_error, "")
+        self.assertEqual(self.ctx.pages, [Page.PRINTING])
+
+    def test_finish_summary_and_actions(self):
+        state = PrinterState()
+        state.filename = "part.gcode"
+        state.total_duration = 125.0
+        screen = FinishScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b't0.txt="part.gcode"', sent)
+        self.assertIn(b't1.txt="2m"', sent)
+        self.assertTrue(screen.handle_component(2, self.ctx))
+        self.assertTrue(screen.handle_component(1, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode, ['SDCARD_PRINT_FILE FILENAME="part.gcode"']
+        )
+        self.assertEqual(self.ctx.pages, [Page.MAIN, Page.PRINTING])
+
+    def test_stopping_page(self):
+        screen = StoppingScreen(self.panel)
+        screen.update()
+        self.assertIn(b"Stopping, please wait", b"".join(self.panel.sent))
 
     def test_printing_fan_hotspot(self):
         screen = PrintingScreen(self.panel, PrinterState())
