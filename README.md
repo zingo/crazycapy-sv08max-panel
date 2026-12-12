@@ -53,29 +53,34 @@ macros. Demon macros are supported but never required.
 
 **Printing lifecycle**
 
-- Print page keeps a scrolling Klipper message log in the wide left panel instead
-  of interrupting with a popup.
+- The printing page keeps a scrolling Klipper message log in the wide left
+  panel instead of interrupting with a popup.
 - The log keeps the last 32 wrapped lines and displays the latest 8.
-- Slicer `Layer n/total` messages are suppressed here; the fixed layer
-  counter shows them instead.
+- **Layer HUD:** shows `current/total` above the percent cell.
+- Slicer `Layer n/total` messages are suppressed from the log, so the layer HUD
+  remains the compact source for layer progress.
 - Its content survives popups, pause, stop, and returning to print page.
 - Shutdown/cancel shows the stopping page, then an automatic print-finished
   summary with filename, duration, Done, and Reprint.
 - The print-finished page only appears after a real printing/paused transition.
-- Filament switch and motion sensors use page 24: runout and encoder/no-movement
-  get different text. Confirm returns to page 21 while the print is active.
+- **Filament sensors:** detects every Klipper `filament_switch_sensor *` and
+  `filament_motion_sensor *`, not just the stock Sovol buffer switch. That
+  includes added runout and stuck-filament/encoder sensors.
+- The filament error screen uses different text for switch runout vs
+  encoder/no-movement. Confirm returns to the printing page while the print is
+  active.
 
 **Live Klipper/Moonraker messages**
 
 - Shows `M117`/`SET_DISPLAY_TEXT` status text, `M118`/`RESPOND` info, and
   `RESPOND TYPE=error` failures from Demon and other macros.
-- Compact info, short warnings/errors, and buttonless prompts use page 5 with
-  the stock `Sure` button; tap anywhere also dismisses.
+- Compact info, short warnings/errors, and buttonless prompts use the compact
+  message screen with the stock `Sure` button; tap anywhere also dismisses.
 - The buffer-unavailable warning auto-dismisses after 5 seconds.
 - Demon `BED_CHECKER` / `BED CHECKER` progress messages are treated as
-  5-second info and go to the page-21 log when printing.
-- Longer info/alerts and prompts with buttons use a page 1 full-screen canvas
-  with paging; dialogs have `OK`, and prompts have an `X`.
+  5-second info and go to the printing-page log when printing.
+- Longer info/alerts and prompts with buttons use a full-screen overlay with
+  paging; dialogs have `OK`, and prompts have an `X`.
 - Normal page updates pause while a full-screen overlay is open, so live widgets
   cannot paint over it.
 - Print, webhook, connection, service, CPU-throttle, sudo, and update alerts use
