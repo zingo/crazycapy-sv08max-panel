@@ -10,6 +10,7 @@ from typing import Dict, Optional, Union
 from ..compat.sv08max.pages import Page, describe_component
 from ..config import Config
 from ..dry_run import apply_dry_gcode
+from ..formatting import is_layer_message
 from ..moonraker.client import MoonrakerClient
 from ..moonraker.state import PrinterState
 from ..panel.protocol import (
@@ -27,6 +28,8 @@ from ..screens.base import Screen
 from ..screens.chamber_tip import ChamberTipScreen
 from ..screens.fan import FanScreen
 from ..screens.filament import FilamentScreen, FilamentToolsScreen
+from ..screens.filament_error import FilamentErrorScreen
+from ..screens.finish import FinishScreen
 from ..screens.homing import HomingScreen
 from ..screens.keypad import KeypadScreen
 from ..screens.main import MainScreen
@@ -36,6 +39,7 @@ from ..screens.operate import OperateScreen
 from ..screens.pause_tip import PauseTipScreen
 from ..screens.printing import PrintingScreen
 from ..screens.stop_confirm import StopConfirmScreen
+from ..screens.stopping import StoppingScreen
 from ..screens.wifi import WifiScreen
 from .message_overlay import MessageOverlay
 from .prompt_overlay import PromptOverlay
@@ -55,7 +59,9 @@ class App:
         self.state = state
         self.events: asyncio.Queue = asyncio.Queue()
         self.panel = Panel(config.panel.port, config.panel.baud, self.events)
-        self.moonraker = MoonrakerClient(config.moonraker.websocket, state)
+        self.moonraker = MoonrakerClient(
+            config.moonraker.websocket, state, config.moonraker.url
+        )
         self.main = MainScreen(self.panel, state, config.ui)
         self.prompt_overlay = PromptOverlay(self.panel)
         self.message_overlay = MessageOverlay(self.panel)
@@ -66,8 +72,11 @@ class App:
         self.move = MoveScreen(self.panel, state)
         self.move_error = MoveErrorScreen(self.panel, state)
         self.homing = HomingScreen(self.panel)
+        self.stopping = StoppingScreen(self.panel)
+        self.finish = FinishScreen(self.panel, state)
         self.filament = FilamentScreen(self.panel, state)
         self.filament_tools = FilamentToolsScreen(self.panel, state)
+        self.filament_error = FilamentErrorScreen(self.panel, state)
         self.pause_tip = PauseTipScreen()
         self.stop_confirm = StopConfirmScreen()
         self.keypad = KeypadScreen()
@@ -83,8 +92,11 @@ class App:
                 self.move,
                 self.move_error,
                 self.homing,
+                self.stopping,
+                self.finish,
                 self.filament,
                 self.filament_tools,
+                self.filament_error,
                 self.pause_tip,
                 self.stop_confirm,
                 self.keypad,
@@ -92,6 +104,8 @@ class App:
             )
         }
         self._current_page: Optional[Page] = None
+        self._print_message_active = False
+        self._last_print_state = state.print_state
         self._return_pages: list[Page] = []
         self._tasks: set[asyncio.Task] = set()
 
@@ -275,10 +289,29 @@ class App:
             self._sync_overlays()
             if self._overlay_active():
                 continue
+            if self.state.filament_error:
+                if self._current_page != Page.FILAMENT_ERROR:
+                    self.show_page(Page.FILAMENT_ERROR)
+                continue
             if self.state.move_error:
                 if self._current_page != Page.MOVE_ERROR:
                     self.show_page(Page.MOVE_ERROR)
                 continue
+            if (
+                self._last_print_state in ("printing", "paused")
+                and self.state.print_state in ("complete", "cancelled")
+            ) or (
+                self._current_page == Page.STOPPING
+                and self.state.print_state not in ("printing", "paused")
+            ):
+                if self._current_page != Page.PRINT_FINISH:
+                    self.show_page(Page.PRINT_FINISH)
+                self._last_print_state = self.state.print_state
+                screen = self._current_screen()
+                if screen is not None:
+                    screen.update()
+                continue
+            self._last_print_state = self.state.print_state
             if self._current_page == Page.HOMING:
                 if (
                     time.monotonic() - self.move.homing_started >= 1.5
@@ -330,6 +363,24 @@ class App:
                 self.message_overlay.clear()
             if message is None:
                 self._redraw_current()
+        if (
+            message is not None
+            and message.severity == "info"
+            and is_layer_message(message.text)
+        ):
+            return
+        if (
+            self._current_page == Page.PRINTING
+            and message is not None
+            and message.severity == "info"
+        ):
+            if self.message_overlay.active:
+                self.message_overlay.clear()
+            self.printing.show_message(message.text, message.source)
+            self._print_message_active = True
+            return
+        if self._print_message_active and self._current_page != Page.PRINTING:
+            self._print_message_active = False
         if message is not None:
             if (
                 not self.message_overlay.active

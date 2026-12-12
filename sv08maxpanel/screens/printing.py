@@ -18,8 +18,10 @@ from ..compat.sv08max.objects import (
 from ..compat.sv08max.pages import Page
 from ..formatting import format_duration_compact
 from ..moonraker.state import PrinterState, clamp_temperature
+from ..panel.protocol import visibility
 from ..panel.serial import Panel
-from ..theme import heat_color, target_color
+from ..theme import heat_color, rgb565, target_color
+from ..ui.draw import fill, text, wrap_lines
 from .base import BaseScreen, ScreenContext
 from .keypad import open_temperature_keypad
 from .widgets import TftWriter
@@ -31,6 +33,14 @@ _PAUSE_RESUME = 3
 _STOP = 4
 _WIFI = 6
 _CHAMBER = 8
+_MESSAGE_X = 29
+_MESSAGE_Y = 45
+_MESSAGE_W = 310
+_MESSAGE_H = 160
+_MESSAGE_BG = rgb565(57, 60, 65)
+_MESSAGE_TEXT = rgb565(236, 239, 244)
+_LAYER_X = 264
+_LAYER_W = 75
 
 
 class PrintingScreen(BaseScreen):
@@ -40,15 +50,78 @@ class PrintingScreen(BaseScreen):
         self.panel = panel
         self.state = state
         self.writer = TftWriter(panel)
+        self._message_key = ""
+        self._message_lines: list[str] = []
+        self._redraw_message = False
+        self._layer_text = ""
+        self._layer_bg = rgb565(57, 60, 65)
 
     def reset(self) -> None:
         self.writer.reset()
+        self._message_key = ""
+        self._redraw_message = bool(self._message_lines)
+        self._layer_text = ""
+
+    def append_message(self, value: str, source: str = "") -> None:
+        key = f"{source}:{value}"
+        if key == self._message_key:
+            return
+        self._message_key = key
+        entry = f"{source}: {value}" if source else value
+        self._message_lines.extend(wrap_lines(entry, 38))
+        self._message_lines = self._message_lines[-32:]
+        self._redraw_message = True
+
+    def show_message(self, value: str, source: str = "") -> None:
+        self.append_message(value, source)
+        if self._redraw_message:
+            self._draw_message()
+            self._redraw_message = False
+
+    def _draw_message(self) -> None:
+        self.panel.send(visibility("exp0", 0))
+        fill(
+            self.panel,
+            _MESSAGE_X,
+            _MESSAGE_Y,
+            _MESSAGE_W,
+            _MESSAGE_H,
+            _MESSAGE_BG,
+        )
+        for index, line in enumerate(self._message_lines[-8:]):
+            text(
+                self.panel,
+                _MESSAGE_X + 6,
+                _MESSAGE_Y + 5 + index * 19,
+                _MESSAGE_W - 12,
+                20,
+                line,
+                _MESSAGE_TEXT,
+                _MESSAGE_BG,
+            )
+
+    def clear_message(self) -> None:
+        if not self._message_key and not self._message_lines:
+            return
+        self._message_key = ""
+        self._message_lines = []
+        self._redraw_message = False
+        fill(
+            self.panel,
+            _MESSAGE_X,
+            _MESSAGE_Y,
+            _MESSAGE_W,
+            _MESSAGE_H,
+            _MESSAGE_BG,
+        )
+        self.panel.send(visibility("exp0", 1))
 
     def update(self) -> None:
         state = self.state
         self.writer.text(PRINT_FILENAME, state.filename or "-")
         elapsed = format_duration_compact(state.print_duration)
-        total = format_duration_compact(state.total_duration)
+        total_seconds = state.estimated_total or state.total_duration
+        total = format_duration_compact(total_seconds)
         self.writer.text(PRINT_REMAINING, f"{elapsed}/{total}")
         speed = state.print_speed / 60.0 * state.print_speed_factor
         self.writer.text(PRINT_SPEED, f"{int(round(speed))}mm/s")
@@ -88,6 +161,28 @@ class PrintingScreen(BaseScreen):
         percent = int(round(max(0.0, min(100.0, state.progress))))
         self.writer.text(PRINT_PERCENT, f"{percent}%")
         self.writer.value(PRINT_PROGRESS, percent)
+        layer_text = (
+            f"{state.layer_current}/{state.layer_total}"
+            if state.layer_total
+            else ""
+        )
+        if layer_text != self._layer_text:
+            fill(self.panel, _LAYER_X, 208, _LAYER_W, 20, self._layer_bg)
+            if layer_text:
+                text(
+                    self.panel,
+                    _LAYER_X,
+                    208,
+                    _LAYER_W,
+                    20,
+                    layer_text,
+                    _MESSAGE_TEXT,
+                    self._layer_bg,
+                )
+            self._layer_text = layer_text
+        if self._redraw_message:
+            self._draw_message()
+            self._redraw_message = False
 
     def _set_heater_pair(
         self,

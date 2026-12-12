@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import re
+
+_LAYER_MESSAGE = re.compile(r"^\s*Layer\s+\d+\s*/\s*\d+", re.IGNORECASE)
+
 
 def format_duration(seconds: float) -> str:
     total = max(0, int(round(seconds)))
@@ -33,3 +37,8 @@ def format_duration_compact(seconds: float) -> str:
     if minutes:
         return f"{minutes}m"
     return f"{sec}s"
+
+
+
+def is_layer_message(text: str) -> bool:
+    return bool(_LAYER_MESSAGE.match(text))

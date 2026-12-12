@@ -40,7 +40,7 @@ class MessageOverlay:
             f"{message.source}: {message.text}" if message.source else message.text
         )
         lines = wrap_lines(display_text, 34)
-        if len(display_text) <= 200 and len(lines) <= 6:
+        if len(display_text) <= 200 and len(lines) <= 5:
             self._draw_info(message, lines)
         else:
             self.panel.send(page_command(1))
@@ -81,8 +81,8 @@ class MessageOverlay:
         return True
 
     def _draw_info(self, message: Message, lines: List[str]) -> None:
-        self.panel.send(page_command(1))
-        self.panel.send(visibility("t0", 1))
+        self.panel.send(page_command(5))
+        self.panel.send(visibility("b0", 1))
         self.panel.send(raw("sendxy=1"))
         self.panel.send(text_lines("t0", lines))
         self.modal = False

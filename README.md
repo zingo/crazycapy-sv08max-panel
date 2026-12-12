@@ -51,18 +51,35 @@ macros. Demon macros are supported but never required.
 - **TODO:** decide whether the direct macro flow is good enough or port the
   stock filament state machine.
 
+**Printing lifecycle**
+
+- Print page keeps a scrolling Klipper message log in the wide left panel instead
+  of interrupting with a popup.
+- The log keeps the last 32 wrapped lines and displays the latest 8.
+- Slicer `Layer n/total` messages are suppressed here; the fixed layer
+  counter shows them instead.
+- Its content survives popups, pause, stop, and returning to print page.
+- Shutdown/cancel shows the stopping page, then an automatic print-finished
+  summary with filename, duration, Done, and Reprint.
+- The print-finished page only appears after a real printing/paused transition.
+- Filament switch and motion sensors use page 24: runout and encoder/no-movement
+  get different text. Confirm returns to page 21 while the print is active.
+
 **Live Klipper/Moonraker messages**
 
 - Shows `M117`/`SET_DISPLAY_TEXT` status text, `M118`/`RESPOND` info, and
   `RESPOND TYPE=error` failures from Demon and other macros.
-- Short info, short warnings/errors, and buttonless prompts use page 1 `t0`
-  when they fit; tap anywhere to return. Short info also auto-dismisses.
+- Compact info, short warnings/errors, and buttonless prompts use page 5 with
+  the stock `Sure` button; tap anywhere also dismisses.
+- The buffer-unavailable warning auto-dismisses after 5 seconds.
+- Demon `BED_CHECKER` / `BED CHECKER` progress messages are treated as
+  5-second info and go to the page-21 log when printing.
 - Longer info/alerts and prompts with buttons use a page 1 full-screen canvas
   with paging; dialogs have `OK`, and prompts have an `X`.
-- Page 1 is used for every overlay and normal page updates pause while it is
-  open, so live widgets cannot paint over the message.
+- Normal page updates pause while a full-screen overlay is open, so live widgets
+  cannot paint over it.
 - Print, webhook, connection, service, CPU-throttle, sudo, and update alerts use
-  the same overlay path.
+  the same message path.
 - Live state clears itself: reconnecting removes the disconnect warning, a
   ready Klipper removes shutdown errors, and normal service/CPU/display values
   clear their stale warnings.
@@ -162,6 +179,7 @@ Compatibility mode v1 is working on the printer: serial/TJC protocol, Moonraker
 client/state, stock main page, temperature keypad with configured ranges, heater
 power display, move/jog/homing page, Wi-Fi/IP popup, fan/LED page, and safe
 switching back to the stock UI, including the printing dashboard,
-operate/fine-tune page, filament load/unload page, Moonraker/Demon prompt
-overlays, and live Klipper/Moonraker messages. 91 unit tests. See
+operate/fine-tune page, filament tools and load/unload pages, stopping and
+print-finished pages, print page scrolling messages, Moonraker/Demon prompt
+overlays, and live Klipper/Moonraker messages. 104 unit tests. See
 `PLAN.md` for remaining milestones.

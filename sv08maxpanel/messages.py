@@ -58,7 +58,7 @@ class MessageCenter:
 
     def info(
         self, text: str, source: str = "", timeout: float = 6.0,
-        now: Optional[float] = None
+        now: Optional[float] = None, long_timeout: Optional[float] = None
     ) -> bool:
         text = text.strip()
         if not text:
@@ -69,7 +69,7 @@ class MessageCenter:
             return False
         current_time = now if now is not None else time.monotonic()
         if len(text) > 120:
-            timeout = max(timeout, 12.0)
+            timeout = max(timeout, long_timeout if long_timeout is not None else 12.0)
         if existing is not None and existing.text == text:
             existing.expires_at = current_time + timeout
             return False
@@ -80,9 +80,16 @@ class MessageCenter:
         return True
 
     def warning(
-        self, text: str, source: str = "", now: Optional[float] = None
+        self,
+        text: str,
+        source: str = "",
+        now: Optional[float] = None,
+        timeout: Optional[float] = None,
     ) -> bool:
-        return self._persistent(WARNING, text, source, 0.0)
+        expires_at = 0.0
+        if timeout is not None and timeout > 0:
+            expires_at = (now if now is not None else time.monotonic()) + timeout
+        return self._persistent(WARNING, text, source, expires_at)
 
     def error(
         self,

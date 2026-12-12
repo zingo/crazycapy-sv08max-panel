@@ -35,7 +35,7 @@ class OverlayTests(unittest.TestCase):
         overlay = MessageOverlay(panel)
         overlay.draw(Message("Bad", WARNING, "Klipper", revision=1))
         sent = b"".join(panel.sent)
-        self.assertIn(b"page 1", sent)
+        self.assertIn(b"page 5", sent)
         self.assertIn(b't0.txt="Klipper: Bad"', sent)
         self.assertFalse(overlay.modal)
         self.assertTrue(overlay.handle_touch(20, 60))
@@ -54,7 +54,7 @@ class OverlayTests(unittest.TestCase):
         overlay = PromptOverlay(panel)
         overlay.draw(Prompt(title="F", text=["hello"], visible=True))
         sent = b"".join(panel.sent)
-        self.assertIn(b"page 1", sent)
+        self.assertIn(b"page 5", sent)
         self.assertIn(b"t0.txt=", sent)
         self.assertEqual(overlay.handle_touch(20, 60), "__dismiss__")
 

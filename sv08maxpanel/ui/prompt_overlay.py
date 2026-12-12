@@ -33,9 +33,9 @@ class PromptOverlay:
     def draw(self, prompt: Prompt) -> None:
         t0_text = prompt.title + "\r" + "\n".join(prompt.text)
         t0_lines = wrap_lines(t0_text, 34)
-        if not prompt.buttons and len(t0_text) <= 200 and len(t0_lines) <= 6:
-            self.panel.send(page_command(1))
-            self.panel.send(visibility("t0", 1))
+        if not prompt.buttons and len(t0_text) <= 200 and len(t0_lines) <= 5:
+            self.panel.send(page_command(5))
+            self.panel.send(visibility("b0", 1))
             self.panel.send(raw("sendxy=1"))
             self.panel.send(text_lines("t0", t0_lines))
             self._buttons.clear()
