@@ -1,17 +1,27 @@
 import unittest
 
-from sv08maxpanel.compat.sv08max.pages import FanWidget, MainWidget, Page
+from sv08maxpanel.compat.sv08max.pages import (
+    AboutWidget,
+    FanWidget,
+    LanguageWidget,
+    MainWidget,
+    Page,
+    SystemWidget,
+)
 from sv08maxpanel.config import UiConfig
 from sv08maxpanel.moonraker.state import PrinterState
 from sv08maxpanel.panel.protocol import TERM
+from sv08maxpanel.screens.about import AboutScreen, short_version
 from sv08maxpanel.screens.fan import FanScreen
 from sv08maxpanel.screens.filament import FilamentScreen
 from sv08maxpanel.screens.filament_error import FilamentErrorScreen
 from sv08maxpanel.screens.finish import FinishScreen
+from sv08maxpanel.screens.language import LanguageScreen
 from sv08maxpanel.screens.main import MainScreen
 from sv08maxpanel.screens.operate import OperateScreen
 from sv08maxpanel.screens.pause_tip import PauseTipScreen
 from sv08maxpanel.screens.printing import PrintingScreen
+from sv08maxpanel.screens.settings import SettingsScreen
 from sv08maxpanel.screens.stop_confirm import StopConfirmScreen
 from sv08maxpanel.screens.stopping import StoppingScreen
 from sv08maxpanel.screens.widgets import TftWriter
@@ -65,6 +75,11 @@ class ScreenTests(unittest.TestCase):
         screen.handle_component(MainWidget.LED, self.ctx)
         screen.handle_component(MainWidget.WIFI, self.ctx)
         self.assertEqual(self.ctx.pages, [Page.FAN_LED, Page.WIFI])
+
+    def test_main_settings_opens_system(self):
+        screen = MainScreen(self.panel, PrinterState(), UiConfig())
+        self.assertTrue(screen.handle_component(MainWidget.MENU_SETTINGS, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.SYSTEM])
 
     def test_main_slider_clamps_bed(self):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
@@ -270,6 +285,68 @@ class ScreenTests(unittest.TestCase):
         screen = WifiScreen(self.panel)
         self.assertTrue(screen.handle_component(0, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.MAIN])
+
+    def test_system_about_and_network(self):
+        state = PrinterState()
+        screen = SettingsScreen(self.panel, state)
+        self.assertTrue(screen.handle_component(SystemWidget.ABOUT, self.ctx))
+        self.assertTrue(screen.handle_component(SystemWidget.MENU_NETWORK, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.ABOUT, Page.WIFI])
+
+    def test_system_language_opens_language_page(self):
+        screen = SettingsScreen(self.panel, PrinterState())
+        self.assertTrue(screen.handle_component(SystemWidget.LANGUAGE, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.LANGUAGE])
+
+    def test_language_back_and_navigation(self):
+        screen = LanguageScreen(self.panel, PrinterState())
+        self.assertTrue(screen.handle_component(LanguageWidget.BACK, self.ctx))
+        self.assertTrue(screen.handle_component(LanguageWidget.MENU_MAIN, self.ctx))
+        self.assertTrue(screen.handle_component(LanguageWidget.MENU_SETTINGS, self.ctx))
+        self.assertEqual(
+            self.ctx.pages, [Page.SYSTEM, Page.MAIN, Page.SYSTEM]
+        )
+
+    def test_system_safe_disabled_actions(self):
+        state = PrinterState()
+        screen = SettingsScreen(self.panel, state)
+        for widget in (
+            SystemWidget.CALIBRATION,
+            SystemWidget.OBICO,
+            SystemWidget.RESET,
+        ):
+            self.assertTrue(screen.handle_component(widget, self.ctx))
+        self.assertEqual(self.ctx.pages, [])
+        self.assertEqual(self.ctx.gcode, [])
+        self.assertIsNotNone(state.messages.current)
+
+    def test_about_versions(self):
+        state = PrinterState()
+        state.klipper_version = "v0.14.0-8-gf7e0207c-dirty"
+        state.latest_klipper_version = "v0.14.0-8"
+        state.moonraker_version = "v0.11.0-11-g73e8d79"
+        state.demon_version = "v3.2.2-25-g8b686181"
+        screen = AboutScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'b1.txt="TBD Update"', sent)
+        self.assertIn(b't0.txt="Current Klipper:"', sent)
+        self.assertIn(b't5.txt="Latest Klipper:"', sent)
+        self.assertIn(b't2.txt="0.14.0-8"', sent)
+        self.assertIn(b't3.txt="0.2.0"', sent)
+        self.assertIn(b't6.txt="0.14.0-8"', sent)
+        self.assertIn(b't4.txt="Demon 3.2.2-25"', sent)
+        self.assertIn(b"t4.aph=127", sent)
+        self.assertTrue(screen.handle_component(AboutWidget.OK, self.ctx))
+        self.assertTrue(screen.handle_component(AboutWidget.UPDATE, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.SYSTEM])
+        self.assertEqual(self.ctx.gcode, [])
+
+    def test_short_version(self):
+        self.assertEqual(short_version("v0.14.0-8-gf7e0207c-dirty"), "0.14.0-8")
+        self.assertEqual(short_version("v3.2.2-25-g8b686181"), "3.2.2-25")
+        self.assertEqual(short_version(""), "-")
+        self.assertEqual(short_version("unknown"), "unknown")
 
     def test_writer_caches_and_resets(self):
         writer = TftWriter(self.panel)

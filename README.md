@@ -89,6 +89,15 @@ macros. Demon macros are supported but never required.
   ready Klipper removes shutdown errors, and normal service/CPU/display values
   clear their stale warnings.
 
+**System and versions**
+
+- **Settings** opens the stock System page.
+- **About** shows Klipper, the latest Klipper version from Moonraker’s update
+  manager, the panel version, and the detected Demon/Moonraker version.
+- The panel exposes its own version with `sv08maxpanel --version`.
+- Language opens the stock language page; the TFT’s translated UI labels switch and are persisted by the screen.
+- Calibration, Obico and factory reset are intentionally not wired yet; they show a “not implemented” message instead of unsafe actions.
+
 **Network info**
 
 - The Wi-Fi popup shows **ETH IP**, link speed/duplex, **WLAN IP**, Wi-Fi signal,

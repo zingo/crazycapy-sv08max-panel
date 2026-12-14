@@ -22,6 +22,7 @@ from ..panel.serial import Panel
 from ..theme import heat_color, pulse_color, target_color
 from .base import ScreenContext
 from .keypad import open_temperature_keypad
+from .placeholders import not_implemented
 from .widgets import TftWriter
 
 
@@ -70,6 +71,12 @@ class MainScreen:
             return True
         if widget == MainWidget.MENU_TOOLS:
             ctx.show_page(Page.MOVE)
+            return True
+        if widget == MainWidget.MENU_FILES:
+            not_implemented(self.state, "File selection")
+            return True
+        if widget == MainWidget.MENU_SETTINGS:
+            ctx.show_page(Page.SYSTEM)
             return True
         if widget == MainWidget.LED:
             ctx.show_page(Page.FAN_LED)

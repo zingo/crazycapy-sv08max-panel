@@ -8,6 +8,7 @@ from sv08maxpanel.panel.protocol import (
     TextEvent,
     TouchEvent,
     add,
+    alpha,
     page,
     parse_packets,
     text,
@@ -30,6 +31,9 @@ class EncodingTests(unittest.TestCase):
 
     def test_add(self):
         self.assertEqual(add("s0.id", 0, 42), b"add s0.id,0,42\xff\xff\xff")
+
+    def test_alpha(self):
+        self.assertEqual(alpha("t4", 127), b"t4.aph=127\xff\xff\xff")
 
     def test_page(self):
         self.assertEqual(page(10), b"page 10\xff\xff\xff")

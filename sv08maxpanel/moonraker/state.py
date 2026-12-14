@@ -39,6 +39,11 @@ class PrinterState:
     move_error: str = ""
     has_demon: bool = False
     has_long_unload: bool = False
+    klipper_version: str = ""
+    moonraker_version: str = ""
+    demon_version: str = ""
+    latest_klipper_version: str = ""
+    component_versions: Dict[str, str] = field(default_factory=dict)
     prompt: Prompt = field(default_factory=Prompt)
     messages: MessageCenter = field(default_factory=MessageCenter)
     display_message: str = ""
@@ -89,6 +94,45 @@ class PrinterState:
                 high = _number(section["max_temp"])
             if high > low:
                 self.temp_ranges[key] = (low, high)
+
+    def apply_printer_info(self, info: dict) -> None:
+        version = str(info.get("software_version") or "").strip()
+        if version:
+            self.klipper_version = version
+
+    def apply_server_info(self, info: dict) -> None:
+        version = str(info.get("moonraker_version") or "").strip()
+        if version:
+            self.moonraker_version = version
+
+    def apply_update_status(self, data: dict) -> None:
+        version_info = data.get("version_info")
+        if not isinstance(version_info, dict):
+            return
+        versions: Dict[str, str] = {}
+        demon: str = ""
+        latest_klipper: str = ""
+        for name, entry in version_info.items():
+            if not isinstance(entry, dict):
+                continue
+            version = str(
+                entry.get("full_version_string")
+                or entry.get("version")
+                or ""
+            ).strip()
+            if version:
+                versions[str(name)] = version
+            if name == "klipper":
+                latest_klipper = str(entry.get("remote_version") or "").strip()
+            if "demon" in str(name).lower():
+                demon = version
+        self.component_versions = versions
+        if latest_klipper:
+            self.latest_klipper_version = latest_klipper
+        if demon:
+            self.demon_version = demon
+        if not self.klipper_version and "klipper" in versions:
+            self.klipper_version = versions["klipper"]
 
     def apply_gcode_response(self, message: str) -> None:
         if apply_prompt_line(self.prompt, message):

@@ -12,6 +12,7 @@ from typing import Any, Dict, Optional
 
 import websockets
 
+from .. import __version__
 from .state import PrinterState
 
 log = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ DESIRED_OBJECTS = [
 
 IDENTIFY = {
     "client_name": "sv08maxpanel",
-    "version": "0.1.0",
+    "version": __version__,
     "type": "web",
     "url": "https://github.com/zingo/sv08max-panel",
 }
@@ -252,6 +253,31 @@ class MoonrakerClient:
                 )
         except Exception as exc:
             log.warning("moonraker: config query failed: %s", exc)
+
+        await self._fetch_versions()
+
+    async def _fetch_versions(self) -> None:
+        try:
+            response = await self._request("printer.info", timeout=10.0)
+            info = response.get("result") or {}
+            if isinstance(info, dict):
+                self.state.apply_printer_info(info)
+        except Exception as exc:
+            log.warning("moonraker: printer info failed: %s", exc)
+        try:
+            response = await self._request("server.info", timeout=10.0)
+            info = response.get("result") or {}
+            if isinstance(info, dict):
+                self.state.apply_server_info(info)
+        except Exception as exc:
+            log.warning("moonraker: server info failed: %s", exc)
+        try:
+            response = await self._request("machine.update.status", timeout=20.0)
+            status = response.get("result") or {}
+            if isinstance(status, dict):
+                self.state.apply_update_status(status)
+        except Exception as exc:
+            log.warning("moonraker: update status failed: %s", exc)
 
     async def gcode(self, script: str) -> None:
         try:
