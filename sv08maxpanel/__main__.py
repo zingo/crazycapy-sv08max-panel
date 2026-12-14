@@ -6,10 +6,10 @@ import argparse
 import asyncio
 from typing import List, Optional
 
+from . import __version__
 from .config import load_config
 from .logging import setup_logging
 from .moonraker.state import PrinterState
-from .ui.app import App
 
 
 async def _run(
@@ -19,6 +19,8 @@ async def _run(
     real_gcode: bool = False,
     start_page: int | None = None,
 ) -> None:
+    from .ui.app import App
+
     # Build the app inside the running loop: Python 3.9 binds asyncio
     # primitives (Queue/Lock) to the loop that exists at creation time.
     state = PrinterState()
@@ -34,6 +36,9 @@ async def _run(
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="sv08maxpanel")
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
     parser.add_argument("--config", default=None, help="TOML config path")
     parser.add_argument("--log-level", default="INFO")
     parser.add_argument(

@@ -175,6 +175,34 @@ class StateTests(unittest.TestCase):
         self.assertEqual(state.messages.current.severity, "error")
         self.assertEqual(state.messages.current.text, "heater error")
 
+    def test_version_info(self):
+        state = PrinterState()
+        state.apply_printer_info({"software_version": "v0.14.0-8-gabc"})
+        state.apply_server_info({"moonraker_version": "v0.11.0-11-gdef"})
+        state.apply_update_status(
+            {
+                "version_info": {
+                    "klipper": {
+                        "version": "v0.14.0-8",
+                        "full_version_string": "v0.14.0-8-gabc",
+                        "remote_version": "v0.14.0-8",
+                    },
+                    "Demon_Klipper_Essentials_Unified": {
+                        "version": "v3.2.2-25",
+                        "full_version_string": "v3.2.2-25-gghi",
+                    },
+                }
+            }
+        )
+        self.assertEqual(state.klipper_version, "v0.14.0-8-gabc")
+        self.assertEqual(state.moonraker_version, "v0.11.0-11-gdef")
+        self.assertEqual(state.demon_version, "v3.2.2-25-gghi")
+        self.assertEqual(state.latest_klipper_version, "v0.14.0-8")
+        self.assertEqual(
+            state.component_versions["Demon_Klipper_Essentials_Unified"],
+            "v3.2.2-25-gghi",
+        )
+
     def test_demon_bed_checker_warnings_are_short_info(self):
         for text in (
             "⚠️ BED_CHECKER: Probing ref_point first attempt!",

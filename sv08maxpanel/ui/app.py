@@ -24,6 +24,7 @@ from ..panel.protocol import (
     page as page_command,
 )
 from ..panel.serial import Panel
+from ..screens.about import AboutScreen
 from ..screens.base import Screen
 from ..screens.chamber_tip import ChamberTipScreen
 from ..screens.fan import FanScreen
@@ -32,14 +33,17 @@ from ..screens.filament_error import FilamentErrorScreen
 from ..screens.finish import FinishScreen
 from ..screens.homing import HomingScreen
 from ..screens.keypad import KeypadScreen
+from ..screens.language import LanguageScreen
 from ..screens.main import MainScreen
 from ..screens.move import MoveScreen
 from ..screens.move_error import MoveErrorScreen
 from ..screens.operate import OperateScreen
+from ..screens.placeholders import not_implemented
 from ..screens.pause_tip import PauseTipScreen
 from ..screens.printing import PrintingScreen
 from ..screens.stop_confirm import StopConfirmScreen
 from ..screens.stopping import StoppingScreen
+from ..screens.system import SystemScreen
 from ..screens.wifi import WifiScreen
 from .message_overlay import MessageOverlay
 from .prompt_overlay import PromptOverlay
@@ -66,6 +70,9 @@ class App:
         self.prompt_overlay = PromptOverlay(self.panel)
         self.message_overlay = MessageOverlay(self.panel)
         self.wifi = WifiScreen(self.panel)
+        self.system = SystemScreen(self.panel, state)
+        self.language = LanguageScreen(self.panel, state)
+        self.about = AboutScreen(self.panel, state)
         self.fan = FanScreen(self.panel, state)
         self.printing = PrintingScreen(self.panel, state)
         self.operate = OperateScreen(self.panel, state)
@@ -86,6 +93,9 @@ class App:
             for screen in (
                 self.main,
                 self.wifi,
+                self.system,
+                self.language,
+                self.about,
                 self.fan,
                 self.printing,
                 self.operate,
@@ -191,6 +201,9 @@ class App:
             "panel: unhandled component page=%s widget=%s",
             event.page,
             event.component,
+        )
+        not_implemented(
+            self.state, describe_component(event.page, event.component)
         )
 
     def _handle_slider(self, event: SliderEvent) -> None:

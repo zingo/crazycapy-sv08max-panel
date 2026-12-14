@@ -62,6 +62,10 @@ def color(obj: str, value: int) -> bytes:
     return _cmd(f"{obj}.pco={value}")
 
 
+def alpha(obj: str, value: int) -> bytes:
+    return _cmd(f"{obj}.aph={value}")
+
+
 def picture(obj: str, value: int) -> bytes:
     return _cmd(f"{obj}.picc={value}")
 

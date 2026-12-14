@@ -28,6 +28,9 @@ class Page(IntEnum):
     HOMING = 39
     TEMP_KEYPAD = 41
     FAN_LED = 67
+    SYSTEM = 48
+    LANGUAGE = 49
+    ABOUT = 53
     # Legacy 2-row page; the app uses FAN_LED with blank slots instead.
     FAN_LED_NO_CHAMBER = 77
     CHAMBER_TIP = 90
@@ -56,6 +59,37 @@ class KeypadWidget(IntEnum):
 class FanWidget(IntEnum):
     CLOSE = 0
     SWITCH = 1
+
+
+class SystemWidget(IntEnum):
+    LANGUAGE = 0
+    RESET = 1
+    ABOUT = 2
+    CALIBRATION = 3
+    OBICO = 4
+    MENU_MAIN = 100
+    MENU_TOOLS = 101
+    MENU_FILES = 102
+    MENU_SETTINGS = 103
+    MENU_SYSTEM = 130
+    MENU_NETWORK = 131
+    MENU_LEVEL = 132
+
+
+class LanguageWidget(IntEnum):
+    BACK = 6
+    MENU_MAIN = 100
+    MENU_TOOLS = 101
+    MENU_FILES = 102
+    MENU_SETTINGS = 103
+    MENU_SYSTEM = 130
+    MENU_NETWORK = 131
+    MENU_LEVEL = 132
+
+
+class AboutWidget(IntEnum):
+    OK = 0
+    UPDATE = 1
 
 
 class ChamberTipWidget(IntEnum):
@@ -109,6 +143,9 @@ _WIDGETS = {
     Page.FAN_LED: FanWidget,
     Page.FAN_LED_NO_CHAMBER: FanWidget,
     Page.CHAMBER_TIP: ChamberTipWidget,
+    Page.SYSTEM: SystemWidget,
+    Page.LANGUAGE: LanguageWidget,
+    Page.ABOUT: AboutWidget,
     Page.MOVE: MoveWidget,
     Page.MOVE_ERROR: MoveErrorWidget,
     Page.FILAMENT: FilamentToolsWidget,
