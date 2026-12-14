@@ -41,9 +41,9 @@ from ..screens.operate import OperateScreen
 from ..screens.pause_tip import PauseTipScreen
 from ..screens.placeholders import not_implemented
 from ..screens.printing import PrintingScreen
+from ..screens.settings import SettingsScreen
 from ..screens.stop_confirm import StopConfirmScreen
 from ..screens.stopping import StoppingScreen
-from ..screens.system import SystemScreen
 from ..screens.wifi import WifiScreen
 from .message_overlay import MessageOverlay
 from .prompt_overlay import PromptOverlay
@@ -70,7 +70,7 @@ class App:
         self.prompt_overlay = PromptOverlay(self.panel)
         self.message_overlay = MessageOverlay(self.panel)
         self.wifi = WifiScreen(self.panel)
-        self.system = SystemScreen(self.panel, state)
+        self.settings = SettingsScreen(self.panel, state)
         self.language = LanguageScreen(self.panel, state)
         self.about = AboutScreen(self.panel, state)
         self.fan = FanScreen(self.panel, state)
@@ -93,7 +93,7 @@ class App:
             for screen in (
                 self.main,
                 self.wifi,
-                self.system,
+                self.settings,
                 self.language,
                 self.about,
                 self.fan,

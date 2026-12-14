@@ -21,9 +21,9 @@ from sv08maxpanel.screens.main import MainScreen
 from sv08maxpanel.screens.operate import OperateScreen
 from sv08maxpanel.screens.pause_tip import PauseTipScreen
 from sv08maxpanel.screens.printing import PrintingScreen
+from sv08maxpanel.screens.settings import SettingsScreen
 from sv08maxpanel.screens.stop_confirm import StopConfirmScreen
 from sv08maxpanel.screens.stopping import StoppingScreen
-from sv08maxpanel.screens.system import SystemScreen
 from sv08maxpanel.screens.widgets import TftWriter
 from sv08maxpanel.screens.wifi import WifiScreen
 
@@ -288,13 +288,13 @@ class ScreenTests(unittest.TestCase):
 
     def test_system_about_and_network(self):
         state = PrinterState()
-        screen = SystemScreen(self.panel, state)
+        screen = SettingsScreen(self.panel, state)
         self.assertTrue(screen.handle_component(SystemWidget.ABOUT, self.ctx))
         self.assertTrue(screen.handle_component(SystemWidget.MENU_NETWORK, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.ABOUT, Page.WIFI])
 
     def test_system_language_opens_language_page(self):
-        screen = SystemScreen(self.panel, PrinterState())
+        screen = SettingsScreen(self.panel, PrinterState())
         self.assertTrue(screen.handle_component(SystemWidget.LANGUAGE, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.LANGUAGE])
 
@@ -309,7 +309,7 @@ class ScreenTests(unittest.TestCase):
 
     def test_system_safe_disabled_actions(self):
         state = PrinterState()
-        screen = SystemScreen(self.panel, state)
+        screen = SettingsScreen(self.panel, state)
         for widget in (
             SystemWidget.CALIBRATION,
             SystemWidget.OBICO,

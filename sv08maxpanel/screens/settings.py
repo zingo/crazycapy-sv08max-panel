@@ -9,7 +9,7 @@ from .base import BaseScreen, ScreenContext
 from .placeholders import not_implemented
 
 
-class SystemScreen(BaseScreen):
+class SettingsScreen(BaseScreen):
     page = Page.SYSTEM
 
     def __init__(self, panel: Panel, state: PrinterState) -> None:
