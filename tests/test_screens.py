@@ -3,9 +3,9 @@ import unittest
 from sv08maxpanel.compat.sv08max.pages import (
     AboutWidget,
     FanWidget,
+    LanguageWidget,
     MainWidget,
     Page,
-    LanguageWidget,
     SystemWidget,
 )
 from sv08maxpanel.config import UiConfig

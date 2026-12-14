@@ -38,8 +38,8 @@ from ..screens.main import MainScreen
 from ..screens.move import MoveScreen
 from ..screens.move_error import MoveErrorScreen
 from ..screens.operate import OperateScreen
-from ..screens.placeholders import not_implemented
 from ..screens.pause_tip import PauseTipScreen
+from ..screens.placeholders import not_implemented
 from ..screens.printing import PrintingScreen
 from ..screens.stop_confirm import StopConfirmScreen
 from ..screens.stopping import StoppingScreen
