@@ -48,8 +48,8 @@ from ..screens.wifi import WifiScreen
 from ..screens.wifi_setup import (
     NetworkUi,
     WifiConnectingScreen,
-    WifiFailedScreen,
     WifiDialogScreen,
+    WifiFailedScreen,
     WifiKeyboardScreen,
     WifiListScreen,
     WifiScanningScreen,

@@ -7,8 +7,8 @@ from sv08maxpanel.moonraker.state import PrinterState
 from sv08maxpanel.network import WifiNetwork
 from sv08maxpanel.screens.wifi_setup import (
     NetworkUi,
-    WifiFailedScreen,
     WifiDialogScreen,
+    WifiFailedScreen,
     WifiKeyboardScreen,
     WifiListScreen,
     WifiSucceedScreen,
