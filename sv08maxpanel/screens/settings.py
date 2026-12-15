@@ -24,7 +24,7 @@ class SettingsScreen(BaseScreen):
     def update(self) -> None:
         self.writer.font("t1", 2)
         self.writer.font("t3", 2)
-        self.writer.lines("t1", ["Not implemented", "- Obico"])
+        self.writer.lines("t1", ["Jump to Stock", "screen code"])
         self.writer.lines("t3", ["Not implemented", "- Factory Reset"])
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
@@ -57,10 +57,8 @@ class SettingsScreen(BaseScreen):
         if widget == SystemWidget.CALIBRATION:
             ctx.show_page(Page.CALIBRATION)
             return True
-        if widget == SystemWidget.OBICO:
-            self.state.messages.info(
-                "Not implemented - Obico", "Panel", timeout=5.0
-            )
+        if widget == SystemWidget.STOCK:
+            ctx.switch_to_stock()
             return True
         if widget == SystemWidget.RESET:
             self.state.messages.info(

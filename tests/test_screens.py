@@ -41,6 +41,7 @@ class FakeContext:
     def __init__(self) -> None:
         self.pages: list[Page] = []
         self.gcode: list[str] = []
+        self.switched_to_stock = False
         self.return_target = Page.MAIN
 
     def show_page(self, page: Page) -> None:
@@ -51,6 +52,9 @@ class FakeContext:
 
     def run_gcode(self, script: str) -> None:
         self.gcode.append(script)
+
+    def switch_to_stock(self) -> None:
+        self.switched_to_stock = True
 
 
 class ScreenTests(unittest.TestCase):
@@ -322,10 +326,10 @@ class ScreenTests(unittest.TestCase):
         screen = SettingsScreen(self.panel, state)
         screen.update()
         sent = b"".join(self.panel.sent)
-        self.assertIn(b't1.txt="Not implemented\\r- Obico"', sent)
+        self.assertIn(b't1.txt="Jump to Stock\\rscreen code"', sent)
         self.assertIn(b't3.txt="Not implemented\\r- Factory Reset"', sent)
-        self.assertTrue(screen.handle_component(SystemWidget.OBICO, self.ctx))
-        self.assertEqual(state.messages.current.text, "Not implemented - Obico")
+        self.assertTrue(screen.handle_component(SystemWidget.STOCK, self.ctx))
+        self.assertTrue(self.ctx.switched_to_stock)
         self.assertTrue(screen.handle_component(SystemWidget.RESET, self.ctx))
         self.assertEqual(
             state.messages.current.text, "Not implemented - Factory Reset"

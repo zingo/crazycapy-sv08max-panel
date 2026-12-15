@@ -78,7 +78,7 @@ class SystemWidget(IntEnum):
     RESET = 1
     ABOUT = 2
     CALIBRATION = 3
-    OBICO = 4
+    STOCK = 4
     MENU_MAIN = 100
     MENU_TOOLS = 101
     MENU_FILES = 102

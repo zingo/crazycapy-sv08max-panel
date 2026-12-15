@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import subprocess
 import time
 from typing import Dict, Optional, Union
 
@@ -147,6 +149,7 @@ class App:
         self._return_pages: list[Page] = []
         self._tasks: set[asyncio.Task] = set()
         self._calibration_task: Optional[asyncio.Task] = None
+        self._switching_to_stock = False
 
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
@@ -350,6 +353,39 @@ class App:
         task = asyncio.create_task(self.moonraker.gcode(script))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+    def switch_to_stock(self) -> None:
+        if getattr(self, "_switching_to_stock", False):
+            return
+        self._switching_to_stock = True
+        log.info("switching to stock screen UI")
+        self.panel.close()
+        commands = [["systemctl", "start", "makerbase-client"]]
+        if os.geteuid() != 0:
+            commands.append(
+                ["sudo", "-n", "systemctl", "start", "makerbase-client"]
+            )
+        ok = False
+        for command in commands:
+            try:
+                result = subprocess.run(
+                    command,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+            except (OSError, subprocess.SubprocessError) as exc:
+                log.warning("%s failed: %s", command, exc)
+                continue
+            if result.returncode == 0:
+                ok = True
+                break
+            log.warning(
+                "%s failed: %s",
+                command,
+                (result.stderr or result.stdout).strip(),
+            )
+        os._exit(0 if ok else 1)
 
     def start_calibration(self, action: str) -> None:
         if action not in ("gantry", "vibration", "pid", "save"):

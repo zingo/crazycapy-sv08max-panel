@@ -16,6 +16,8 @@ class ScreenContext(Protocol):
 
     def start_calibration(self, action: str) -> None: ...
 
+    def switch_to_stock(self) -> None: ...
+
 
 class Screen(Protocol):
     page: Page
