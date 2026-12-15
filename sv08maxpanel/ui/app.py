@@ -45,6 +45,16 @@ from ..screens.settings import SettingsScreen
 from ..screens.stop_confirm import StopConfirmScreen
 from ..screens.stopping import StoppingScreen
 from ..screens.wifi import WifiScreen
+from ..screens.wifi_setup import (
+    NetworkUi,
+    WifiConnectingScreen,
+    WifiDialogScreen,
+    WifiFailedScreen,
+    WifiKeyboardScreen,
+    WifiListScreen,
+    WifiScanningScreen,
+    WifiSucceedScreen,
+)
 from .message_overlay import MessageOverlay
 from .prompt_overlay import PromptOverlay
 
@@ -70,6 +80,14 @@ class App:
         self.prompt_overlay = PromptOverlay(self.panel)
         self.message_overlay = MessageOverlay(self.panel)
         self.wifi = WifiScreen(self.panel)
+        self.network_ui = NetworkUi()
+        self.wifi_list = WifiListScreen(self.panel, state, self.network_ui)
+        self.wifi_scanning = WifiScanningScreen()
+        self.wifi_keyboard = WifiKeyboardScreen(self.panel, self.network_ui)
+        self.wifi_connecting = WifiConnectingScreen()
+        self.wifi_succeed = WifiSucceedScreen(self.network_ui)
+        self.wifi_failed = WifiFailedScreen()
+        self.wifi_dialog = WifiDialogScreen(self.panel, state, self.network_ui)
         self.settings = SettingsScreen(self.panel, state)
         self.language = LanguageScreen(self.panel, state)
         self.about = AboutScreen(self.panel, state)
@@ -93,6 +111,13 @@ class App:
             for screen in (
                 self.main,
                 self.wifi,
+                self.wifi_list,
+                self.wifi_scanning,
+                self.wifi_keyboard,
+                self.wifi_connecting,
+                self.wifi_succeed,
+                self.wifi_failed,
+                self.wifi_dialog,
                 self.settings,
                 self.language,
                 self.about,
@@ -186,12 +211,20 @@ class App:
             )
             self._handle_slider(event)
         elif isinstance(event, TextEvent):
-            log.debug("panel text: %s", event.text)
+            log.debug("panel text: <%d chars>", len(event.text))
+            screen = self._current_screen()
+            handler = getattr(screen, "handle_text", None)
+            if handler is not None:
+                handler(event.text, self)
         elif isinstance(event, TouchEvent):
             if event.pressed and self._current_page == Page.HOMING:
                 self.show_page(Page.MOVE)
             elif not event.valid():
                 log.debug("panel: ignoring out-of-range touch %s,%s", event.x, event.y)
+            screen = self._current_screen()
+            handler = getattr(screen, "handle_touch", None)
+            if handler is not None:
+                handler(event, self)
 
     def _handle_component(self, event: ComponentEvent) -> None:
         screen = self._screen_for(event.page)
@@ -248,9 +281,22 @@ class App:
             return
         if self._current_page == page:
             return
-        if page in (Page.TEMP_KEYPAD, Page.WIFI, Page.FAN_LED, Page.CHAMBER_TIP):
-            if self._current_page is not None:
-                self._return_pages.append(self._current_page)
+        if page == Page.WIFI_DIALOG:
+            if self._current_page == Page.WIFI_LIST:
+                self.network_ui.dialog_mode = "forget"
+            else:
+                self.network_ui.dialog_mode = "info"
+        track_return = page in (
+            Page.TEMP_KEYPAD,
+            Page.WIFI,
+            Page.FAN_LED,
+            Page.CHAMBER_TIP,
+        ) or (
+            page == Page.WIFI_DIALOG
+            and self._current_page in (Page.MAIN, Page.PRINTING)
+        )
+        if track_return and self._current_page is not None:
+            self._return_pages.append(self._current_page)
         if not self.panel.send(page_command(page.value)):
             return
         log.info("panel: page -> %s", page.value)

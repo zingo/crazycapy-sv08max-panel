@@ -74,7 +74,7 @@ class ScreenTests(unittest.TestCase):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
         screen.handle_component(MainWidget.LED, self.ctx)
         screen.handle_component(MainWidget.WIFI, self.ctx)
-        self.assertEqual(self.ctx.pages, [Page.FAN_LED, Page.WIFI])
+        self.assertEqual(self.ctx.pages, [Page.FAN_LED, Page.WIFI_DIALOG])
 
     def test_main_settings_opens_system(self):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
@@ -271,6 +271,11 @@ class ScreenTests(unittest.TestCase):
         self.assertTrue(screen.handle_component(2, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.FAN_LED])
 
+    def test_printing_wifi_opens_dialog(self):
+        screen = PrintingScreen(self.panel, PrinterState())
+        self.assertTrue(screen.handle_component(6, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.WIFI_DIALOG])
+
     def test_printing_temperature_slider(self):
         state = PrinterState()
         screen = PrintingScreen(self.panel, state)
@@ -291,7 +296,7 @@ class ScreenTests(unittest.TestCase):
         screen = SettingsScreen(self.panel, state)
         self.assertTrue(screen.handle_component(SystemWidget.ABOUT, self.ctx))
         self.assertTrue(screen.handle_component(SystemWidget.MENU_NETWORK, self.ctx))
-        self.assertEqual(self.ctx.pages, [Page.ABOUT, Page.WIFI])
+        self.assertEqual(self.ctx.pages, [Page.ABOUT, Page.WIFI_LIST])
 
     def test_system_language_opens_language_page(self):
         screen = SettingsScreen(self.panel, PrinterState())

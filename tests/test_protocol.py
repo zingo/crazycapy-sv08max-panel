@@ -9,6 +9,7 @@ from sv08maxpanel.panel.protocol import (
     TouchEvent,
     add,
     alpha,
+    font,
     page,
     parse_packets,
     text,
@@ -34,6 +35,9 @@ class EncodingTests(unittest.TestCase):
 
     def test_alpha(self):
         self.assertEqual(alpha("t4", 127), b"t4.aph=127\xff\xff\xff")
+
+    def test_font(self):
+        self.assertEqual(font("t1", 2), b"t1.font=2\xff\xff\xff")
 
     def test_page(self):
         self.assertEqual(page(10), b"page 10\xff\xff\xff")
@@ -74,6 +78,16 @@ class ParserTests(unittest.TestCase):
     def test_text_event(self):
         events, rest = parse_packets(b"\x70hello" + TERM)
         self.assertEqual(events, [TextEvent("hello")])
+        self.assertEqual(rest, b"")
+
+    def test_wifi_keyboard_event_skips_header_byte(self):
+        events, rest = parse_packets(b"\x70\x00secret\x00" + TERM)
+        self.assertEqual(events, [TextEvent("secret")])
+        self.assertEqual(rest, b"")
+
+    def test_wifi_keyboard_event_without_terminator(self):
+        events, rest = parse_packets(b"\x70\x00hujHamburare")
+        self.assertEqual(events, [TextEvent("hujHamburare")])
         self.assertEqual(rest, b"")
 
     def test_ack_is_ignored(self):

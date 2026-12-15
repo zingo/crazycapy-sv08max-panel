@@ -82,7 +82,7 @@ class MainScreen:
             ctx.show_page(Page.FAN_LED)
             return True
         if widget == MainWidget.WIFI:
-            ctx.show_page(Page.WIFI)
+            ctx.show_page(Page.WIFI_DIALOG)
             return True
         return False
 

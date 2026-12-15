@@ -98,10 +98,22 @@ macros. Demon macros are supported but never required.
 - Language opens the stock language page; the TFT’s translated UI labels switch and are persisted by the screen.
 - Calibration, Obico and factory reset are intentionally not wired yet; they show a “not implemented” message instead of unsafe actions.
 
-**Network info**
+**Network setup**
 
-- The Wi-Fi popup shows **ETH IP**, link speed/duplex, **WLAN IP**, Wi-Fi signal,
-  and **SSID** — not just a static address.
+- Full on-panel Wi-Fi setup: scan, enter passwords, connect, toggle Wi-Fi, and
+  forget saved networks without a phone or web page.
+- **System → Network** opens the stock Wi-Fi list with signal, band, and lock
+  icons.
+- The page header shows read-only **ETH IP/link status** and **WLAN IP/SSID**
+  information.
+- First open scans automatically; the scan button forces a fresh scan.
+- Supports pagination, Wi-Fi on/off, and selecting a network.
+- Long-press a network row to **forget** its saved NetworkManager profile
+  (page 3 confirmation).
+- Secure networks open the stock password keyboard; connecting and success/fail
+  screens use NetworkManager (`nmcli`).
+- The main/printing Wi-Fi dialog shows **ETH IP**, link speed/duplex, **WLAN IP**,
+  Wi-Fi signal, and **SSID**, with **Setup** to open the network page and **Back**.
 
 **Safe to try**
 
