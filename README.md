@@ -96,9 +96,17 @@ macros. Demon macros are supported but never required.
   manager, the panel version, and the detected Demon/Moonraker version.
 - The panel exposes its own version with `sv08maxpanel --version`.
 - Language opens the stock language page; the TFT’s translated UI labels switch and are persisted by the screen.
-- Calibration runs Gantry Level, Vibration, and PID individually from the stock page; Eddy is marked TBD and points to the Demon/Klipper setup guides. Manual full-bed mesh remains available through Mainsail/Fluidd.
-- The old Obico row is now **Jump to Stock screen code**: it closes the panel serial port, starts `makerbase-client` for the current boot only, and exits this client without changing systemd enable state.
+- **Jump to Stock screen code** replaces the old Obico row: it closes the panel serial port, starts `makerbase-client` for the current boot only, and exits this client without changing systemd enable state.
 - Factory reset is marked “Not implemented” on the System page and shows a popup instead of doing anything unsafe.
+
+**Calibration**
+
+- Stock calibration page runs **Gantry Level**, **Vibration**, and **Temp PID**
+  one action at a time.
+- Successful results are marked; **Save** runs `SAVE_CONFIG`, **Back** cancels without saving.
+- **Eddy** is marked **TBD Eddy current Calibration** and points to the Demon or
+  Klipper setup guide.
+- Manual full-bed mesh remains available through Mainsail/Fluidd.
 
 **Network setup**
 
