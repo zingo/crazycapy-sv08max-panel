@@ -350,7 +350,7 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(b't0.txt="Current Klipper:"', sent)
         self.assertIn(b't5.txt="Latest Klipper:"', sent)
         self.assertIn(b't2.txt="0.14.0-8"', sent)
-        self.assertIn(b't3.txt="0.2.0"', sent)
+        self.assertIn(b't3.txt="0.3.0"', sent)
         self.assertIn(b't6.txt="0.14.0-8"', sent)
         self.assertIn(b't4.txt="Demon 3.2.2-25"', sent)
         self.assertIn(b"t4.aph=127", sent)
