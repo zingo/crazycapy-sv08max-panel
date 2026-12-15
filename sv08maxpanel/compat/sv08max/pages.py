@@ -20,6 +20,7 @@ class Page(IntEnum):
     FILAMENT_ERROR = 24
     IF_STOP = 32
     STOPPING = 33
+    SAVING = 35
     PRINT_FINISH = 36
     PRINT_FILAMENT = 78
     PAUSE_TIP = 84
@@ -29,6 +30,10 @@ class Page(IntEnum):
     HOMING = 39
     TEMP_KEYPAD = 41
     FAN_LED = 67
+    AUTO_LEVELING = 66
+    CALIBRATION = 68
+    VIBRATION_CALIBRATING = 70
+    PID_CALIBRATING = 71
     SYSTEM = 48
     LANGUAGE = 49
     WIFI_SCANNING = 54
@@ -73,7 +78,7 @@ class SystemWidget(IntEnum):
     RESET = 1
     ABOUT = 2
     CALIBRATION = 3
-    OBICO = 4
+    STOCK = 4
     MENU_MAIN = 100
     MENU_TOOLS = 101
     MENU_FILES = 102
@@ -81,6 +86,21 @@ class SystemWidget(IntEnum):
     MENU_SYSTEM = 130
     MENU_NETWORK = 131
     MENU_LEVEL = 132
+
+
+class CalibrationWidget(IntEnum):
+    BACK = 0
+    SAVE = 1
+    EDDY = 2
+    GANTRY = 3
+    VIBRATION = 4
+    PID = 5
+    MENU_MAIN = 100
+    MENU_TOOLS = 101
+    MENU_FILES = 102
+    MENU_SETTINGS = 103
+    MENU_SYSTEM = 130
+    MENU_NETWORK = 131
 
 
 class WifiListWidget(IntEnum):
@@ -188,6 +208,7 @@ _WIDGETS = {
     Page.SYSTEM: SystemWidget,
     Page.LANGUAGE: LanguageWidget,
     Page.WIFI_DIALOG: WifiDialogWidget,
+    Page.CALIBRATION: CalibrationWidget,
     Page.WIFI_LIST: WifiListWidget,
     Page.WIFI_KB: WifiKeyboardWidget,
     Page.WIFI_SUCCEED: WifiSucceedWidget,

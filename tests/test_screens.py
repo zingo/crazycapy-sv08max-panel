@@ -41,6 +41,7 @@ class FakeContext:
     def __init__(self) -> None:
         self.pages: list[Page] = []
         self.gcode: list[str] = []
+        self.switched_to_stock = False
         self.return_target = Page.MAIN
 
     def show_page(self, page: Page) -> None:
@@ -51,6 +52,9 @@ class FakeContext:
 
     def run_gcode(self, script: str) -> None:
         self.gcode.append(script)
+
+    def switch_to_stock(self) -> None:
+        self.switched_to_stock = True
 
 
 class ScreenTests(unittest.TestCase):
@@ -298,6 +302,11 @@ class ScreenTests(unittest.TestCase):
         self.assertTrue(screen.handle_component(SystemWidget.MENU_NETWORK, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.ABOUT, Page.WIFI_LIST])
 
+    def test_system_calibration_opens_calibration_page(self):
+        screen = SettingsScreen(self.panel, PrinterState())
+        self.assertTrue(screen.handle_component(SystemWidget.CALIBRATION, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.CALIBRATION])
+
     def test_system_language_opens_language_page(self):
         screen = SettingsScreen(self.panel, PrinterState())
         self.assertTrue(screen.handle_component(SystemWidget.LANGUAGE, self.ctx))
@@ -315,15 +324,18 @@ class ScreenTests(unittest.TestCase):
     def test_system_safe_disabled_actions(self):
         state = PrinterState()
         screen = SettingsScreen(self.panel, state)
-        for widget in (
-            SystemWidget.CALIBRATION,
-            SystemWidget.OBICO,
-            SystemWidget.RESET,
-        ):
-            self.assertTrue(screen.handle_component(widget, self.ctx))
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b't1.txt="Jump to Stock\\rscreen code"', sent)
+        self.assertIn(b't3.txt="Not implemented\\r- Factory Reset"', sent)
+        self.assertTrue(screen.handle_component(SystemWidget.STOCK, self.ctx))
+        self.assertTrue(self.ctx.switched_to_stock)
+        self.assertTrue(screen.handle_component(SystemWidget.RESET, self.ctx))
+        self.assertEqual(
+            state.messages.current.text, "Not implemented - Factory Reset"
+        )
         self.assertEqual(self.ctx.pages, [])
         self.assertEqual(self.ctx.gcode, [])
-        self.assertIsNotNone(state.messages.current)
 
     def test_about_versions(self):
         state = PrinterState()

@@ -39,6 +39,12 @@ class PrinterState:
     move_error: str = ""
     has_demon: bool = False
     has_long_unload: bool = False
+    has_quad_gantry_level: bool = False
+    has_z_tilt: bool = False
+    has_bed_mesh: bool = False
+    has_resonance_tester: bool = False
+    has_extruder: bool = False
+    has_heater_bed: bool = False
     klipper_version: str = ""
     moonraker_version: str = ""
     demon_version: str = ""

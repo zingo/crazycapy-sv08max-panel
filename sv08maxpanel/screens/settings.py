@@ -7,6 +7,7 @@ from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
 from .placeholders import not_implemented
+from .widgets import TftWriter
 
 
 class SettingsScreen(BaseScreen):
@@ -15,6 +16,16 @@ class SettingsScreen(BaseScreen):
     def __init__(self, panel: Panel, state: PrinterState) -> None:
         self.panel = panel
         self.state = state
+        self.writer = TftWriter(panel)
+
+    def reset(self) -> None:
+        self.writer.reset()
+
+    def update(self) -> None:
+        self.writer.font("t1", 2)
+        self.writer.font("t3", 2)
+        self.writer.lines("t1", ["Jump to Stock", "screen code"])
+        self.writer.lines("t3", ["Not implemented", "- Factory Reset"])
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == SystemWidget.ABOUT:
@@ -44,12 +55,14 @@ class SettingsScreen(BaseScreen):
             ctx.show_page(Page.LANGUAGE)
             return True
         if widget == SystemWidget.CALIBRATION:
-            not_implemented(self.state, "Calibration")
+            ctx.show_page(Page.CALIBRATION)
             return True
-        if widget == SystemWidget.OBICO:
-            not_implemented(self.state, "Obico")
+        if widget == SystemWidget.STOCK:
+            ctx.switch_to_stock()
             return True
         if widget == SystemWidget.RESET:
-            not_implemented(self.state, "Factory reset")
+            self.state.messages.info(
+                "Not implemented - Factory Reset", "Panel", timeout=5.0
+            )
             return True
         return False
