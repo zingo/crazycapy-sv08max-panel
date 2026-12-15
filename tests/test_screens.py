@@ -298,6 +298,11 @@ class ScreenTests(unittest.TestCase):
         self.assertTrue(screen.handle_component(SystemWidget.MENU_NETWORK, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.ABOUT, Page.WIFI_LIST])
 
+    def test_system_calibration_opens_calibration_page(self):
+        screen = SettingsScreen(self.panel, PrinterState())
+        self.assertTrue(screen.handle_component(SystemWidget.CALIBRATION, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.CALIBRATION])
+
     def test_system_language_opens_language_page(self):
         screen = SettingsScreen(self.panel, PrinterState())
         self.assertTrue(screen.handle_component(SystemWidget.LANGUAGE, self.ctx))
@@ -316,7 +321,6 @@ class ScreenTests(unittest.TestCase):
         state = PrinterState()
         screen = SettingsScreen(self.panel, state)
         for widget in (
-            SystemWidget.CALIBRATION,
             SystemWidget.OBICO,
             SystemWidget.RESET,
         ):

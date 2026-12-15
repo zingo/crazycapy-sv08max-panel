@@ -26,6 +26,7 @@ from ..panel.protocol import (
 from ..panel.serial import Panel
 from ..screens.about import AboutScreen
 from ..screens.base import Screen
+from ..screens.calibration import CalibrationScreen
 from ..screens.chamber_tip import ChamberTipScreen
 from ..screens.fan import FanScreen
 from ..screens.filament import FilamentScreen, FilamentToolsScreen
@@ -88,6 +89,7 @@ class App:
         self.wifi_succeed = WifiSucceedScreen(self.network_ui)
         self.wifi_failed = WifiFailedScreen()
         self.wifi_dialog = WifiDialogScreen(self.panel, state, self.network_ui)
+        self.calibration = CalibrationScreen(self.panel, state)
         self.settings = SettingsScreen(self.panel, state)
         self.language = LanguageScreen(self.panel, state)
         self.about = AboutScreen(self.panel, state)
@@ -118,6 +120,7 @@ class App:
                 self.wifi_succeed,
                 self.wifi_failed,
                 self.wifi_dialog,
+                self.calibration,
                 self.settings,
                 self.language,
                 self.about,
@@ -143,6 +146,7 @@ class App:
         self._last_print_state = state.print_state
         self._return_pages: list[Page] = []
         self._tasks: set[asyncio.Task] = set()
+        self._calibration_task: Optional[asyncio.Task] = None
 
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
@@ -340,6 +344,85 @@ class App:
         task = asyncio.create_task(self.moonraker.gcode(script))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+    def start_calibration(self, action: str) -> None:
+        if self._calibration_task is not None and not self._calibration_task.done():
+            self.state.messages.info(
+                "Calibration already running", "Calibration"
+            )
+            return
+        if self.state.klippy_state != "ready" or self.state.print_state in (
+            "printing",
+            "paused",
+        ):
+            self.state.messages.info(
+                "Calibration needs a ready, idle printer", "Calibration"
+            )
+            return
+        task = asyncio.create_task(self._run_calibration(action))
+        self._calibration_task = task
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _run_calibration(self, action: str) -> None:
+        try:
+            if action == "save":
+                if not self.calibration.completed:
+                    self.state.messages.info(
+                        "Nothing to save", "Calibration"
+                    )
+                    return
+                self.show_page(Page.SAVING)
+                ok = await self.moonraker.gcode(
+                    "SAVE_CONFIG", timeout=240.0
+                )
+                if ok:
+                    self.calibration.clear()
+                    self.show_page(Page.SYSTEM)
+                else:
+                    self.state.messages.error(
+                        "Saving calibration failed", "Calibration"
+                    )
+                    self.show_page(Page.CALIBRATION)
+                return
+            commands = {
+                "vibration": (
+                    Page.VIBRATION_CALIBRATING,
+                    "G28\nSHAPER_CALIBRATE",
+                    1200.0,
+                ),
+                "pid": (
+                    Page.PID_CALIBRATING,
+                    "PID_CALIBRATE HEATER=extruder TARGET=200\n"
+                    "PID_CALIBRATE HEATER=heater_bed TARGET=60",
+                    1800.0,
+                ),
+            }
+            if action == "gantry":
+                if self.state.has_quad_gantry_level:
+                    script = "G28\nQUAD_GANTRY_LEVEL"
+                elif self.state.has_z_tilt:
+                    script = "G28\nZ_TILT_ADJUST"
+                else:
+                    self.state.messages.info(
+                        "No gantry leveling configured", "Calibration"
+                    )
+                    self.show_page(Page.CALIBRATION)
+                    return
+                progress, timeout = Page.AUTO_LEVELING, 1200.0
+            else:
+                progress, script, timeout = commands[action]
+            self.show_page(progress)
+            ok = await self.moonraker.gcode(script, timeout=timeout)
+            if ok:
+                self.calibration.mark_success(action)
+            else:
+                self.state.messages.error(
+                    "Calibration failed", "Calibration"
+                )
+            self.show_page(Page.CALIBRATION)
+        finally:
+            self._calibration_task = None
 
     async def _refresh_loop(self) -> None:
         while True:

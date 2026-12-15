@@ -96,7 +96,8 @@ macros. Demon macros are supported but never required.
   manager, the panel version, and the detected Demon/Moonraker version.
 - The panel exposes its own version with `sv08maxpanel --version`.
 - Language opens the stock language page; the TFT’s translated UI labels switch and are persisted by the screen.
-- Calibration, Obico and factory reset are intentionally not wired yet; they show a “not implemented” message instead of unsafe actions.
+- Calibration runs Gantry Level, Vibration, and PID individually from the stock page; Eddy is marked TBD and points to the Demon/Klipper setup guides. Manual full-bed mesh remains available through Mainsail/Fluidd.
+- Obico and factory reset are intentionally not wired yet; they show a “not implemented” message instead of unsafe actions.
 
 **Network setup**
 

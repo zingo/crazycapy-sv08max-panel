@@ -206,6 +206,10 @@ class MoonrakerClient:
             "gcode_macro BUFFER_LONG_UNLOAD_FILAMENT" in available
             and "buffer_stepper filament_buffer" in available
         )
+        self.state.has_quad_gantry_level = "quad_gantry_level" in available
+        self.state.has_z_tilt = "z_tilt" in available
+        self.state.has_bed_mesh = "bed_mesh" in available
+        self.state.has_resonance_tester = "resonance_tester" in available
         log.info("moonraker: demon macros=%s", self.state.has_demon)
         log.info("moonraker: long unload=%s", self.state.has_long_unload)
         log.info(
@@ -279,11 +283,18 @@ class MoonrakerClient:
         except Exception as exc:
             log.warning("moonraker: update status failed: %s", exc)
 
-    async def gcode(self, script: str) -> None:
+    async def gcode(self, script: str, timeout: float = 10.0) -> bool:
         try:
-            await self._request("printer.gcode.script", {"script": script})
+            response = await self._request(
+                "printer.gcode.script", {"script": script}, timeout=timeout
+            )
         except Exception as exc:
             log.warning("moonraker: gcode failed (%s): %s", script, exc)
+            return False
+        if isinstance(response, dict) and response.get("error"):
+            log.warning("moonraker: gcode error (%s): %s", script, response["error"])
+            return False
+        return True
 
 
 def _read_json(url: str) -> dict:

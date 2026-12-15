@@ -44,7 +44,7 @@ class SettingsScreen(BaseScreen):
             ctx.show_page(Page.LANGUAGE)
             return True
         if widget == SystemWidget.CALIBRATION:
-            not_implemented(self.state, "Calibration")
+            ctx.show_page(Page.CALIBRATION)
             return True
         if widget == SystemWidget.OBICO:
             not_implemented(self.state, "Obico")

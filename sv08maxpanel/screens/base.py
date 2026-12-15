@@ -14,6 +14,8 @@ class ScreenContext(Protocol):
 
     def run_gcode(self, script: str) -> None: ...
 
+    def start_calibration(self, action: str) -> None: ...
+
 
 class Screen(Protocol):
     page: Page
