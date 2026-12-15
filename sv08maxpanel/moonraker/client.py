@@ -210,6 +210,8 @@ class MoonrakerClient:
         self.state.has_z_tilt = "z_tilt" in available
         self.state.has_bed_mesh = "bed_mesh" in available
         self.state.has_resonance_tester = "resonance_tester" in available
+        self.state.has_extruder = "extruder" in available
+        self.state.has_heater_bed = "heater_bed" in available
         log.info("moonraker: demon macros=%s", self.state.has_demon)
         log.info("moonraker: long unload=%s", self.state.has_long_unload)
         log.info(

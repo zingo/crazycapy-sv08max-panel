@@ -43,6 +43,8 @@ class PrinterState:
     has_z_tilt: bool = False
     has_bed_mesh: bool = False
     has_resonance_tester: bool = False
+    has_extruder: bool = False
+    has_heater_bed: bool = False
     klipper_version: str = ""
     moonraker_version: str = ""
     demon_version: str = ""

@@ -290,6 +290,12 @@ class App:
                 self.network_ui.dialog_mode = "forget"
             else:
                 self.network_ui.dialog_mode = "info"
+        if page == Page.CALIBRATION and self._current_page not in (
+            Page.AUTO_LEVELING,
+            Page.VIBRATION_CALIBRATING,
+            Page.PID_CALIBRATING,
+        ):
+            self.calibration.clear()
         track_return = page in (
             Page.TEMP_KEYPAD,
             Page.WIFI,
@@ -346,6 +352,11 @@ class App:
         task.add_done_callback(self._tasks.discard)
 
     def start_calibration(self, action: str) -> None:
+        if action not in ("gantry", "vibration", "pid", "save"):
+            self.state.messages.info(
+                "Unknown calibration action", "Calibration"
+            )
+            return
         if self._calibration_task is not None and not self._calibration_task.done():
             self.state.messages.info(
                 "Calibration already running", "Calibration"
@@ -357,6 +368,25 @@ class App:
         ):
             self.state.messages.info(
                 "Calibration needs a ready, idle printer", "Calibration"
+            )
+            return
+        if action == "vibration" and not self.state.has_resonance_tester:
+            self.state.messages.info(
+                "No resonance tester configured", "Calibration"
+            )
+            return
+        if action == "pid" and not (
+            self.state.has_extruder and self.state.has_heater_bed
+        ):
+            self.state.messages.info(
+                "PID calibration needs extruder and bed", "Calibration"
+            )
+            return
+        if action == "gantry" and not (
+            self.state.has_quad_gantry_level or self.state.has_z_tilt
+        ):
+            self.state.messages.info(
+                "No gantry leveling configured", "Calibration"
             )
             return
         task = asyncio.create_task(self._run_calibration(action))
@@ -414,12 +444,18 @@ class App:
                 progress, script, timeout = commands[action]
             self.show_page(progress)
             ok = await self.moonraker.gcode(script, timeout=timeout)
+            if ok and self.state.klippy_state != "ready":
+                ok = False
             if ok:
                 self.calibration.mark_success(action)
             else:
                 self.state.messages.error(
                     "Calibration failed", "Calibration"
                 )
+            self.show_page(Page.CALIBRATION)
+        except Exception:
+            log.exception("calibration action failed: %s", action)
+            self.state.messages.error("Calibration failed", "Calibration")
             self.show_page(Page.CALIBRATION)
         finally:
             self._calibration_task = None
