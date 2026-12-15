@@ -35,7 +35,7 @@ async def _run(
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="sv08maxpanel")
+    parser = argparse.ArgumentParser(prog="crazycapy-sv08max-panel")
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {__version__}"
     )

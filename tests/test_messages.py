@@ -1,6 +1,6 @@
 import unittest
 
-from sv08maxpanel.messages import ERROR, INFO, WARNING, MessageCenter
+from crazycapy_sv08max_panel.messages import ERROR, INFO, WARNING, MessageCenter
 
 
 class MessageCenterTests(unittest.TestCase):

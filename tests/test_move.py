@@ -1,13 +1,13 @@
 import unittest
 
-from sv08maxpanel.compat.sv08max.pages import MainWidget, MoveWidget, Page
-from sv08maxpanel.config import UiConfig
-from sv08maxpanel.moonraker.state import PrinterState
-from sv08maxpanel.screens.filament import FilamentScreen, FilamentToolsScreen
-from sv08maxpanel.screens.homing import HomingScreen
-from sv08maxpanel.screens.main import MainScreen
-from sv08maxpanel.screens.move import MoveScreen
-from sv08maxpanel.screens.move_error import MoveErrorScreen
+from crazycapy_sv08max_panel.compat.sv08max.pages import MainWidget, MoveWidget, Page
+from crazycapy_sv08max_panel.config import UiConfig
+from crazycapy_sv08max_panel.moonraker.state import PrinterState
+from crazycapy_sv08max_panel.screens.filament import FilamentScreen, FilamentToolsScreen
+from crazycapy_sv08max_panel.screens.homing import HomingScreen
+from crazycapy_sv08max_panel.screens.main import MainScreen
+from crazycapy_sv08max_panel.screens.move import MoveScreen
+from crazycapy_sv08max_panel.screens.move_error import MoveErrorScreen
 
 
 class FakePanel:

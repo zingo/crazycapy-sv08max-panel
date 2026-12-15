@@ -2,7 +2,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from sv08maxpanel.network import (
+from crazycapy_sv08max_panel.network import (
     forget_wifi_connection,
     parse_wifi_list,
     saved_wifi_connections,
@@ -33,7 +33,7 @@ class NetworkTests(unittest.TestCase):
         self.assertFalse(networks[2].secure)
         self.assertEqual(networks[2].band, "2.4G")
 
-    @patch("sv08maxpanel.network.subprocess.run")
+    @patch("crazycapy_sv08max_panel.network.subprocess.run")
     def test_wifi_networks_uses_nmcli(self, run):
         run.return_value = subprocess.CompletedProcess(
             [], 0, "yes:Home:80:2462 MHz:WPA2\n", ""
@@ -44,7 +44,7 @@ class NetworkTests(unittest.TestCase):
         self.assertIn("--rescan", command)
         self.assertIn("yes", command)
 
-    @patch("sv08maxpanel.network.subprocess.run")
+    @patch("crazycapy_sv08max_panel.network.subprocess.run")
     def test_saved_wifi_connections(self, run):
         run.return_value = subprocess.CompletedProcess(
             [],
@@ -59,14 +59,14 @@ class NetworkTests(unittest.TestCase):
         self.assertTrue(saved[0].active)
         self.assertFalse(saved[1].active)
 
-    @patch("sv08maxpanel.network.subprocess.run")
+    @patch("crazycapy_sv08max_panel.network.subprocess.run")
     def test_forget_wifi_connection(self, run):
         run.return_value = subprocess.CompletedProcess([], 0, "", "")
         self.assertTrue(forget_wifi_connection("e082"))
         command = run.call_args.args[0]
         self.assertEqual(command, ["nmcli", "connection", "delete", "uuid", "e082"])
 
-    @patch("sv08maxpanel.network.subprocess.run")
+    @patch("crazycapy_sv08max_panel.network.subprocess.run")
     def test_wifi_enabled_states(self, run):
         run.return_value = subprocess.CompletedProcess([], 0, "enabled\n", "")
         self.assertTrue(wifi_enabled())
@@ -75,13 +75,13 @@ class NetworkTests(unittest.TestCase):
         run.side_effect = OSError
         self.assertIsNone(wifi_enabled())
 
-    @patch("sv08maxpanel.network.subprocess.run")
+    @patch("crazycapy_sv08max_panel.network.subprocess.run")
     def test_set_wifi_enabled(self, run):
         run.return_value = subprocess.CompletedProcess([], 0, "", "")
         self.assertTrue(set_wifi_enabled(False))
         self.assertEqual(run.call_args.args[0][-1], "off")
 
-    @patch("sv08maxpanel.network.subprocess.run")
+    @patch("crazycapy_sv08max_panel.network.subprocess.run")
     def test_wifi_connect_builds_safe_argv(self, run):
         run.return_value = subprocess.CompletedProcess([], 0, "", "")
         ok, message = wifi_connect("My WiFi", "p@ss word")
@@ -97,7 +97,7 @@ class NetworkTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("Invalid", message)
 
-    @patch("sv08maxpanel.network.subprocess.run")
+    @patch("crazycapy_sv08max_panel.network.subprocess.run")
     def test_wifi_connect_failure_message(self, run):
         run.return_value = subprocess.CompletedProcess(
             [], 4, "", "Error: Connection activation failed.\n"

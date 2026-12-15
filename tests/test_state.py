@@ -1,7 +1,7 @@
 import unittest
 
-from sv08maxpanel.dry_run import apply_dry_gcode
-from sv08maxpanel.moonraker.state import (
+from crazycapy_sv08max_panel.dry_run import apply_dry_gcode
+from crazycapy_sv08max_panel.moonraker.state import (
     Heater,
     PrinterState,
     clamp_temperature,

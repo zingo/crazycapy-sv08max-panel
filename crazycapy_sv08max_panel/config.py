@@ -55,7 +55,7 @@ class Config:
 
 def load_config(path: Optional[str] = None) -> Config:
     if path is None:
-        path = os.environ.get("SV08MAXPANEL_CONFIG", "sv08maxpanel.toml")
+        path = os.environ.get("CRAZYCAPY_SV08MAX_PANEL_CONFIG", "crazycapy-sv08max-panel.toml")
     config_path = Path(path).expanduser()
     if not config_path.exists():
         return Config()

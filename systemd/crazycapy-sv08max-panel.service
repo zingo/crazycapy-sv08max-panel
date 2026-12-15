@@ -1,0 +1,17 @@
+[Unit]
+Description=CrazyCapy SV08 Max Panel
+After=network-online.target moonraker.service
+Wants=network-online.target
+Conflicts=makerbase-client.service
+
+[Service]
+Type=simple
+User=sovol
+SupplementaryGroups=dialout
+WorkingDirectory=/home/sovol/crazycapy-sv08max-panel
+ExecStart=/home/sovol/crazycapy-sv08max-panel/venv/bin/python -m crazycapy_sv08max_panel --config /home/sovol/crazycapy-sv08max-panel/crazycapy-sv08max-panel.toml
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

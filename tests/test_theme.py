@@ -1,6 +1,6 @@
 import unittest
 
-from sv08maxpanel.theme import (
+from crazycapy_sv08max_panel.theme import (
     OFF,
     TARGET_IDLE,
     heat_color,

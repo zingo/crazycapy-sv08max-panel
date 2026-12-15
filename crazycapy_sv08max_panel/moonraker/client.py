@@ -31,10 +31,10 @@ DESIRED_OBJECTS = [
 ]
 
 IDENTIFY = {
-    "client_name": "sv08maxpanel",
+    "client_name": "crazycapy-sv08max-panel",
     "version": __version__,
     "type": "web",
-    "url": "https://github.com/zingo/sv08max-panel",
+    "url": "https://github.com/zingo/crazycapy-sv08max-panel",
 }
 
 

@@ -1,15 +1,15 @@
 ---
 name: deploy-and-test
-description: Use when deploying or testing the sv08maxpanel Python client on the Sovol SV08 Max printer over SSH, or when the panel app connects but does not update or keeps disconnecting. Covers rsync deploy, safe test with stock-UI restore, logs, and known Python 3.9/Moonraker pitfalls.
+description: Use when deploying or testing the CrazyCapy SV08 Max Panel client on the Sovol SV08 Max printer over SSH, or when the panel app connects but does not update or keeps disconnecting. Covers rsync deploy, safe test with stock-UI restore, logs, and known Python 3.9/Moonraker pitfalls.
 ---
 
-# Deploy and test sv08maxpanel
+# Deploy and test CrazyCapy SV08 Max Panel
 
 ## Printer facts
 
-- App path on printer: `/home/sovol/sv08maxpanel`
+- App path on printer: `/home/sovol/crazycapy-sv08max-panel`
 - Stock service: `makerbase-client.service`
-- New service: `sv08maxpanel.service` — **do not enable while testing**
+- New service: `crazycapy-sv08max-panel.service` — **do not enable while testing**
 - Panel: TJC4827X243_011C, 480×272, `/dev/ttyS4` @ 115200 8N1
 - Only one process can own `/dev/ttyS4`. The stock and new apps cannot run in
   parallel; Mainsail/Moonraker can.
@@ -19,35 +19,35 @@ description: Use when deploying or testing the sv08maxpanel Python client on the
 ```bash
 tools/deploy.sh
 # optional overrides:
-REMOTE=sovol@192.168.0.5 DEST=/home/sovol/sv08maxpanel tools/deploy.sh
+REMOTE=sovol@192.168.0.5 DEST=/home/sovol/crazycapy-sv08max-panel tools/deploy.sh
 ```
 
 `tools/deploy.sh` uses rsync when available on both ends and falls back to tar
 over ssh. It excludes `.git/`, `venv/`, `__pycache__/`, `*.pyc`, and
-`sv08maxpanel.toml` so the printer config is not overwritten.
+`crazycapy-sv08max-panel.toml` so the printer config is not overwritten.
 
 On the printer, once:
 
 ```bash
-cd /home/sovol/sv08maxpanel
+cd /home/sovol/crazycapy-sv08max-panel
 ./install.sh
-nano sv08maxpanel.toml
+nano crazycapy-sv08max-panel.toml
 ```
 
 ## Safe manual test
 
 ```bash
-cd /home/sovol/sv08maxpanel
+cd /home/sovol/crazycapy-sv08max-panel
 sudo tools/test-panel.sh
 ```
 
 The script:
 
 1. stops `makerbase-client`;
-2. runs `venv/bin/python -m sv08maxpanel --config sv08maxpanel.toml`;
+2. runs `venv/bin/python -m crazycapy_sv08max_panel --config crazycapy-sv08max-panel.toml`;
 3. restores `makerbase-client` on exit, error, or Ctrl+C.
 
-Because `sv08maxpanel.service` is not enabled, a power cycle still boots the
+Because `crazycapy-sv08max-panel.service` is not enabled, a power cycle still boots the
 stock UI. Do not enable the new service until the app is verified.
 
 ## Automated/remote test (agent use)
@@ -57,21 +57,21 @@ the Python process so the script restores stock:
 
 ```bash
 ssh -o BatchMode=yes sovol@192.168.0.5 \
-  'cd /home/sovol/sv08maxpanel && sudo setsid tools/test-panel.sh >/tmp/sv08test.log 2>&1 &'
+  'cd /home/sovol/crazycapy-sv08max-panel && sudo setsid tools/test-panel.sh >/tmp/crazycapy-sv08max-panel-test.log 2>&1 &'
 
 sleep 30
 
 ssh -o BatchMode=yes sovol@192.168.0.5 \
-  'sudo pkill -INT -f "sv08maxpanel --config" || true; sleep 3; \
+  'sudo pkill -INT -f "crazycapy_sv08max_panel --config" || true; sleep 3; \
    echo "makerbase-client: $(systemctl is-active makerbase-client)"; \
-   pgrep -af "sv08maxpanel --config" || true; \
-   echo "--- log ---"; cat /tmp/sv08test.log'
+   pgrep -af "crazycapy_sv08max_panel --config" || true; \
+   echo "--- log ---"; cat /tmp/crazycapy-sv08max-panel-test.log'
 ```
 
 Expected after cleanup:
 
 - `makerbase-client: active`
-- no `sv08maxpanel --config` process
+- no `crazycapy_sv08max_panel --config` process
 - log ends with `Restoring stock UI...`
 
 If the Python process was already dead, the script has already restored stock.
@@ -110,14 +110,14 @@ layout looks different.
   can appear when the reader thread is torn down during termination. It is
   harmless during a test exit but should be fixed later.
 - **Screen looks unmodified:** expected in compatibility mode. Check
-  `pgrep -af sv08maxpanel` and `systemctl is-active makerbase-client`; during a
+  `pgrep -af crazycapy_sv08max_panel` and `systemctl is-active makerbase-client`; during a
   test the stock service must be inactive.
 - **Still stuck:** run manually with debug logs:
 
   ```bash
   sudo systemctl stop makerbase-client
-  cd /home/sovol/sv08maxpanel
-  sudo ./venv/bin/python -m sv08maxpanel --config sv08maxpanel.toml --log-level DEBUG
+  cd /home/sovol/crazycapy-sv08max-panel
+  sudo ./venv/bin/python -m crazycapy_sv08max_panel --config crazycapy-sv08max-panel.toml --log-level DEBUG
   ```
 
 ## Permanent switch (only after verification)
@@ -125,19 +125,19 @@ layout looks different.
 ```bash
 # new
 sudo systemctl disable --now makerbase-client
-sudo systemctl enable --now sv08maxpanel
+sudo systemctl enable --now crazycapy-sv08max-panel
 
 # back to stock
-sudo systemctl disable --now sv08maxpanel
+sudo systemctl disable --now crazycapy-sv08max-panel
 sudo systemctl enable --now makerbase-client
 ```
 
 ## Useful checks
 
 ```bash
-pgrep -af sv08maxpanel
+pgrep -af crazycapy_sv08max_panel
 systemctl is-active makerbase-client
-systemctl is-active sv08maxpanel
+systemctl is-active crazycapy-sv08max-panel
 journalctl -u makerbase-client -b --no-pager | tail
-cat /tmp/sv08test.log
+cat /tmp/crazycapy-sv08max-panel-test.log
 ```

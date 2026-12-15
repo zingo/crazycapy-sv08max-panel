@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sv08maxpanel"
+name = "crazycapy-sv08max-panel"
 version = "0.3.0"
-description = "Python client for the Sovol SV08 Max stock TJC4827X243_011C screen"
+description = "CrazyCapy SV08 Max Panel - Python client for the Sovol SV08 Max stock TJC4827X243_011C screen"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
@@ -24,10 +24,10 @@ dev = [
 ]
 
 [project.scripts]
-sv08maxpanel = "sv08maxpanel.__main__:main"
+crazycapy-sv08max-panel = "crazycapy_sv08max_panel.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["sv08maxpanel*"]
+include = ["crazycapy_sv08max_panel*"]
 
 [tool.ruff]
 target-version = "py39"
@@ -38,7 +38,7 @@ select = ["E", "F", "I"]
 
 [tool.mypy]
 python_version = "3.9"
-files = ["sv08maxpanel"]
+files = ["crazycapy_sv08max_panel"]
 check_untyped_defs = true
 ignore_missing_imports = true
 no_implicit_optional = true

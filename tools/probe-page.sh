@@ -2,7 +2,7 @@
 # Stop the stock UI, probe a TJC page, then restore the stock UI.
 set -euo pipefail
 
-REPO_DIR="${REPO_DIR:-/home/sovol/sv08maxpanel}"
+REPO_DIR="${REPO_DIR:-/home/sovol/crazycapy-sv08max-panel}"
 PYTHON="${PYTHON:-$REPO_DIR/venv/bin/python}"
 
 if [[ ${EUID} -ne 0 ]]; then
@@ -10,8 +10,8 @@ if [[ ${EUID} -ne 0 ]]; then
   exit 1
 fi
 
-if pgrep -f "[s]v08maxpanel --config" >/dev/null 2>&1; then
-  echo "sv08maxpanel is running; stop the test first." >&2
+if pgrep -f "[c]razycapy_sv08max_panel --config" >/dev/null 2>&1; then
+  echo "crazycapy-sv08max-panel is running; stop the test first." >&2
   exit 1
 fi
 

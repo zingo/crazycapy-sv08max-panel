@@ -1,4 +1,4 @@
-# SV08 Max Panel — Python client for the stock TJC screen
+# CrazyCapy SV08 Max Panel — Python client for the stock TJC screen
 
 **Status:** compatibility mode v1 (M0/M1/M2 complete, M2a printing-lifecycle follow-up pending; System/About, language, Wi-Fi setup and Gantry/Vibration/PID calibration added; Eddy calibration, files, network extras and canvas milestones remain)
 **Target:** Sovol SV08 Max (SPI-XI host, Debian 11 Bullseye, aarch64)
@@ -73,7 +73,7 @@ SV08/Zero stock screens and the M1D's Linux display need a different stack.
 
 **Naming and reuse:**
 
-- Keep the product/repo name **`sv08max-panel`** for v1; the stock page maps and
+- Keep the product/repo name **`crazycapy-sv08max-panel`** for v1; the stock page maps and
   object names are SV08 Max-specific.
 - Keep the **core generic**: TJC protocol, serial transport, Moonraker client,
   state, and UI primitives must not hardcode SV08 Max concepts.
@@ -191,7 +191,7 @@ Recommended approach:
 |                          ^                                    |
 |                          | JSON-RPC + HTTP                    |
 |                 +--------+---------+                          |
-|                 |  sv08maxpanel (this) |  Python asyncio service |
+|                 |  crazycapy-sv08max-panel (this) |  Python asyncio service |
 |                 +--+-----------+---+                          |
 |                    |           |                              |
 |            /dev/ttyS4      NetworkManager / OS                |
@@ -594,10 +594,10 @@ timelapse = true
   optional `Pillow` for thumbnails.
 - Install:
   ```bash
-  python3 -m venv /home/sovol/sv08maxpanel/venv
-  /home/sovol/sv08maxpanel/venv/bin/pip install -r requirements.txt
+  python3 -m venv /home/sovol/crazycapy-sv08max-panel/venv
+  /home/sovol/crazycapy-sv08max-panel/venv/bin/pip install -r requirements.txt
   ```
-- systemd unit `sv08maxpanel.service`:
+- systemd unit `crazycapy-sv08max-panel.service`:
   ```ini
   [Unit]
   Description=SV08 Max TJC panel client
@@ -607,7 +607,7 @@ timelapse = true
 
   [Service]
   Type=simple
-  ExecStart=/home/sovol/sv08maxpanel/venv/bin/python -m sv08maxpanel
+  ExecStart=/home/sovol/crazycapy-sv08max-panel/venv/bin/python -m crazycapy_sv08max_panel
   Restart=always
   RestartSec=3
   # user: see Security
@@ -618,11 +618,11 @@ timelapse = true
 - Disable the vendor client while testing:
   ```bash
   sudo systemctl disable --now makerbase-client.service
-  sudo systemctl enable --now sv08maxpanel.service
+  sudo systemctl enable --now crazycapy-sv08max-panel.service
   ```
 - Rollback:
   ```bash
-  sudo systemctl disable --now sv08maxpanel.service
+  sudo systemctl disable --now crazycapy-sv08max-panel.service
   sudo systemctl enable --now makerbase-client.service
   ```
 

@@ -22,7 +22,7 @@ For each page:
 3. Record the Moonraker/Klipper data needed and the navigation destination.
 4. Run our app, press the same control, and check the log for its page/widget
    event so the button can be mapped.
-5. Implement the page in `sv08maxpanel/screens/<page>.py` and verify the live
+5. Implement the page in `crazycapy_sv08max_panel/screens/<page>.py` and verify the live
    object names/IDs against the screen.
 6. Repeat page by page rather than rebuilding the whole UI at once.
 

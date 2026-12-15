@@ -1,8 +1,8 @@
 import unittest
 
-from sv08maxpanel.compat.sv08max.pages import CalibrationWidget, Page
-from sv08maxpanel.moonraker.state import PrinterState
-from sv08maxpanel.screens.calibration import CalibrationScreen
+from crazycapy_sv08max_panel.compat.sv08max.pages import CalibrationWidget, Page
+from crazycapy_sv08max_panel.moonraker.state import PrinterState
+from crazycapy_sv08max_panel.screens.calibration import CalibrationScreen
 
 
 class FakePanel:
