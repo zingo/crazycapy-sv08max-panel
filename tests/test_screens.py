@@ -320,14 +320,18 @@ class ScreenTests(unittest.TestCase):
     def test_system_safe_disabled_actions(self):
         state = PrinterState()
         screen = SettingsScreen(self.panel, state)
-        for widget in (
-            SystemWidget.OBICO,
-            SystemWidget.RESET,
-        ):
-            self.assertTrue(screen.handle_component(widget, self.ctx))
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b't1.txt="Not implemented\\r- Obico"', sent)
+        self.assertIn(b't3.txt="Not implemented\\r- Factory Reset"', sent)
+        self.assertTrue(screen.handle_component(SystemWidget.OBICO, self.ctx))
+        self.assertEqual(state.messages.current.text, "Not implemented - Obico")
+        self.assertTrue(screen.handle_component(SystemWidget.RESET, self.ctx))
+        self.assertEqual(
+            state.messages.current.text, "Not implemented - Factory Reset"
+        )
         self.assertEqual(self.ctx.pages, [])
         self.assertEqual(self.ctx.gcode, [])
-        self.assertIsNotNone(state.messages.current)
 
     def test_about_versions(self):
         state = PrinterState()
