@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 FIELDS = "ACTIVE,SSID,SIGNAL,FREQ,SECURITY"
 
@@ -51,7 +51,7 @@ def _split_escaped(line: str) -> List[str]:
 
 
 def parse_wifi_list(output: str) -> List[WifiNetwork]:
-    by_ssid = {}
+    by_ssid: Dict[str, WifiNetwork] = {}
     for line in output.splitlines():
         fields = _split_escaped(line)
         if len(fields) < 5:
