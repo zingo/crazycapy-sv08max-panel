@@ -1,6 +1,6 @@
 # SV08 Max Panel — Python client for the stock TJC screen
 
-**Status:** compatibility mode v1 (M0/M1/M2 complete, M2a printing-lifecycle follow-up pending; System/About read-only and language selection added; files, filament calibration, network and canvas milestones remain)
+**Status:** compatibility mode v1 (M0/M1/M2 complete, M2a printing-lifecycle follow-up pending; System/About, language and Wi-Fi setup added; files, filament calibration, network extras and canvas milestones remain)
 **Target:** Sovol SV08 Max (SPI-XI host, Debian 11 Bullseye, aarch64)
 **Panel:** TJC4827X243_011C, 480×272, 16 MB flash, capacitive, `/dev/ttyS4` @ 115200 8N1
 **License:** MIT

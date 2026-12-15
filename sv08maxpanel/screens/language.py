@@ -36,7 +36,7 @@ class LanguageScreen(BaseScreen):
             ctx.show_page(Page.SYSTEM)
             return True
         if widget == LanguageWidget.MENU_NETWORK:
-            ctx.show_page(Page.WIFI)
+            ctx.show_page(Page.WIFI_LIST)
             return True
         if widget == LanguageWidget.MENU_LEVEL:
             return True

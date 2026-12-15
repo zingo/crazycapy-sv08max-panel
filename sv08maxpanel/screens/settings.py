@@ -21,7 +21,7 @@ class SettingsScreen(BaseScreen):
             ctx.show_page(Page.ABOUT)
             return True
         if widget == SystemWidget.MENU_NETWORK:
-            ctx.show_page(Page.WIFI)
+            ctx.show_page(Page.WIFI_LIST)
             return True
         if widget == SystemWidget.MENU_SYSTEM:
             ctx.show_page(Page.SYSTEM)

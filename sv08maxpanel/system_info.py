@@ -93,6 +93,14 @@ def interface_ipv4(name: str) -> str:
     return ""
 
 
+def interface_mac(name: str = "wlan0") -> str:
+    try:
+        value = Path(f"/sys/class/net/{name}/address").read_text().strip()
+    except OSError:
+        return ""
+    return value
+
+
 def wifi_ssid() -> str:
     for command in (
         ["iwgetid", "-r"],

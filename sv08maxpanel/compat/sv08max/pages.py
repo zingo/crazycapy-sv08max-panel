@@ -12,6 +12,7 @@ from enum import IntEnum
 
 class Page(IntEnum):
     STARTING = 1
+    WIFI_DIALOG = 3
     WIFI = 8
     MAIN = 10
     PRINTING = 21
@@ -30,6 +31,12 @@ class Page(IntEnum):
     FAN_LED = 67
     SYSTEM = 48
     LANGUAGE = 49
+    WIFI_SCANNING = 54
+    WIFI_LIST = 55
+    WIFI_KB = 56
+    WIFI_CONNECTING = 57
+    WIFI_SUCCEED = 58
+    WIFI_FAILED = 59
     ABOUT = 53
     # Legacy 2-row page; the app uses FAN_LED with blank slots instead.
     FAN_LED_NO_CHAMBER = 77
@@ -74,6 +81,41 @@ class SystemWidget(IntEnum):
     MENU_SYSTEM = 130
     MENU_NETWORK = 131
     MENU_LEVEL = 132
+
+
+class WifiListWidget(IntEnum):
+    SWITCH = 0
+    PREV_PAGE = 1
+    NEXT_PAGE = 2
+    NETWORK_0 = 3
+    NETWORK_1 = 4
+    NETWORK_2 = 5
+    NETWORK_3 = 6
+    SCAN = 7
+    MENU_MAIN = 100
+    MENU_TOOLS = 101
+    MENU_FILES = 102
+    MENU_SETTINGS = 103
+    MENU_SYSTEM = 130
+    MENU_NETWORK = 131
+    MENU_LEVEL = 132
+
+
+class WifiDialogWidget(IntEnum):
+    BUTTON_1 = 1
+    BUTTON_2 = 2
+
+
+class WifiKeyboardWidget(IntEnum):
+    CANCEL = 1
+
+
+class WifiSucceedWidget(IntEnum):
+    OK = 0
+
+
+class WifiFailedWidget(IntEnum):
+    OK = 0
 
 
 class LanguageWidget(IntEnum):
@@ -145,6 +187,11 @@ _WIDGETS = {
     Page.CHAMBER_TIP: ChamberTipWidget,
     Page.SYSTEM: SystemWidget,
     Page.LANGUAGE: LanguageWidget,
+    Page.WIFI_DIALOG: WifiDialogWidget,
+    Page.WIFI_LIST: WifiListWidget,
+    Page.WIFI_KB: WifiKeyboardWidget,
+    Page.WIFI_SUCCEED: WifiSucceedWidget,
+    Page.WIFI_FAILED: WifiFailedWidget,
     Page.ABOUT: AboutWidget,
     Page.MOVE: MoveWidget,
     Page.MOVE_ERROR: MoveErrorWidget,

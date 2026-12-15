@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Dict, Iterable
 
-from ..panel.protocol import alpha, color, number, picture, raw, text, text_lines
+from ..panel.protocol import alpha, color, font, number, picture, raw, text, text_lines
 from ..panel.serial import Panel
 
 
@@ -15,6 +15,7 @@ class TftWriter:
         self._values: Dict[str, int] = {}
         self._colors: Dict[str, int] = {}
         self._alphas: Dict[str, int] = {}
+        self._fonts: Dict[str, int] = {}
         self._pictures: Dict[str, int] = {}
         self._pictures2: Dict[str, int] = {}
 
@@ -23,6 +24,7 @@ class TftWriter:
         self._values.clear()
         self._colors.clear()
         self._alphas.clear()
+        self._fonts.clear()
         self._pictures.clear()
         self._pictures2.clear()
 
@@ -57,6 +59,12 @@ class TftWriter:
             return
         if self.panel.send(alpha(obj, value)):
             self._alphas[obj] = value
+
+    def font(self, obj: str, value: int) -> None:
+        if self._fonts.get(obj) == value:
+            return
+        if self.panel.send(font(obj, value)):
+            self._fonts[obj] = value
 
     def picture(self, obj: str, value: int) -> None:
         if self._pictures.get(obj) == value:

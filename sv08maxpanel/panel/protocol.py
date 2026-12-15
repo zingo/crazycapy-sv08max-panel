@@ -66,6 +66,10 @@ def alpha(obj: str, value: int) -> bytes:
     return _cmd(f"{obj}.aph={value}")
 
 
+def font(obj: str, value: int) -> bytes:
+    return _cmd(f"{obj}.font={value}")
+
+
 def picture(obj: str, value: int) -> bytes:
     return _cmd(f"{obj}.picc={value}")
 
@@ -179,13 +183,17 @@ def parse_packets(buffer: bytes) -> Tuple[List[PanelEvent], bytes]:
         if code == 0x70:
             end = data.find(TERM)
             if end < 0:
-                # Keep the buffer bounded if a malformed packet never ends.
-                if len(data) > 4096:
-                    data = data[-3:]
-                break
-            payload = data[1:end]
+                # The stock keyboard sends 0x70 + header + text without a
+                # terminator; the serial read boundary ends the packet.
+                payload = data[1:]
+                data = b""
+            else:
+                payload = data[1:end]
+                data = data[end + 3 :]
+            if payload and payload[0] < 0x20:
+                payload = payload[1:]
+            payload = payload.rstrip(b"\x00")
             events.append(TextEvent(payload.decode("utf-8", "replace")))
-            data = data[end + 3 :]
             continue
 
         # ACKs (0x01), errors and unknown codes: consume to terminator.
