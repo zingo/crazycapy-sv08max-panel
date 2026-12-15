@@ -1,6 +1,6 @@
 import unittest
 
-from sv08maxpanel.compat.sv08max.pages import (
+from crazycapy_sv08max_panel.compat.sv08max.pages import (
     AboutWidget,
     FanWidget,
     LanguageWidget,
@@ -8,24 +8,24 @@ from sv08maxpanel.compat.sv08max.pages import (
     Page,
     SystemWidget,
 )
-from sv08maxpanel.config import UiConfig
-from sv08maxpanel.moonraker.state import PrinterState
-from sv08maxpanel.panel.protocol import TERM
-from sv08maxpanel.screens.about import AboutScreen, short_version
-from sv08maxpanel.screens.fan import FanScreen
-from sv08maxpanel.screens.filament import FilamentScreen
-from sv08maxpanel.screens.filament_error import FilamentErrorScreen
-from sv08maxpanel.screens.finish import FinishScreen
-from sv08maxpanel.screens.language import LanguageScreen
-from sv08maxpanel.screens.main import MainScreen
-from sv08maxpanel.screens.operate import OperateScreen
-from sv08maxpanel.screens.pause_tip import PauseTipScreen
-from sv08maxpanel.screens.printing import PrintingScreen
-from sv08maxpanel.screens.settings import SettingsScreen
-from sv08maxpanel.screens.stop_confirm import StopConfirmScreen
-from sv08maxpanel.screens.stopping import StoppingScreen
-from sv08maxpanel.screens.widgets import TftWriter
-from sv08maxpanel.screens.wifi import WifiScreen
+from crazycapy_sv08max_panel.config import UiConfig
+from crazycapy_sv08max_panel.moonraker.state import PrinterState
+from crazycapy_sv08max_panel.panel.protocol import TERM
+from crazycapy_sv08max_panel.screens.about import AboutScreen, short_version
+from crazycapy_sv08max_panel.screens.fan import FanScreen
+from crazycapy_sv08max_panel.screens.filament import FilamentScreen
+from crazycapy_sv08max_panel.screens.filament_error import FilamentErrorScreen
+from crazycapy_sv08max_panel.screens.finish import FinishScreen
+from crazycapy_sv08max_panel.screens.language import LanguageScreen
+from crazycapy_sv08max_panel.screens.main import MainScreen
+from crazycapy_sv08max_panel.screens.operate import OperateScreen
+from crazycapy_sv08max_panel.screens.pause_tip import PauseTipScreen
+from crazycapy_sv08max_panel.screens.printing import PrintingScreen
+from crazycapy_sv08max_panel.screens.settings import SettingsScreen
+from crazycapy_sv08max_panel.screens.stop_confirm import StopConfirmScreen
+from crazycapy_sv08max_panel.screens.stopping import StoppingScreen
+from crazycapy_sv08max_panel.screens.widgets import TftWriter
+from crazycapy_sv08max_panel.screens.wifi import WifiScreen
 
 
 class FakePanel:

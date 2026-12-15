@@ -1,4 +1,4 @@
-# AGENTS.md — SV08 Max Panel
+# AGENTS.md — CrazyCapy SV08 Max Panel
 
 Guidance for AI agents working in this repository. Keep this file in sync as the
 project grows, and add reusable skills under `skills/` as we discover them.
@@ -9,7 +9,7 @@ A shareable **Python client for the stock Sovol SV08 Max 4.3" TJC panel**,
 driven through Moonraker. It replaces the proprietary `makerbase-client` /
 `zhongchuang_klipper` while keeping the stock panel usable.
 
-- Repo: https://github.com/zingo/sv08max-panel
+- Repo: https://github.com/zingo/crazycapy-sv08max-panel
 - License: **MIT** (`LICENSE`)
 - Plan/spec: `PLAN.md`
 - Target: Sovol SV08 Max (SPI-XI host, Debian 11 Bullseye, aarch64)
@@ -34,7 +34,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
   optional 5" HDMI KlipperScreens.
 - Keep the **core generic** (TJC protocol, serial, Moonraker, state, UI
   primitives) and put printer/page mappings in `compat/sv08max/`.
-- Keep the product/repo name `sv08max-panel` for v1. A future
+- Keep the product/repo name `crazycapy-sv08max-panel` for v1. A future
   `klipper-tjc-panel` / `tjc-panel` can add other TJC4827X243-based printers
   with different page maps/TFTs. Avoid “Sovol panel” as a broad name.
 
@@ -44,12 +44,12 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
   architecture, milestones, security, licensing.
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
-- Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
+- Python package `crazycapy_sv08max_panel/` with protocol/serial/Moonraker/state/main page.
 - `tests/` — 104 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - No CI yet; on-printer verification via `tools/test-panel.sh` (logs to
-  `/tmp/sv08maxpanel.log`).
+  `/tmp/crazycapy-sv08max-panel.log`).
 
 ## Strategy
 
@@ -121,7 +121,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 tools/deploy.sh
 
 # on the printer: create venv/config
-cd /home/sovol/sv08maxpanel && ./install.sh
+cd /home/sovol/crazycapy-sv08max-panel && ./install.sh
 
 # on the printer: test the new app, auto-restore stock on exit/Ctrl+C
 sudo tools/test-panel.sh
@@ -132,7 +132,7 @@ sudo env FAKE_PRINT=1 REAL_GCODE=1 tools/test-panel.sh  # real gcode, fake UI
 
 # static checks (from repo root; install once with pip install -e '.[dev]')
 ruff check .
-mypy sv08maxpanel
+mypy crazycapy_sv08max_panel
 
 # optional: render a page from a local vendor TFT (requires nxwright; never commit the TFT)
 python3 tools/tft-page-html.py /path/to/printer.tft 10 -o page10.html
@@ -150,7 +150,7 @@ python3 tools/render-page.py /tmp/page10.json -o page10.html
 python3 tools/render-page.py /tmp/page10.json --ascii
 
 # syntax check
-python3 -m compileall -q sv08maxpanel tests
+python3 -m compileall -q crazycapy_sv08max_panel tests
 
 # unit tests (no printer needed)
 python3 -m unittest discover -s tests -v

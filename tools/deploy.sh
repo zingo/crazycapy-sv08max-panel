@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 REMOTE="${REMOTE:-sovol@192.168.0.5}"
-DEST="${DEST:-/home/sovol/sv08maxpanel}"
+DEST="${DEST:-/home/sovol/crazycapy-sv08max-panel}"
 
 EXCLUDES=(
   --exclude='.git/'
@@ -14,7 +14,7 @@ EXCLUDES=(
   --exclude='.venv/'
   --exclude='__pycache__/'
   --exclude='*.pyc'
-  --exclude='sv08maxpanel.toml'
+  --exclude='crazycapy-sv08max-panel.toml'
   --exclude='dist/'
   --exclude='build/'
 )

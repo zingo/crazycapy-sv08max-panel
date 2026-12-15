@@ -1,6 +1,6 @@
 import unittest
 
-from sv08maxpanel.panel.protocol import (
+from crazycapy_sv08max_panel.panel.protocol import (
     TERM,
     ComponentEvent,
     PageEvent,

@@ -1,6 +1,6 @@
 import unittest
 
-from sv08maxpanel.prompt import Prompt, apply_prompt_line
+from crazycapy_sv08max_panel.prompt import Prompt, apply_prompt_line
 
 
 class PromptTests(unittest.TestCase):

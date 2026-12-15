@@ -1,6 +1,6 @@
-# sv08max-panel
+# CrazyCapy SV08 Max Panel
 
-[![CI](https://github.com/zingo/sv08max-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/zingo/sv08max-panel/actions/workflows/ci.yml)
+[![CI](https://github.com/zingo/crazycapy-sv08max-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/zingo/crazycapy-sv08max-panel/actions/workflows/ci.yml)
 
 A maintainable, open-source **Python client for the stock Sovol SV08 Max 4.3"
 TJC panel** (`TJC4827X243_011C`), driven through **Moonraker**. It keeps the
@@ -94,7 +94,7 @@ macros. Demon macros are supported but never required.
 - **Settings** opens the stock System page.
 - **About** shows Klipper, the latest Klipper version from Moonraker’s update
   manager, the panel version, and the detected Demon/Moonraker version.
-- The panel exposes its own version with `sv08maxpanel --version`.
+- The panel exposes its own version with `crazycapy-sv08max-panel --version`.
 - Language opens the stock language page; the TFT’s translated UI labels switch and are persisted by the screen.
 - **Jump to Stock screen code** replaces the old Obico row: it closes the panel serial port, starts `makerbase-client` for the current boot only, and exits this client without changing systemd enable state.
 - Factory reset is marked “Not implemented” on the System page and shows a popup instead of doing anything unsafe.
@@ -143,7 +143,7 @@ client. Stock Sovol displays differ:
 | Optional 5" HDMI screens | 800×480 HDMI | No — KlipperScreen |
 
 The core is kept generic; printer-specific page maps live in
-`sv08maxpanel/compat/sv08max/` so a future `tjc-panel` can support other
+`crazycapy_sv08max_panel/compat/sv08max/` so a future `tjc-panel` can support other
 TJC4827X243 printers.
 
 ## Strategy
@@ -160,15 +160,15 @@ TJC4827X243 printers.
 tools/deploy.sh
 
 # override defaults if needed
-REMOTE=sovol@192.168.0.5 DEST=/home/sovol/sv08maxpanel tools/deploy.sh
+REMOTE=sovol@192.168.0.5 DEST=/home/sovol/crazycapy-sv08max-panel tools/deploy.sh
 ```
 
 ## Quick start (target)
 
 ```bash
-cd /home/sovol/sv08maxpanel
+cd /home/sovol/crazycapy-sv08max-panel
 ./install.sh
-nano sv08maxpanel.toml                 # review config
+nano crazycapy-sv08max-panel.toml                 # review config
 
 # test without changing boot: stop stock, run new, Ctrl+C restores stock
 sudo tools/test-panel.sh
@@ -178,18 +178,18 @@ sudo tools/test-panel.sh
 the stock UI when the app exits (including Ctrl+C). It must run as root for
 `systemctl` and serial access, and its cleanup uses `pkill` as a last-resort
 fail-safe for the test app. A detached watchdog also restores the stock UI if
-the script is killed abruptly. Logs are written to `/tmp/sv08maxpanel.log` and
+the script is killed abruptly. Logs are written to `/tmp/crazycapy-sv08max-panel.log` and
 to the terminal. Because the new systemd service is not enabled, a power cycle
 still boots the stock UI.
 
-A sample config is in [`sv08maxpanel.toml.example`](sv08maxpanel.toml.example).
-The systemd unit is in [`systemd/sv08maxpanel.service`](systemd/sv08maxpanel.service):
+A sample config is in [`crazycapy-sv08max-panel.toml.example`](crazycapy-sv08max-panel.toml.example).
+The systemd unit is in [`systemd/crazycapy-sv08max-panel.service`](systemd/crazycapy-sv08max-panel.service):
 
 ```bash
 sudo usermod -aG dialout sovol       # serial access (log out/in afterwards)
-sudo cp systemd/sv08maxpanel.service /etc/systemd/system/
+sudo cp systemd/crazycapy-sv08max-panel.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now sv08maxpanel.service
+sudo systemctl enable --now crazycapy-sv08max-panel.service
 ```
 
 Rollback to the stock UI:
@@ -203,7 +203,7 @@ sudo systemctl start makerbase-client
 ```bash
 python3 -m pip install -e '.[dev]'
 ruff check .
-mypy sv08maxpanel
+mypy crazycapy_sv08max_panel
 python3 -m unittest discover -s tests -v
 ```
 
@@ -217,5 +217,5 @@ power display, move/jog/homing page, Wi-Fi/IP popup, fan/LED page, and safe
 switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
-overlays, and live Klipper/Moonraker messages. 104 unit tests. See
+overlays, and live Klipper/Moonraker messages. 142 unit tests. See
 `PLAN.md` for remaining milestones.

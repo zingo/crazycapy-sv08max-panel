@@ -8,7 +8,7 @@ build/
 dist/
 out/
 *.egg-info/
-sv08maxpanel.toml
+crazycapy-sv08max-panel.toml
 *.log
 
 # Local vendor TFT assets and generated page maps (never commit these)

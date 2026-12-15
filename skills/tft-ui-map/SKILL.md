@@ -15,4 +15,4 @@ Use when mapping a page/object layout for compatibility mode.
 5. Use `tools/probe-page.sh <page>` on the printer when the TFT is unavailable
    or to verify current flashed object names.
 6. Move only the minimal page/widget IDs needed into
-   `sv08maxpanel/compat/sv08max/`; keep vendor assets out of git.
+   `crazycapy_sv08max_panel/compat/sv08max/`; keep vendor assets out of git.

@@ -1,9 +1,9 @@
 import unittest
 
-from sv08maxpanel.messages import INFO, WARNING, Message
-from sv08maxpanel.prompt import Prompt, PromptButton
-from sv08maxpanel.ui.message_overlay import MessageOverlay
-from sv08maxpanel.ui.prompt_overlay import PromptOverlay
+from crazycapy_sv08max_panel.messages import INFO, WARNING, Message
+from crazycapy_sv08max_panel.prompt import Prompt, PromptButton
+from crazycapy_sv08max_panel.ui.message_overlay import MessageOverlay
+from crazycapy_sv08max_panel.ui.prompt_overlay import PromptOverlay
 
 
 class FakePanel:

@@ -5,8 +5,8 @@
 # last-resort fail-safe.
 set -euo pipefail
 
-REPO_DIR="${REPO_DIR:-/home/sovol/sv08maxpanel}"
-CONFIG="${CONFIG:-$REPO_DIR/sv08maxpanel.toml}"
+REPO_DIR="${REPO_DIR:-/home/sovol/crazycapy-sv08max-panel}"
+CONFIG="${CONFIG:-$REPO_DIR/crazycapy-sv08max-panel.toml}"
 PYTHON="${PYTHON:-$REPO_DIR/venv/bin/python}"
 
 if [[ ${EUID} -ne 0 ]]; then
@@ -22,22 +22,22 @@ fi
 
 if [[ ! -f "$CONFIG" ]]; then
   echo "Missing $CONFIG" >&2
-  echo "Copy sv08maxpanel.toml.example to sv08maxpanel.toml and edit it." >&2
+  echo "Copy crazycapy-sv08max-panel.toml.example to crazycapy-sv08max-panel.toml and edit it." >&2
   exit 1
 fi
 
-if systemctl is-active --quiet sv08maxpanel; then
-  echo "sv08maxpanel.service is running; stop it first:" >&2
-  echo "  sudo systemctl stop sv08maxpanel" >&2
+if systemctl is-active --quiet crazycapy-sv08max-panel; then
+  echo "crazycapy-sv08max-panel.service is running; stop it first:" >&2
+  echo "  sudo systemctl stop crazycapy_sv08max_panel" >&2
   exit 1
 fi
 
-if pgrep -f "[s]v08maxpanel --config" >/dev/null 2>&1; then
-  echo "Another sv08maxpanel process is already running; stop it first." >&2
+if pgrep -f "[c]razycapy_sv08max_panel --config" >/dev/null 2>&1; then
+  echo "Another crazycapy-sv08max-panel process is already running; stop it first." >&2
   exit 1
 fi
 
-LOG="${LOG:-/tmp/sv08maxpanel.log}"
+LOG="${LOG:-/tmp/crazycapy-sv08max-panel.log}"
 LOG_LEVEL="${LOG_LEVEL:-DEBUG}"
 : > "$LOG"
 exec > >(tee -a "$LOG") 2>&1
@@ -45,8 +45,8 @@ echo "Logging to $LOG (level $LOG_LEVEL)"
 
 child=""
 restored=0
-done_file="/tmp/sv08maxpanel-test.$$.restored"
-app_pid_file="/tmp/sv08maxpanel-test.$$.app.pid"
+done_file="/tmp/crazycapy-sv08max-panel-test.$$.restored"
+app_pid_file="/tmp/crazycapy-sv08max-panel-test.$$.app.pid"
 rm -f "$done_file" "$app_pid_file"
 setsid bash -c '
   parent=$1; log=$2; done_file=$3; app_pid_file=$4
@@ -66,7 +66,7 @@ setsid bash -c '
   fi
   {
     echo "$(date "+%F %T") test-panel parent/app gone without cleanup; forcing restore"
-    pkill -KILL -f "[s]v08maxpanel --config" 2>/dev/null || true
+    pkill -KILL -f "[c]razycapy_sv08max_panel --config" 2>/dev/null || true
     systemctl start makerbase-client || true
   } >>"$log" 2>&1
   rm -f "$done_file" "$app_pid_file"
@@ -80,7 +80,7 @@ restore_stock() {
 
   if [[ -n "$child" ]] && kill -0 "$child" 2>/dev/null; then
     echo
-    echo "Stopping sv08maxpanel..."
+    echo "Stopping crazycapy-sv08max-panel..."
     kill -INT "$child" 2>/dev/null || true
     sleep 1
     if kill -0 "$child" 2>/dev/null; then
@@ -93,9 +93,9 @@ restore_stock() {
   fi
 
   # Fail-safe: catch a stuck/extra instance even if the PID was lost.
-  if pgrep -f "[s]v08maxpanel --config" >/dev/null 2>&1; then
-    echo "Force-killing leftover sv08maxpanel..."
-    pkill -KILL -f "[s]v08maxpanel --config" 2>/dev/null || true
+  if pgrep -f "[c]razycapy_sv08max_panel --config" >/dev/null 2>&1; then
+    echo "Force-killing leftover crazycapy-sv08max-panel..."
+    pkill -KILL -f "[c]razycapy_sv08max_panel --config" 2>/dev/null || true
   fi
 
   echo "Restoring stock UI (makerbase-client)..."
@@ -111,7 +111,7 @@ cd "$REPO_DIR"
 echo "Stopping stock UI (makerbase-client)..."
 systemctl stop makerbase-client
 
-echo "Starting sv08maxpanel. Press Ctrl+C to stop and restore the stock UI."
+echo "Starting crazycapy-sv08max-panel. Press Ctrl+C to stop and restore the stock UI."
 status=0
 args=(--config "$CONFIG" --log-level "$LOG_LEVEL")
 if [[ ${FAKE_PRINT:-0} == 1 ]]; then
@@ -126,10 +126,10 @@ fi
 if [[ -n ${START_PAGE:-} ]]; then
   args+=(--start-page "$START_PAGE")
 fi
-"$PYTHON" -m sv08maxpanel "${args[@]}" &
+"$PYTHON" -m crazycapy_sv08max_panel "${args[@]}" &
 child=$!
 printf "%s\n" "$child" >"$app_pid_file"
 wait "$child" || status=$?
 
-echo "sv08maxpanel exited with status $status"
+echo "crazycapy-sv08max-panel exited with status $status"
 exit "$status"

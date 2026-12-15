@@ -31,6 +31,6 @@ jobs:
       - name: Ruff
         run: ruff check .
       - name: Mypy
-        run: mypy sv08maxpanel
+        run: mypy crazycapy_sv08max_panel
       - name: Unit tests
         run: python -m unittest discover -s tests -v

@@ -1,6 +1,6 @@
 import unittest
 
-from sv08maxpanel.formatting import (
+from crazycapy_sv08max_panel.formatting import (
     format_duration,
     format_duration_compact,
     format_filament,

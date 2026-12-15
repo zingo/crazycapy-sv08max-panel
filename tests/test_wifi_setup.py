@@ -2,10 +2,10 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from sv08maxpanel.compat.sv08max.pages import Page, WifiListWidget
-from sv08maxpanel.moonraker.state import PrinterState
-from sv08maxpanel.network import WifiNetwork
-from sv08maxpanel.screens.wifi_setup import (
+from crazycapy_sv08max_panel.compat.sv08max.pages import Page, WifiListWidget
+from crazycapy_sv08max_panel.moonraker.state import PrinterState
+from crazycapy_sv08max_panel.network import WifiNetwork
+from crazycapy_sv08max_panel.screens.wifi_setup import (
     NetworkUi,
     WifiDialogScreen,
     WifiFailedScreen,
@@ -45,11 +45,14 @@ class WifiSetupTests(unittest.TestCase):
         self.ctx = FakeContext()
         self.ui = NetworkUi()
 
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_ssid", return_value="Home")
-    @patch("sv08maxpanel.screens.wifi_setup.ethernet_link", return_value="1000 Mbps full duplex")
-    @patch("sv08maxpanel.screens.wifi_setup.interface_ipv4", return_value="192.0.2.5")
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_networks")
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_enabled", return_value=True)
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_ssid", return_value="Home")
+    @patch(
+        "crazycapy_sv08max_panel.screens.wifi_setup.ethernet_link",
+        return_value="1000 Mbps full duplex",
+    )
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.interface_ipv4", return_value="192.0.2.5")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_networks")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_enabled", return_value=True)
     def test_list_draws_ip_and_rows(
         self, enabled, networks, ipv4, eth_link, ssid
     ):
@@ -72,10 +75,10 @@ class WifiSetupTests(unittest.TestCase):
         self.assertIn(b"q0.picc=73", sent)
         self.assertIn(b"q1.picc=55", sent)
 
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_enabled", return_value=True)
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_networks")
-    @patch("sv08maxpanel.screens.wifi_setup.ethernet_link", return_value="")
-    @patch("sv08maxpanel.screens.wifi_setup.interface_ipv4", return_value="")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_enabled", return_value=True)
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_networks")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.ethernet_link", return_value="")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.interface_ipv4", return_value="")
     def test_select_secure_opens_keyboard(self, ipv4, mac, networks, enabled):
         networks.return_value = [WifiNetwork("Home", 80, 5180, True, True)]
         screen = WifiListScreen(self.panel, PrinterState(), self.ui)
@@ -85,11 +88,11 @@ class WifiSetupTests(unittest.TestCase):
         self.assertEqual(self.ctx.pages, [Page.WIFI_KB])
         self.assertEqual(self.ui.selected.ssid, "Home")
 
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_connect", return_value=(True, ""))
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_enabled", return_value=True)
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_networks")
-    @patch("sv08maxpanel.screens.wifi_setup.ethernet_link", return_value="")
-    @patch("sv08maxpanel.screens.wifi_setup.interface_ipv4", return_value="")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_connect", return_value=(True, ""))
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_enabled", return_value=True)
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_networks")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.ethernet_link", return_value="")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.interface_ipv4", return_value="")
     def test_select_open_connects(self, ipv4, mac, networks, enabled, connect):
         networks.return_value = [WifiNetwork("Open", 50, 2462, False, False)]
         screen = WifiListScreen(self.panel, PrinterState(), self.ui)
@@ -99,7 +102,7 @@ class WifiSetupTests(unittest.TestCase):
         self.assertEqual(self.ctx.pages, [Page.WIFI_CONNECTING, Page.WIFI_SUCCEED])
         connect.assert_called_once_with("Open", "")
 
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_connect", return_value=(False, "bad"))
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_connect", return_value=(False, "bad"))
     def test_keyboard_text_connects(self, connect):
         self.ui.selected = WifiNetwork("Home", 80, 5180, True, True)
         screen = WifiKeyboardScreen(self.panel, self.ui)
@@ -109,7 +112,7 @@ class WifiSetupTests(unittest.TestCase):
         self.assertEqual(self.ctx.pages, [Page.WIFI_CONNECTING, Page.WIFI_FAILED])
         connect.assert_called_once_with("Home", "secret")
 
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_connect", return_value=(True, ""))
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_connect", return_value=(True, ""))
     def test_keyboard_success_clears_selection(self, connect):
         self.ui.selected = WifiNetwork("Home", 80, 5180, True, True)
         screen = WifiKeyboardScreen(self.panel, self.ui)
@@ -119,7 +122,7 @@ class WifiSetupTests(unittest.TestCase):
         self.assertEqual(self.ctx.pages[-1], Page.WIFI_SUCCEED)
         self.assertIsNone(self.ui.selected)
 
-    @patch("sv08maxpanel.screens.wifi_setup.forget_wifi_connection", return_value=True)
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.forget_wifi_connection", return_value=True)
     def test_forget_confirm_screen(self, forget):
         self.ui.forget_ssid = "Home"
         self.ui.forget_uuid = "uuid-1"
@@ -137,13 +140,16 @@ class WifiSetupTests(unittest.TestCase):
         self.assertTrue(self.ui.reload)
         self.assertEqual(self.ctx.pages, [Page.WIFI_LIST])
 
-    @patch("sv08maxpanel.screens.wifi_setup.saved_wifi_connections")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.saved_wifi_connections")
     def test_long_press_opens_forget(self, saved):
-        from sv08maxpanel.network import SavedWifi
+        from crazycapy_sv08max_panel.network import SavedWifi
         saved.return_value = [SavedWifi("uuid-1", "Home", True)]
         screen = WifiListScreen(self.panel, PrinterState(), self.ui)
         screen.networks = [WifiNetwork("Home", 80, 5180, True, True)]
-        with patch("sv08maxpanel.screens.wifi_setup.time.monotonic", side_effect=[10.0, 11.0]):
+        with patch(
+            "crazycapy_sv08max_panel.screens.wifi_setup.time.monotonic",
+            side_effect=[10.0, 11.0],
+        ):
             screen.handle_touch(SimpleNamespace(pressed=True, x=100, y=140), self.ctx)
             screen.handle_touch(SimpleNamespace(pressed=False, x=100, y=140), self.ctx)
         self.assertEqual(self.ctx.pages, [Page.WIFI_DIALOG])
@@ -152,10 +158,13 @@ class WifiSetupTests(unittest.TestCase):
         self.assertTrue(screen.handle_component(WifiListWidget.NETWORK_0, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.WIFI_DIALOG])
 
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_signal", return_value="-49 dBm")
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_ssid", return_value="Home")
-    @patch("sv08maxpanel.screens.wifi_setup.ethernet_link", return_value="1000 Mbps full duplex")
-    @patch("sv08maxpanel.screens.wifi_setup.interface_ipv4", return_value="192.0.2.5")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_signal", return_value="-49 dBm")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_ssid", return_value="Home")
+    @patch(
+        "crazycapy_sv08max_panel.screens.wifi_setup.ethernet_link",
+        return_value="1000 Mbps full duplex",
+    )
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.interface_ipv4", return_value="192.0.2.5")
     def test_info_dialog_buttons(self, ipv4, link, ssid, signal):
         self.ui.dialog_mode = "info"
         screen = WifiDialogScreen(self.panel, PrinterState(), self.ui)
@@ -177,11 +186,11 @@ class WifiSetupTests(unittest.TestCase):
         self.assertTrue(WifiFailedScreen().handle_component(0, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.WIFI_LIST, Page.WIFI_LIST, Page.WIFI_LIST])
 
-    @patch("sv08maxpanel.screens.wifi_setup.set_wifi_enabled", return_value=False)
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_enabled", return_value=True)
-    @patch("sv08maxpanel.screens.wifi_setup.wifi_networks", return_value=[])
-    @patch("sv08maxpanel.screens.wifi_setup.ethernet_link", return_value="")
-    @patch("sv08maxpanel.screens.wifi_setup.interface_ipv4", return_value="")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.set_wifi_enabled", return_value=False)
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_enabled", return_value=True)
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_networks", return_value=[])
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.ethernet_link", return_value="")
+    @patch("crazycapy_sv08max_panel.screens.wifi_setup.interface_ipv4", return_value="")
     def test_switch_failure_keeps_state(self, ipv4, mac, networks, enabled, set_enabled):
         screen = WifiListScreen(self.panel, PrinterState(), self.ui)
         screen.reset()

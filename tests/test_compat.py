@@ -1,6 +1,6 @@
 import unittest
 
-from sv08maxpanel.compat.sv08max.pages import (
+from crazycapy_sv08max_panel.compat.sv08max.pages import (
     AboutWidget,
     ChamberTipWidget,
     FanWidget,
@@ -10,7 +10,7 @@ from sv08maxpanel.compat.sv08max.pages import (
     SystemWidget,
     describe_component,
 )
-from sv08maxpanel.screens.fan import fan_label
+from crazycapy_sv08max_panel.screens.fan import fan_label
 
 
 class CompatTests(unittest.TestCase):
