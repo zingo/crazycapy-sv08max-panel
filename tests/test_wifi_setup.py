@@ -46,7 +46,10 @@ class WifiSetupTests(unittest.TestCase):
         self.ui = NetworkUi()
 
     @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_ssid", return_value="Home")
-    @patch("crazycapy_sv08max_panel.screens.wifi_setup.ethernet_link", return_value="1000 Mbps full duplex")
+    @patch(
+        "crazycapy_sv08max_panel.screens.wifi_setup.ethernet_link",
+        return_value="1000 Mbps full duplex",
+    )
     @patch("crazycapy_sv08max_panel.screens.wifi_setup.interface_ipv4", return_value="192.0.2.5")
     @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_networks")
     @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_enabled", return_value=True)
@@ -143,7 +146,10 @@ class WifiSetupTests(unittest.TestCase):
         saved.return_value = [SavedWifi("uuid-1", "Home", True)]
         screen = WifiListScreen(self.panel, PrinterState(), self.ui)
         screen.networks = [WifiNetwork("Home", 80, 5180, True, True)]
-        with patch("crazycapy_sv08max_panel.screens.wifi_setup.time.monotonic", side_effect=[10.0, 11.0]):
+        with patch(
+            "crazycapy_sv08max_panel.screens.wifi_setup.time.monotonic",
+            side_effect=[10.0, 11.0],
+        ):
             screen.handle_touch(SimpleNamespace(pressed=True, x=100, y=140), self.ctx)
             screen.handle_touch(SimpleNamespace(pressed=False, x=100, y=140), self.ctx)
         self.assertEqual(self.ctx.pages, [Page.WIFI_DIALOG])
@@ -154,7 +160,10 @@ class WifiSetupTests(unittest.TestCase):
 
     @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_signal", return_value="-49 dBm")
     @patch("crazycapy_sv08max_panel.screens.wifi_setup.wifi_ssid", return_value="Home")
-    @patch("crazycapy_sv08max_panel.screens.wifi_setup.ethernet_link", return_value="1000 Mbps full duplex")
+    @patch(
+        "crazycapy_sv08max_panel.screens.wifi_setup.ethernet_link",
+        return_value="1000 Mbps full duplex",
+    )
     @patch("crazycapy_sv08max_panel.screens.wifi_setup.interface_ipv4", return_value="192.0.2.5")
     def test_info_dialog_buttons(self, ipv4, link, ssid, signal):
         self.ui.dialog_mode = "info"
