@@ -1,7 +1,7 @@
 import unittest
 
-from crazycapy_sv08max_panel.messages import INFO, WARNING, Message
 from crazycapy_sv08max_panel.config import Config
+from crazycapy_sv08max_panel.messages import INFO, WARNING, Message
 from crazycapy_sv08max_panel.moonraker.state import PrinterState
 from crazycapy_sv08max_panel.panel.protocol import ComponentEvent
 from crazycapy_sv08max_panel.prompt import Prompt, PromptButton
