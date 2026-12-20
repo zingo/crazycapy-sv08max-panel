@@ -9,6 +9,7 @@ Type=simple
 User=sovol
 SupplementaryGroups=dialout
 WorkingDirectory=/home/sovol/crazycapy-sv08max-panel
+ExecStartPre=/bin/sh -c 'if [ ! -x /home/sovol/crazycapy-sv08max-panel/venv/bin/python ] || [ ! -f /home/sovol/crazycapy-sv08max-panel/crazycapy-sv08max-panel.toml ]; then /home/sovol/crazycapy-sv08max-panel/install.sh; fi'
 ExecStart=/home/sovol/crazycapy-sv08max-panel/venv/bin/python -m crazycapy_sv08max_panel --config /home/sovol/crazycapy-sv08max-panel/crazycapy-sv08max-panel.toml --log-file /home/sovol/printer_data/logs/crazycapy-sv08max-panel.log
 Restart=always
 RestartSec=3
