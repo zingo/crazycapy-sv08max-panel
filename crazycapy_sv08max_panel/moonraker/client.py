@@ -47,6 +47,7 @@ class MoonrakerClient:
         self.state = state
         self._ws: Optional[Any] = None
         self._pending: Dict[int, asyncio.Future] = {}
+        self._has_connected = False
         self._ids = itertools.count(1)
         self._send_lock = asyncio.Lock()
         self._metadata_filename =""
@@ -60,6 +61,7 @@ class MoonrakerClient:
                 ) as ws:
                     self._ws = ws
                     backoff = 1.0
+                    self._has_connected = True
                     log.info("moonraker: connected to %s", self.url)
                     self.state.connection_restored()
                     receive_task = asyncio.create_task(self._receive(ws))
@@ -77,11 +79,12 @@ class MoonrakerClient:
                 raise
             except Exception as exc:
                 log.warning("moonraker: disconnected: %s", exc)
-                self.state.connection_lost(str(exc))
+                if self._has_connected:
+                    self.state.connection_lost(str(exc))
             finally:
                 self._ws = None
             await asyncio.sleep(backoff)
-            backoff = min(backoff * 2.0, 30.0)
+            backoff = min(backoff * 2.0, 5.0)
 
     async def _receive(self, ws: Any) -> None:
         async for raw in ws:
