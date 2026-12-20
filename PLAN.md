@@ -11,8 +11,8 @@
 
 ## Goals
 
-- Reuse the stock TFT pages without flashing firmware, but make the UI live
-  and maintainable.
+- Reuse the stock TFT pages without flashing the screen firmware, but make
+  the UI live and maintainable.
 - Replace the vendor `makerbase-client` while keeping the stock client easy to
   restore.
 - Work with latest mainline Klipper and stock Sovol Klipper, with or without
