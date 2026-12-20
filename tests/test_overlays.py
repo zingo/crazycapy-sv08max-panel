@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 
 from crazycapy_sv08max_panel.config import Config
@@ -79,6 +80,12 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         app._handle_event(ComponentEvent(5, 0, True))
         self.assertFalse(app.message_overlay.active)
         self.assertIsNone(state.messages.current)
+
+    async def test_stop_sentinel_exits_event_loop(self):
+        app = App(Config(), PrinterState())
+        loop_task = asyncio.create_task(app._event_loop())
+        app._request_stop()
+        await asyncio.wait_for(loop_task, 1.0)
 
     async def test_page5_component_dismisses_prompt(self):
         state = PrinterState()

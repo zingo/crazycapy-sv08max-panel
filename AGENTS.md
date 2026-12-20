@@ -45,7 +45,7 @@ driven through Moonraker. It replaces the original Sovol `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `crazycapy_sv08max_panel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 104 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 153 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - No CI yet; on-printer verification via `tools/test-panel.sh` (logs to

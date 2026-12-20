@@ -50,7 +50,7 @@
 | `config.py` | TOML config with stock/default values; env config-path override |
 | `logging.py` | stderr logging plus optional rotating file log |
 | `panel/protocol.py` | TJC command encoding and return packet parsing |
-| `panel/serial.py` | Serial open/read/write, reconnect loop |
+| `panel/serial.py` | Serial open/read/write, connect handshake, 115200↔512000 speed switch/restore, reconnect loop |
 | `moonraker/client.py` | WebSocket JSON-RPC, identify/subscriptions, HTTP metadata |
 | `moonraker/state.py` | Typed printer state, capability/macro detection, messages |
 | `messages.py`, `prompt.py` | Transient/persistent messages and Demon/Moonraker prompts |
@@ -120,6 +120,8 @@
   and `moonraker.asvc`; manual instructions are in the README too.
 - Logs go to `/home/sovol/printer_data/logs/crazycapy-sv08max-panel.log`
   (rotating), beside Moonraker/Klipper logs.
+- Serial starts at 115200, negotiates the tested 512000 fast baud via `connect`,
+  and restores 115200 with raw touch off on graceful stop/stock switch.
 - Boot-time Moonraker connection popup suppressed until a successful connection
   has existed; reconnect backoff capped at 5 s.
 - Overlay component events on page 5 are consumed/dismissed instead of raising
@@ -129,7 +131,7 @@
 
 ### Tests and CI
 
-- 147 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 153 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 
@@ -170,8 +172,6 @@
 
 - Canvas mode/custom screens or custom TFT for new UI beyond stock pages.
 - Camera snapshots, timelapse UI, Obico, PLR, i18n expansion, graphs.
-- Higher serial speed (`fast_baud` exists in config but is not used by the
-  current serial transport).
 - Screenshots/troubleshooting docs and broader hardware validation.
 
 ## Design constraints and risks
