@@ -6,7 +6,7 @@ project grows, and add reusable skills under `skills/` as we discover them.
 ## Project
 
 A shareable **Python client for the stock Sovol SV08 Max 4.3" TJC panel**,
-driven through Moonraker. It replaces the proprietary `makerbase-client` /
+driven through Moonraker. It replaces the original Sovol `makerbase-client` /
 `zhongchuang_klipper` while keeping the stock panel usable.
 
 - Repo: https://github.com/zingo/crazycapy-sv08max-panel

@@ -19,8 +19,9 @@ description: Use when deploying or testing the CrazyCapy SV08 Max Panel client o
 
 ```bash
 tools/deploy.sh
-# optional overrides:
-REMOTE=sovol@192.168.0.5 DEST=/home/sovol/crazycapy-sv08max-panel_dev tools/deploy.sh
+# optional overrides (PRINTER is an example SSH target):
+PRINTER="sovol@<printer-ip>"  # replace with your printer SSH target
+REMOTE="$PRINTER" DEST=/home/sovol/crazycapy-sv08max-panel_dev tools/deploy.sh
 ```
 
 `tools/deploy.sh` uses rsync when available on both ends and falls back to tar
@@ -57,12 +58,14 @@ Run the test in a new session so it survives the SSH command, wait, then signal
 the Python process so the script restores stock:
 
 ```bash
-ssh -o BatchMode=yes sovol@192.168.0.5 \
+PRINTER="sovol@<printer-ip>"  # replace with your printer SSH target
+ssh -o BatchMode=yes "$PRINTER" \
   'cd /home/sovol/crazycapy-sv08max-panel_dev && sudo setsid tools/test-panel.sh >/tmp/crazycapy-sv08max-panel-test.log 2>&1 &'
 
 sleep 30
 
-ssh -o BatchMode=yes sovol@192.168.0.5 \
+PRINTER="sovol@<printer-ip>"  # replace with your printer SSH target
+ssh -o BatchMode=yes "$PRINTER" \
   'sudo pkill -INT -f "crazycapy_sv08max_panel --config" || true; sleep 3; \
    echo "makerbase-client: $(systemctl is-active makerbase-client)"; \
    pgrep -af "crazycapy_sv08max_panel --config" || true; \

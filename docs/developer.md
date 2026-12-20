@@ -26,8 +26,9 @@ For each page:
    object names/IDs against the screen.
 6. Repeat page by page rather than rebuilding the whole UI at once.
 
-Don't copy the stock app 100%: reuse its flow, map the data correctly, improve
-the UX where useful, and keep the stock screen as fallback.
+Don't copy the stock app 100%: run it and test the flow, reuse its flow where
+sensible, and improve it where useful. Map the data correctly, improve the UX
+where useful, and keep the stock screen as fallback.
 
 ## Developer test modes
 
@@ -69,13 +70,16 @@ size:   10,322,620 bytes
 sha256: 7574eaacd461afe878dd750e58c7388af6c5a6a776ba9cd6121d08ff7f5c37a6
 ```
 
-Keep it in a local folder such as
-`~/Projects/3dprint/SV08_Max/tft-pages/tft/`; do **not** commit it. Then render:
+Keep it in a local folder outside the project; do **not** commit it.
+Do not mix Sovol files into the project.
+
+Then render:
 
 ```bash
+TFT_DIR=/path/to/tft
 python3 tools/tft-page-html.py \
-  "$HOME/Projects/3dprint/SV08_Max/tft-pages/tft/SV08 MAX screen firmware klipper-1.0.8.tft" \
-  10 -o "$HOME/Projects/3dprint/SV08_Max/tft-pages/html/page10.html"
+  "$TFT_DIR/SV08 MAX screen firmware klipper-1.0.8.tft" \
+  10 -o /tmp/tft-pages/page10.html
 ```
 
 The 2.2.0 `.deb` update package contains an older `众创klipper.tft` that does not
@@ -99,17 +103,11 @@ source ~/.venvs/nxwright/bin/activate
 pip install "nxwright @ git+https://github.com/nixiewright/nxwright.git"
 ```
 
-Render one page as a self-contained HTML map, including the page background:
-
-```bash
-python3 tools/tft-page-html.py /path/to/printer.tft 10 -o page10.html
-```
-
 Render every page, with a Prev/Index/Next bar and an index page:
 
 ```bash
 python3 tools/tft-page-html.py "/path/to/SV08 MAX screen firmware klipper-1.0.8.tft" \
-  --all -o ~/Projects/3dprint/SV08_Max/tft-pages
+  --all -o /tmp/tft-pages
 ```
 
 That writes `source/`, `html/`, and `listings/` under the output folder. Keep
@@ -146,7 +144,7 @@ Useful commands from nxwright:
 
 ```bash
 nxwright tft-listing /path/to/printer.tft      # page/object names and code
-nxwright decompile /path/to/printer.tft ~/Projects/3dprint/SV08_Max/tft-pages/source
+nxwright decompile /path/to/printer.tft /path/to/tft-pages/source
 ```
 
 `tft-listing` is best for object names and event code; page geometry/backgrounds
