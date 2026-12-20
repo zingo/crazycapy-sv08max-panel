@@ -69,8 +69,8 @@ class OverlayTests(unittest.TestCase):
         self.assertTrue(overlay.handle_touch(20, 240))
 
 
-class AppOverlayTests(unittest.TestCase):
-    def test_page5_component_dismisses_message_without_not_implemented(self):
+class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_page5_component_dismisses_message_without_not_implemented(self):
         state = PrinterState()
         state.messages.warning("Moonraker connection lost", "Moonraker")
         app = App(Config(), state)
@@ -80,7 +80,7 @@ class AppOverlayTests(unittest.TestCase):
         self.assertFalse(app.message_overlay.active)
         self.assertIsNone(state.messages.current)
 
-    def test_page5_component_dismisses_prompt(self):
+    async def test_page5_component_dismisses_prompt(self):
         state = PrinterState()
         state.prompt.begin("Test")
         state.prompt.add_text("Choose")
