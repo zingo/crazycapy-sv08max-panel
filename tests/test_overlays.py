@@ -1,7 +1,11 @@
 import unittest
 
 from crazycapy_sv08max_panel.messages import INFO, WARNING, Message
+from crazycapy_sv08max_panel.config import Config
+from crazycapy_sv08max_panel.moonraker.state import PrinterState
+from crazycapy_sv08max_panel.panel.protocol import ComponentEvent
 from crazycapy_sv08max_panel.prompt import Prompt, PromptButton
+from crazycapy_sv08max_panel.ui.app import App
 from crazycapy_sv08max_panel.ui.message_overlay import MessageOverlay
 from crazycapy_sv08max_panel.ui.prompt_overlay import PromptOverlay
 
@@ -63,6 +67,30 @@ class OverlayTests(unittest.TestCase):
         overlay = MessageOverlay(panel)
         overlay.draw(Message("Heating", INFO, revision=1))
         self.assertTrue(overlay.handle_touch(20, 240))
+
+
+class AppOverlayTests(unittest.TestCase):
+    def test_page5_component_dismisses_message_without_not_implemented(self):
+        state = PrinterState()
+        state.messages.warning("Moonraker connection lost", "Moonraker")
+        app = App(Config(), state)
+        app._sync_overlays()
+        self.assertTrue(app.message_overlay.active)
+        app._handle_event(ComponentEvent(5, 0, True))
+        self.assertFalse(app.message_overlay.active)
+        self.assertIsNone(state.messages.current)
+
+    def test_page5_component_dismisses_prompt(self):
+        state = PrinterState()
+        state.prompt.begin("Test")
+        state.prompt.add_text("Choose")
+        state.prompt.show()
+        app = App(Config(), state)
+        app._sync_overlays()
+        self.assertTrue(app.prompt_overlay.active)
+        app._handle_event(ComponentEvent(5, 0, True))
+        self.assertFalse(app.prompt_overlay.active)
+        self.assertFalse(state.prompt.visible)
 
 
 if __name__ == "__main__":

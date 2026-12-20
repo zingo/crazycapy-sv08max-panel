@@ -7,9 +7,10 @@ description: Use when deploying or testing the CrazyCapy SV08 Max Panel client o
 
 ## Printer facts
 
-- App path on printer: `/home/sovol/crazycapy-sv08max-panel`
+- Development path on printer: `/home/sovol/crazycapy-sv08max-panel_dev`
+- Installed path on printer: `/home/sovol/crazycapy-sv08max-panel`
 - Stock service: `makerbase-client.service`
-- New service: `crazycapy-sv08max-panel.service` — **do not enable while testing**
+- Installed service: `crazycapy-sv08max-panel.service` — test scripts stop it temporarily and restore it if it was active.
 - Panel: TJC4827X243_011C, 480×272, `/dev/ttyS4` @ 115200 8N1
 - Only one process can own `/dev/ttyS4`. The stock and new apps cannot run in
   parallel; Mainsail/Moonraker can.
@@ -19,7 +20,7 @@ description: Use when deploying or testing the CrazyCapy SV08 Max Panel client o
 ```bash
 tools/deploy.sh
 # optional overrides:
-REMOTE=sovol@192.168.0.5 DEST=/home/sovol/crazycapy-sv08max-panel tools/deploy.sh
+REMOTE=sovol@192.168.0.5 DEST=/home/sovol/crazycapy-sv08max-panel_dev tools/deploy.sh
 ```
 
 `tools/deploy.sh` uses rsync when available on both ends and falls back to tar
@@ -29,7 +30,7 @@ over ssh. It excludes `.git/`, `venv/`, `__pycache__/`, `*.pyc`, and
 On the printer, once:
 
 ```bash
-cd /home/sovol/crazycapy-sv08max-panel
+cd /home/sovol/crazycapy-sv08max-panel_dev
 ./install.sh
 nano crazycapy-sv08max-panel.toml
 ```
@@ -37,7 +38,7 @@ nano crazycapy-sv08max-panel.toml
 ## Safe manual test
 
 ```bash
-cd /home/sovol/crazycapy-sv08max-panel
+cd /home/sovol/crazycapy-sv08max-panel_dev
 sudo tools/test-panel.sh
 ```
 
@@ -57,7 +58,7 @@ the Python process so the script restores stock:
 
 ```bash
 ssh -o BatchMode=yes sovol@192.168.0.5 \
-  'cd /home/sovol/crazycapy-sv08max-panel && sudo setsid tools/test-panel.sh >/tmp/crazycapy-sv08max-panel-test.log 2>&1 &'
+  'cd /home/sovol/crazycapy-sv08max-panel_dev && sudo setsid tools/test-panel.sh >/tmp/crazycapy-sv08max-panel-test.log 2>&1 &'
 
 sleep 30
 
@@ -116,7 +117,7 @@ layout looks different.
 
   ```bash
   sudo systemctl stop makerbase-client
-  cd /home/sovol/crazycapy-sv08max-panel
+  cd /home/sovol/crazycapy-sv08max-panel_dev
   sudo ./venv/bin/python -m crazycapy_sv08max_panel --config crazycapy-sv08max-panel.toml --log-level DEBUG
   ```
 

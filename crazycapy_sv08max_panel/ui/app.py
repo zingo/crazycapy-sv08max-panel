@@ -177,7 +177,14 @@ class App:
 
     def _handle_event(self, event: object) -> None:
         if self.prompt_overlay.active:
-            if isinstance(event, TouchEvent) and event.pressed:
+            if (
+                isinstance(event, ComponentEvent)
+                and event.pressed
+                and event.page == 5
+            ):
+                self.state.prompt.end()
+                self._sync_overlays()
+            elif isinstance(event, TouchEvent) and event.pressed:
                 command = self.prompt_overlay.handle_touch(event.x, event.y)
                 if command == "__dismiss__":
                     self.state.prompt.end()
@@ -186,18 +193,20 @@ class App:
                     self.run_gcode(command)
                     self.state.prompt.end()
                     self._sync_overlays()
-                return
-            if not isinstance(event, TouchEvent):
-                return
+            return
         if self.message_overlay.active:
-            if isinstance(event, TouchEvent) and event.pressed:
+            if (
+                isinstance(event, ComponentEvent)
+                and event.pressed
+                and event.page == 5
+            ):
+                self.state.messages.dismiss()
+                self._sync_overlays()
+            elif isinstance(event, TouchEvent) and event.pressed:
                 if self.message_overlay.handle_touch(event.x, event.y):
                     self.state.messages.dismiss()
                     self._sync_overlays()
-                if self.message_overlay.modal:
-                    return
-            elif self.message_overlay.modal:
-                return
+            return
         if isinstance(event, ComponentEvent):
             log.debug(
                 "panel: component %s page=%s widget=%s pressed=%s",

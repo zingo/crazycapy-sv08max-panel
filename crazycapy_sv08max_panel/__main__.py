@@ -42,6 +42,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--config", default=None, help="TOML config path")
     parser.add_argument("--log-level", default="INFO")
     parser.add_argument(
+        "--log-file",
+        default=None,
+        help="write logs to this file in addition to stderr",
+    )
+    parser.add_argument(
         "--fake-print",
         action="store_true",
         help="keep a fake printing state for UI/control testing",
@@ -64,7 +69,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    setup_logging(args.log_level)
+    setup_logging(args.log_level, args.log_file)
     config = load_config(args.config)
     try:
         asyncio.run(

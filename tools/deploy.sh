@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 REMOTE="${REMOTE:-sovol@192.168.0.5}"
-DEST="${DEST:-/home/sovol/crazycapy-sv08max-panel}"
+DEST="${DEST:-/home/sovol/crazycapy-sv08max-panel_dev}"
 
 EXCLUDES=(
   --exclude='.git/'
@@ -32,6 +32,7 @@ else
   tar -C "$REPO_ROOT" "${EXCLUDES[@]}" -czf - . \
     | ssh "$REMOTE" "tar -xzf - -C '$DEST'"
 fi
+ssh "$REMOTE" "sync"
 
 cat <<EOF
 
