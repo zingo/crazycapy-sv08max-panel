@@ -130,6 +130,16 @@ macros. Demon macros are supported but never required.
 - Reuses the stock TFT and service, with a one-command test mode that restores the
   previous UI on exit (even on Ctrl+C or an abrupt kill).
 
+## Power-loss recovery (PLR)
+
+**PLR is not implemented in this panel.** The stock Sovol client has a
+vendor-specific PLR flow (it can detect a saved power-loss state and prompt to
+resume), but this replacement does not currently reproduce it.
+
+Do not rely on this panel to recover or resume an interrupted print. If PLR is
+enabled on your printer, use Mainsail/Fluidd or the stock UI for recovery, and
+verify the bed, nozzle, and part before resuming.
+
 ## Supported hardware
 
 This is a **TJC / Nextion serial-panel client**, not a generic “Sovol panel”
