@@ -198,6 +198,7 @@ sudo tools/install-service.sh
 - No config edits are normally needed. The defaults use `/dev/ttyS4` at `115200` (fast link `512000`), canvas page `1`, and `localhost:7125`. Legacy `fast_baud = 921600` configurations are migrated to `512000`. Edit only for a non-standard serial port/remote Moonraker, or to change UI defaults such as language, theme, pulse, or ignored errors.
 - `install-service.sh` installs `crazycapy-sv08max-panel.service`, disables the stock service's autostart, and enables this panel.
 - The service log is written to `/home/sovol/printer_data/logs/crazycapy-sv08max-panel.log`, beside `moonraker.log` and `klippy.log`.
+- If the installed checkout loses `venv/` or its config (for example after a hard recovery), the systemd unit runs `install.sh` automatically before starting.
 - Stock files remain untouched in `/home/sovol/zhongchuang`; `makerbase-client` stays installed but disabled.
 - Rollback: `sudo tools/install-service.sh --rollback`
 
