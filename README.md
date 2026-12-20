@@ -125,6 +125,14 @@ macros. Demon macros are supported but never required.
 - The main/printing Wi-Fi dialog shows **ETH IP**, link speed/duplex, **WLAN IP**,
   Wi-Fi signal, and **SSID**, with **Setup** to open the network page and **Back**.
 
+**Serial speed**
+
+- Starts at 115200 baud, negotiates the tested **512000-baud** link for drawing
+  (about 2.5× the measured frame rate at 115200), and falls back to 115200 if
+  fast negotiation fails.
+- Restores 115200 and disables raw touch on shutdown, rollback, or Jump to Stock
+  so the stock UI remains usable.
+
 **Safe to try**
 
 - Reuses the stock TFT and service, with a one-command test mode that restores the
@@ -187,7 +195,7 @@ sudo tools/install-service.sh
 ```
 
 - `install.sh` creates the Python venv and the editable config; it does not touch systemd.
-- No config edits are normally needed. The defaults use `/dev/ttyS4` at `115200`, canvas page `1`, and `localhost:7125`. Edit only for a non-standard serial port/remote Moonraker, or to change UI defaults such as language, theme, pulse, or ignored errors.
+- No config edits are normally needed. The defaults use `/dev/ttyS4` at `115200` (fast link `512000`), canvas page `1`, and `localhost:7125`. Legacy `fast_baud = 921600` configurations are migrated to `512000`. Edit only for a non-standard serial port/remote Moonraker, or to change UI defaults such as language, theme, pulse, or ignored errors.
 - `install-service.sh` installs `crazycapy-sv08max-panel.service`, disables the stock service's autostart, and enables this panel.
 - The service log is written to `/home/sovol/printer_data/logs/crazycapy-sv08max-panel.log`, beside `moonraker.log` and `klippy.log`.
 - Stock files remain untouched in `/home/sovol/zhongchuang`; `makerbase-client` stays installed but disabled.
@@ -279,5 +287,5 @@ power display, move/jog/homing page, Wi-Fi/IP popup, fan/LED page, and safe
 switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
-overlays, and live Klipper/Moonraker messages. 147 unit tests. See
+overlays, and live Klipper/Moonraker messages. 153 unit tests. See
 `PLAN.md` for remaining milestones.

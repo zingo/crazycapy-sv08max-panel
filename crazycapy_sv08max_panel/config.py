@@ -23,7 +23,7 @@ class PanelConfig:
     port: str = "/dev/ttyS4"
     baud: int = 115200
     canvas_page: int = 1
-    fast_baud: int = 921600
+    fast_baud: int = 512000
 
 
 @dataclass
@@ -64,11 +64,14 @@ def load_config(path: Optional[str] = None) -> Config:
     config = Config()
 
     panel = data.get("panel", {})
+    fast_baud = int(panel.get("fast_baud", config.panel.fast_baud))
+    if fast_baud == 921600:
+        fast_baud = config.panel.fast_baud
     config.panel = PanelConfig(
         port=str(panel.get("port", config.panel.port)),
         baud=int(panel.get("baud", config.panel.baud)),
         canvas_page=int(panel.get("canvas_page", config.panel.canvas_page)),
-        fast_baud=int(panel.get("fast_baud", config.panel.fast_baud)),
+        fast_baud=fast_baud,
     )
 
     moonraker = data.get("moonraker", {})

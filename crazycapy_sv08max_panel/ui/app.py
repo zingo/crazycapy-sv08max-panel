@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import signal
 import subprocess
 import time
 from typing import Dict, Optional, Union
@@ -62,6 +63,7 @@ from .message_overlay import MessageOverlay
 from .prompt_overlay import PromptOverlay
 
 log = logging.getLogger(__name__)
+_STOP = object()
 
 
 class App:
@@ -75,7 +77,12 @@ class App:
         self.start_page = start_page
         self.state = state
         self.events: asyncio.Queue = asyncio.Queue()
-        self.panel = Panel(config.panel.port, config.panel.baud, self.events)
+        self.panel = Panel(
+            config.panel.port,
+            config.panel.baud,
+            self.events,
+            fast_baud=config.panel.fast_baud,
+        )
         self.moonraker = MoonrakerClient(
             config.moonraker.websocket, state, config.moonraker.url
         )
@@ -153,6 +160,10 @@ class App:
 
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
+        try:
+            loop.add_signal_handler(signal.SIGTERM, self._request_stop)
+        except (NotImplementedError, RuntimeError):
+            pass
         self.panel.start(loop)
         tasks = [
             asyncio.create_task(self.moonraker.run()),
@@ -169,10 +180,20 @@ class App:
             self.panel.close()
             await asyncio.gather(*tasks, *pending, return_exceptions=True)
             self._tasks.clear()
+            try:
+                loop.remove_signal_handler(signal.SIGTERM)
+            except (NotImplementedError, RuntimeError):
+                pass
+
+    def _request_stop(self) -> None:
+        log.info("panel: stop requested")
+        self.events.put_nowait(_STOP)
 
     async def _event_loop(self) -> None:
         while True:
             event = await self.events.get()
+            if event is _STOP:
+                return
             self._handle_event(event)
 
     def _handle_event(self, event: object) -> None:

@@ -2,7 +2,7 @@
 port = "/dev/ttyS4"
 baud = 115200
 canvas_page = 1          # stock TJC_PAGE_STARTING; fallback: 10 (MAIN)
-fast_baud = 921600
+fast_baud = 512000        # tested on SV08 Max; restored to 115200 on exit
 
 [moonraker]
 url = "http://localhost:7125"
