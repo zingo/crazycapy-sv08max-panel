@@ -125,13 +125,18 @@ macros. Demon macros are supported but never required.
 - The main/printing Wi-Fi dialog shows **ETH IP**, link speed/duplex, **WLAN IP**,
   Wi-Fi signal, and **SSID**, with **Setup** to open the network page and **Back**.
 
+**Serial speed**
+
+- Starts at 115200 baud, negotiates the tested **512000-baud** link for drawing
+  (about 2.5× the measured frame rate at 115200), and falls back to 115200 if
+  fast negotiation fails.
+- Restores 115200 and disables raw touch on shutdown, rollback, or Jump to Stock
+  so the stock UI remains usable.
+
 **Safe to try**
 
 - Reuses the stock TFT and service, with a one-command test mode that restores the
   previous UI on exit (even on Ctrl+C or an abrupt kill).
-- Starts at 115200 baud, switches to the tested 512000 baud for drawing, and
-  restores 115200 with raw touch disabled on shutdown, rollback, or Jump to Stock
-  so the stock UI remains usable.
 
 ## Power-loss recovery (PLR)
 
