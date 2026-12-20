@@ -71,6 +71,10 @@ class KeypadWidget(IntEnum):
 class FanWidget(IntEnum):
     CLOSE = 0
     SWITCH = 1
+    MENU_MAIN = 100
+    MENU_TOOLS = 101
+    MENU_FILES = 102
+    MENU_SETTINGS = 103
 
 
 class SystemWidget(IntEnum):
@@ -160,6 +164,9 @@ class ChamberTipWidget(IntEnum):
 
 class FilamentToolsWidget(IntEnum):
     MENU_MAIN = 100
+    MENU_TOOLS = 101
+    MENU_FILES = 102
+    MENU_SETTINGS = 103
     MENU_MOVE = 120
     MENU_FILAMENT = 121
     EXTRUDE = 5
@@ -177,6 +184,10 @@ class FinishWidget(IntEnum):
 
 
 class MoveWidget(IntEnum):
+    MENU_MAIN = 100
+    MENU_TOOLS = 101
+    MENU_FILES = 102
+    MENU_SETTINGS = 103
     STEP_1 = 0
     STEP_5 = 1
     STEP_10 = 2

@@ -1,6 +1,11 @@
 import unittest
 
-from crazycapy_sv08max_panel.compat.sv08max.pages import MainWidget, MoveWidget, Page
+from crazycapy_sv08max_panel.compat.sv08max.pages import (
+    FilamentToolsWidget,
+    MainWidget,
+    MoveWidget,
+    Page,
+)
 from crazycapy_sv08max_panel.config import UiConfig
 from crazycapy_sv08max_panel.moonraker.state import PrinterState
 from crazycapy_sv08max_panel.screens.filament import FilamentScreen, FilamentToolsScreen
@@ -84,6 +89,15 @@ class MoveTests(unittest.TestCase):
                 "G91\nG1 Z-5 F7800\nG90",
             ],
         )
+
+    def test_move_and_filament_bottom_settings(self):
+        move = MoveScreen(self.panel, self.state)
+        self.assertTrue(move.handle_component(MoveWidget.MENU_SETTINGS, self.ctx))
+        filament = FilamentToolsScreen(self.panel, self.state)
+        self.assertTrue(
+            filament.handle_component(FilamentToolsWidget.MENU_SETTINGS, self.ctx)
+        )
+        self.assertEqual(self.ctx.pages, [Page.SYSTEM, Page.SYSTEM])
 
     def test_extruder_tab_opens_filament_page(self):
         screen = MoveScreen(self.panel, self.state)

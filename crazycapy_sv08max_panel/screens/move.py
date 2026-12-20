@@ -9,6 +9,7 @@ from ..moonraker.state import PrinterState
 from ..panel.protocol import number, picture, raw
 from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
+from .placeholders import not_implemented
 from .widgets import TftWriter
 
 _STEP_VALUES = (1, 5, 10, 50)
@@ -55,10 +56,16 @@ class MoveScreen(BaseScreen):
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         state = self.state
         state.move_error = ""
-        if widget == 100:
+        if widget == MoveWidget.MENU_MAIN:
             ctx.show_page(Page.MAIN)
             return True
-        if widget == 101:
+        if widget == MoveWidget.MENU_TOOLS:
+            return True
+        if widget == MoveWidget.MENU_FILES:
+            not_implemented(self.state, "File selection")
+            return True
+        if widget == MoveWidget.MENU_SETTINGS:
+            ctx.show_page(Page.SYSTEM)
             return True
         if widget == 121:
             ctx.show_page(Page.FILAMENT)

@@ -113,6 +113,12 @@ class ScreenTests(unittest.TestCase):
             ],
         )
 
+    def test_fan_bottom_navigation(self):
+        screen = FanScreen(self.panel, PrinterState())
+        self.assertTrue(screen.handle_component(FanWidget.MENU_MAIN, self.ctx))
+        self.assertTrue(screen.handle_component(FanWidget.MENU_SETTINGS, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.MAIN, Page.SYSTEM])
+
     def test_printing_dashboard(self):
         state = PrinterState()
         state.filename = "part.gcode"
