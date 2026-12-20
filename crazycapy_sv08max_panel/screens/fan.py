@@ -12,6 +12,7 @@ from ..compat.sv08max.pages import FanWidget, Page
 from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
 from .base import ScreenContext
+from .placeholders import not_implemented
 from .widgets import TftWriter
 
 
@@ -39,6 +40,18 @@ class FanScreen:
             return True
         if widget == FanWidget.SWITCH:
             self._toggle_light(ctx)
+            return True
+        if widget == FanWidget.MENU_MAIN:
+            ctx.show_page(Page.MAIN)
+            return True
+        if widget == FanWidget.MENU_TOOLS:
+            ctx.show_page(Page.MOVE)
+            return True
+        if widget == FanWidget.MENU_FILES:
+            not_implemented(self.state, "File selection")
+            return True
+        if widget == FanWidget.MENU_SETTINGS:
+            ctx.show_page(Page.SYSTEM)
             return True
         return False
 

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from ..compat.sv08max.pages import Page
+from ..compat.sv08max.pages import FilamentToolsWidget, Page
 from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
+from .placeholders import not_implemented
 
 
 class FilamentScreen(BaseScreen):
@@ -48,13 +49,22 @@ class FilamentToolsScreen(FilamentScreen):
     long_button = "button13"
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
-        if widget == 100:
+        if widget == FilamentToolsWidget.MENU_MAIN:
             ctx.show_page(Page.MAIN)
             return True
-        if widget == 120:
+        if widget == FilamentToolsWidget.MENU_TOOLS:
+            return True
+        if widget == FilamentToolsWidget.MENU_FILES:
+            if self.state is not None:
+                not_implemented(self.state, "File selection")
+            return True
+        if widget == FilamentToolsWidget.MENU_SETTINGS:
+            ctx.show_page(Page.SYSTEM)
+            return True
+        if widget == FilamentToolsWidget.MENU_MOVE:
             ctx.show_page(Page.MOVE)
             return True
-        if widget == 121:
+        if widget == FilamentToolsWidget.MENU_FILAMENT:
             return True
         if widget in (5, 6, 7):
             return super().handle_component(widget, ctx)
