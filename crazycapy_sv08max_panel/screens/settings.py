@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..compat.sv08max.pages import Page, SystemWidget
 from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
+from ..themes import normalize_theme
 from .base import BaseScreen, ScreenContext
 from .placeholders import not_implemented
 from .widgets import TftWriter
@@ -25,7 +26,9 @@ class SettingsScreen(BaseScreen):
         self.writer.font("t1", 2)
         self.writer.font("t3", 2)
         self.writer.lines("t1", ["Jump to Stock", "screen code"])
-        self.writer.lines("t3", ["Not implemented", "- Factory Reset"])
+        self.writer.lines(
+            "t3", ["Theme", normalize_theme(self.state.ui_theme)]
+        )
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == SystemWidget.ABOUT:
@@ -61,8 +64,6 @@ class SettingsScreen(BaseScreen):
             ctx.switch_to_stock()
             return True
         if widget == SystemWidget.RESET:
-            self.state.messages.info(
-                "Not implemented - Factory Reset", "Panel", timeout=5.0
-            )
+            ctx.show_page(Page.THEME_SELECT)
             return True
         return False

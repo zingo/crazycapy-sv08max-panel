@@ -49,13 +49,13 @@ class NetworkTests(unittest.TestCase):
         run.return_value = subprocess.CompletedProcess(
             [],
             0,
-            "e082:MrAndersen5G:802-11-wireless:yes\n"
-            "d7ff:ZYIPTest:802-11-wireless:no\n"
+            "e082:HomeWiFi:802-11-wireless:yes\n"
+            "d7ff:TestWiFi:802-11-wireless:no\n"
             "8438:Wired connection 1:802-3-ethernet:yes\n",
             "",
         )
         saved = saved_wifi_connections()
-        self.assertEqual([item.name for item in saved], ["MrAndersen5G", "ZYIPTest"])
+        self.assertEqual([item.name for item in saved], ["HomeWiFi", "TestWiFi"])
         self.assertTrue(saved[0].active)
         self.assertFalse(saved[1].active)
 

@@ -10,13 +10,14 @@ from crazycapy_sv08max_panel.compat.sv08max.pages import (
     SystemWidget,
 )
 from crazycapy_sv08max_panel.config import UiConfig
-from crazycapy_sv08max_panel.moonraker.state import PrinterState
-from crazycapy_sv08max_panel.panel.protocol import TERM
+from crazycapy_sv08max_panel.moonraker.state import Heater, PrinterState
+from crazycapy_sv08max_panel.panel.protocol import TERM, TouchEvent
 from crazycapy_sv08max_panel.screens.about import AboutScreen, short_version
 from crazycapy_sv08max_panel.screens.fan import FanScreen
 from crazycapy_sv08max_panel.screens.filament import FilamentScreen
 from crazycapy_sv08max_panel.screens.filament_error import FilamentErrorScreen
 from crazycapy_sv08max_panel.screens.finish import FinishScreen
+from crazycapy_sv08max_panel.screens.keypad import KeypadScreen
 from crazycapy_sv08max_panel.screens.language import LanguageScreen
 from crazycapy_sv08max_panel.screens.main import MainScreen
 from crazycapy_sv08max_panel.screens.operate import OperateScreen
@@ -25,8 +26,10 @@ from crazycapy_sv08max_panel.screens.printing import PrintingScreen
 from crazycapy_sv08max_panel.screens.settings import SettingsScreen
 from crazycapy_sv08max_panel.screens.stop_confirm import StopConfirmScreen
 from crazycapy_sv08max_panel.screens.stopping import StoppingScreen
+from crazycapy_sv08max_panel.screens.theme_select import ThemeSelectScreen
 from crazycapy_sv08max_panel.screens.widgets import TftWriter
 from crazycapy_sv08max_panel.screens.wifi import WifiScreen
+from crazycapy_sv08max_panel.themes.dark.main import MainScreen as DarkMainScreen
 
 
 class FakePanel:
@@ -44,6 +47,8 @@ class FakeContext:
         self.gcode: list[str] = []
         self.switched_to_stock = False
         self.return_target = Page.MAIN
+        self.keypad_target: tuple[str, str, str] | None = None
+        self.theme = "stock"
 
     def show_page(self, page: Page) -> None:
         self.pages.append(page)
@@ -56,6 +61,14 @@ class FakeContext:
 
     def switch_to_stock(self) -> None:
         self.switched_to_stock = True
+
+    def set_keypad_target(
+        self, heater: str, range_key: str, label: str
+    ) -> None:
+        self.keypad_target = (heater, range_key, label)
+
+    def set_theme(self, theme: str) -> None:
+        self.theme = theme
 
 
 class ScreenTests(unittest.TestCase):
@@ -75,6 +88,25 @@ class ScreenTests(unittest.TestCase):
         self.assertTrue(screen.handle_component(MainWidget.CHAMBER_TEMP, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.CHAMBER_TIP])
 
+    def test_keypad_ok_uses_pending_heater_and_clamps(self):
+        state = PrinterState()
+        state.temp_ranges["extruder"] = (0.0, 310.0)
+        state.temp_ranges["bed"] = (0.0, 110.0)
+        screen = KeypadScreen(state)
+        screen.configure("extruder", "extruder", "Nozzle")
+        self.assertTrue(screen.handle_slider(0, 35, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode,
+            ["SET_HEATER_TEMPERATURE HEATER=extruder TARGET=35"],
+        )
+        self.assertEqual(self.ctx.pages, [Page.MAIN])
+        screen.configure("heater_bed", "bed", "Bed")
+        self.assertTrue(screen.handle_slider(0, 500, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode[-1],
+            "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=110",
+        )
+
     def test_main_navigation_buttons(self):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
         screen.handle_component(MainWidget.LED, self.ctx)
@@ -85,6 +117,154 @@ class ScreenTests(unittest.TestCase):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
         self.assertTrue(screen.handle_component(MainWidget.MENU_SETTINGS, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.SYSTEM])
+
+    def test_main_custom_canvas_draws_windows_and_controls(self):
+        state = PrinterState()
+        state.printer_name = "TestPrinter"
+        state.extruder = Heater(215.0, 220.0, 0.72)
+        state.bed = Heater(60.0, 60.0, 0.35)
+        state.chamber = Heater(34.0, 40.0, 0.18)
+        screen = DarkMainScreen(self.panel, state, UiConfig())
+        self.assertEqual(screen.display_page, 1)
+        screen.reset()
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        for value in (
+            b'"Thermal"',
+            b'"TestPrinter"',
+            b'"FAN/"',
+            b'"LIGHT"',
+            b'"WIFI"',
+            b'"-30m"',
+            b'"-20m"',
+            b'"-10m"',
+            b'"now"',
+            b'"Nozzle C"',
+            b'"Bed C"',
+            b'"Chamber C"',
+            b'"Home"',
+            b'"Move"',
+            b'"Files"',
+            b'"Setup"',
+            b'"215"',
+            b'"220"',
+            b'"60"',
+            b'"34"',
+            b'"40"',
+        ):
+            self.assertIn(value, sent)
+        self.assertIn(b"fill 71,70,71,4,", sent)
+
+    def test_main_title_uses_mainsail_name_or_hostname_fallback(self):
+        state = PrinterState()
+        state.hostname = "test-host"
+        screen = DarkMainScreen(self.panel, state, UiConfig())
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"test-host"', sent)
+        self.panel.sent.clear()
+        state.apply_printer_name("TestPrinter")
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"TestPrinter"', sent)
+
+    def test_main_custom_touch_controls(self):
+        state = PrinterState()
+        screen = DarkMainScreen(self.panel, state, UiConfig())
+        for point, expected in (
+            ((30, 37), Page.MAIN),
+            ((30, 101), Page.MOVE),
+            ((30, 229), Page.SYSTEM),
+            ((442, 61), Page.WIFI_DIALOG),
+            ((442, 25), Page.FAN_LED),
+        ):
+            ctx = FakeContext()
+            self.assertTrue(screen.handle_touch(TouchEvent(*point, True), ctx))
+            self.assertEqual(ctx.pages, [expected])
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(30, 165, True), ctx))
+        self.assertEqual(state.messages.current.text, "File selection is not implemented yet")
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(120, 54, True), ctx))
+        self.assertEqual(ctx.pages, [Page.TEMP_KEYPAD])
+        self.assertEqual(ctx.keypad_target, ("extruder", "extruder", "Nozzle"))
+        self.assertIn(b'show.txt="0"', b"".join(self.panel.sent))
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(342, 54, True), ctx))
+        self.assertEqual(ctx.pages, [Page.CHAMBER_TIP])
+        self.assertFalse(screen.handle_touch(TouchEvent(342, 54, False), FakeContext()))
+        self.assertFalse(screen.handle_touch(TouchEvent(250, 10, True), FakeContext()))
+
+    def test_main_custom_updates_temps_power_and_graph(self):
+        state = PrinterState()
+        state.extruder = Heater(215.0, 220.0, 0.72)
+        state.bed = Heater(60.0, 60.0, 0.35)
+        state.chamber = Heater(34.0, 40.0, 0.18)
+        screen = DarkMainScreen(self.panel, state, UiConfig())
+        screen.update()
+        self.assertEqual(screen._history[-1][1:], (215.0, 60.0, 34.0))
+        self.panel.sent.clear()
+        screen.update()
+        self.assertEqual(self.panel.sent, [])
+        state.extruder = Heater(230.0, 230.0, 0.5)
+        state.bed = Heater(70.0, 70.0, 0.6)
+        state.chamber = Heater(45.0, 50.0, 0.9)
+        screen._last_sample = 0.0
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"230"', sent)
+        self.assertIn(b'"70"', sent)
+        self.assertIn(b'"45"', sent)
+        self.assertIn(b"fill 71,70,49,4,", sent)
+        self.assertIn(b"line ", sent)
+        self.assertEqual(screen._history[-1][1:], (230.0, 70.0, 45.0))
+
+    def test_main_custom_graph_updates_each_second_and_scrolls_each_minute(self):
+        from unittest.mock import patch
+
+        state = PrinterState()
+        state.extruder = Heater(215.0, 220.0, 0.72)
+        screen = DarkMainScreen(self.panel, state, UiConfig())
+        clock = "crazycapy_sv08max_panel.themes.dark.main.time.monotonic"
+        with patch(clock, return_value=1000.0):
+            screen.update()
+        state.extruder = Heater(216.0, 220.0, 0.72)
+        self.panel.sent.clear()
+        with patch(clock, return_value=1001.0):
+            screen._sync_graph()
+        sent = b"".join(self.panel.sent)
+        self.assertNotIn(b"line 221,123,221,242", sent)
+        self.assertIn(b"line ", sent)
+        self.assertLess(len(screen._history), 180)
+        self.panel.sent.clear()
+        with patch(clock, return_value=1060.0):
+            screen._sync_graph()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"line 221,123,221,242", sent)
+        self.assertGreaterEqual(len(screen._history), 177)
+
+    def test_main_history_continues_while_away_and_redraws_on_return(self):
+        from unittest.mock import patch
+
+        state = PrinterState()
+        state.extruder = Heater(215.0, 220.0, 0.72)
+        screen = DarkMainScreen(self.panel, state, UiConfig())
+        clock = "crazycapy_sv08max_panel.themes.dark.main.time.monotonic"
+        with patch(clock, return_value=1000.0):
+            screen.update()
+        state.extruder = Heater(228.0, 230.0, 0.7)
+        self.panel.sent.clear()
+        with patch(clock, return_value=1030.0):
+            self.assertTrue(screen.record_sample())
+        self.assertEqual(self.panel.sent, [])
+        screen.reset()
+        state.extruder = Heater(229.0, 230.0, 0.7)
+        with patch(clock, return_value=1031.0):
+            screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"line 221,123,221,242", sent)
+        self.assertEqual(screen._history[-1][1:], (229.0, 0.0, None))
+        self.assertTrue(any(sample[1] == 228.0 for sample in screen._history))
 
     def test_main_slider_clamps_bed(self):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
@@ -328,20 +508,18 @@ class ScreenTests(unittest.TestCase):
             self.ctx.pages, [Page.SYSTEM, Page.MAIN, Page.SYSTEM]
         )
 
-    def test_system_safe_disabled_actions(self):
+    def test_system_theme_and_safe_actions(self):
         state = PrinterState()
+        state.ui_theme = "dark"
         screen = SettingsScreen(self.panel, state)
         screen.update()
         sent = b"".join(self.panel.sent)
         self.assertIn(b't1.txt="Jump to Stock\\rscreen code"', sent)
-        self.assertIn(b't3.txt="Not implemented\\r- Factory Reset"', sent)
+        self.assertIn(b't3.txt="Theme\\rdark"', sent)
         self.assertTrue(screen.handle_component(SystemWidget.STOCK, self.ctx))
         self.assertTrue(self.ctx.switched_to_stock)
         self.assertTrue(screen.handle_component(SystemWidget.RESET, self.ctx))
-        self.assertEqual(
-            state.messages.current.text, "Not implemented - Factory Reset"
-        )
-        self.assertEqual(self.ctx.pages, [])
+        self.assertEqual(self.ctx.pages, [Page.THEME_SELECT])
         self.assertEqual(self.ctx.gcode, [])
 
     def test_about_versions(self):
@@ -363,8 +541,30 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(b"t4.aph=127", sent)
         self.assertTrue(screen.handle_component(AboutWidget.OK, self.ctx))
         self.assertTrue(screen.handle_component(AboutWidget.UPDATE, self.ctx))
+        self.assertEqual(
+            state.messages.current.text, "TBD Update is not implemented yet"
+        )
         self.assertEqual(self.ctx.pages, [Page.SYSTEM])
         self.assertEqual(self.ctx.gcode, [])
+
+    def test_theme_select_lists_themes_and_switches_or_goes_back(self):
+        state = PrinterState()
+        state.ui_theme = "dark"
+        screen = ThemeSelectScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"vis t0,0", sent)
+        self.assertIn(b'"stock"', sent)
+        self.assertIn(b'"dark  (current)"', sent)
+        self.assertIn(b'"Back"', sent)
+        self.panel.sent.clear()
+        screen.update()
+        self.assertEqual(self.panel.sent, [])
+        self.assertTrue(screen.handle_touch(TouchEvent(100, 80, True), self.ctx))
+        self.assertEqual(self.ctx.theme, "stock")
+        self.assertFalse(screen.handle_touch(TouchEvent(100, 80, False), self.ctx))
+        self.assertTrue(screen.handle_touch(TouchEvent(40, 242, True), self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.SYSTEM])
 
     def test_short_version(self):
         self.assertEqual(short_version("v0.14.0-8-gf7e0207c-dirty"), "0.14.0-8")

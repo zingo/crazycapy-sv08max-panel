@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..compat.sv08max.objects import KEYPAD_LABEL, KEYPAD_RANGE, KEYPAD_SHOW
 from ..compat.sv08max.pages import KeypadWidget, Page
-from ..moonraker.state import PrinterState
+from ..moonraker.state import PrinterState, clamp_temperature
 from ..panel.protocol import text
 from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
@@ -28,6 +28,7 @@ def open_temperature_keypad(
         ctx.show_page(Page.CHAMBER_TIP)
         return
     low, high = state.temp_ranges.get(range_key, (0.0, 300.0))
+    ctx.set_keypad_target(heater, range_key, label)
     ctx.show_page(Page.TEMP_KEYPAD)
     panel.send(text(KEYPAD_SHOW, str(int(round(target)))))
     panel.send(text(KEYPAD_LABEL, f"Set temp: {label} "))
@@ -37,8 +38,31 @@ def open_temperature_keypad(
 class KeypadScreen(BaseScreen):
     page = Page.TEMP_KEYPAD
 
+    def __init__(self, state: PrinterState) -> None:
+        self.state = state
+        self.heater = "extruder"
+        self.range_key = "extruder"
+        self.label = "Nozzle"
+
+    def configure(self, heater: str, range_key: str, label: str) -> None:
+        self.heater = heater
+        self.range_key = range_key
+        self.label = label
+
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == KeypadWidget.BACK:
             ctx.return_page()
             return True
         return False
+
+    def handle_slider(
+        self, widget: int, value: int, ctx: ScreenContext
+    ) -> bool:
+        value = clamp_temperature(
+            max(0, value), self.state.temp_ranges, self.range_key
+        )
+        ctx.run_gcode(
+            f"SET_HEATER_TEMPERATURE HEATER={self.heater} TARGET={value}"
+        )
+        ctx.return_page()
+        return True

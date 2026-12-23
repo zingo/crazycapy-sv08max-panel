@@ -265,6 +265,22 @@ class MoonrakerClient:
 
         await self._fetch_versions()
 
+    async def _fetch_printer_name(self) -> None:
+        try:
+            response = await self._request(
+                "server.database.get_item",
+                {"namespace": "mainsail", "key": "general"},
+                timeout=10.0,
+            )
+        except Exception as exc:
+            log.debug("moonraker: printer name unavailable: %s", exc)
+            return
+        value = (response.get("result") or {}).get("value")
+        if isinstance(value, dict):
+            name = str(value.get("printername") or "").strip()
+            if name:
+                self.state.apply_printer_name(name)
+
     async def _fetch_versions(self) -> None:
         try:
             response = await self._request("printer.info", timeout=10.0)
@@ -273,6 +289,7 @@ class MoonrakerClient:
                 self.state.apply_printer_info(info)
         except Exception as exc:
             log.warning("moonraker: printer info failed: %s", exc)
+        await self._fetch_printer_name()
         try:
             response = await self._request("server.info", timeout=10.0)
             info = response.get("result") or {}

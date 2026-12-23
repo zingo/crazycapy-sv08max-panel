@@ -45,11 +45,11 @@ driven through Moonraker. It replaces the original Sovol `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `crazycapy_sv08max_panel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 153 unit tests (protocol parser/encoding, state merge/ranges,
-  compat mapping).
+- `tests/` — 183 unit tests (protocol parser/encoding, state merge/ranges,
+  compat mapping, themes/screens, overlay/app behavior).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
-- No CI yet; on-printer verification via `tools/test-panel.sh` (logs to
-  `/tmp/crazycapy-sv08max-panel.log`).
+- CI runs unit tests, Ruff, and Mypy on Python 3.9 and 3.12; on-printer
+  verification uses `tools/test-panel.sh`.
 
 ## Strategy
 
@@ -59,8 +59,9 @@ driven through Moonraker. It replaces the original Sovol `makerbase-client` /
    - Component events: `0x65` (page/widget/event), `0x70` (Wi-Fi keyboard),
      `0x71` (slider/numeric set).
    - Update existing objects: `.txt`, `.val`, `.picc`, `.pco`, `vis`, `tsw`.
-2. **Canvas mode later:** stock page 1 (`TJC_PAGE_STARTING`) as canvas,
-   `sendxy=1`, raw `0x67` touch; page 10 (`MAIN`) + fill as fallback.
+2. **Canvas mode (in use for custom Main):** stock page 1
+   (`TJC_PAGE_STARTING`) as canvas, `sendxy=1`, raw `0x67` touch; page 10
+   (`MAIN`) + fill as fallback.
 3. **Custom TFT (future):** MIT Slate `none_10` or Apache-2.0 KlipperLCD HMI,
    recompiled for `TJC4827X243_011C`. Keep the stock TFT as rollback.
 
@@ -113,6 +114,30 @@ driven through Moonraker. It replaces the original Sovol `makerbase-client` /
 - Be resource-conscious on the printer: avoid unnecessary polling, busy loops,
   large dependencies, excessive logging, and repeated allocations. Prefer
   event-driven or low-frequency updates where practical.
+
+## Themes
+
+Short rules (full workflow, screen contracts, hints and checklist:
+`skills/create-theme/SKILL.md`):
+
+- Stock pages live in `crazycapy_sv08max_panel/screens/<module>.py`; theme
+  overrides live in `crazycapy_sv08max_panel/themes/<theme>/<module>.py`.
+- Keep an explicit `__init__.py` in each theme directory. Theme names come from
+  directory names (`[A-Za-z0-9_]+`, lowercase recommended); `stock` is reserved
+  and means “use `screens/` everywhere” (no `themes/stock/`).
+- An override must match the stock module/class name and constructor signature.
+  Resolution falls back per page to `screens/<module>.py`; missing override is
+  normal, import errors fall back with an inline note on the existing
+  `panel: page -> ...` log line (no extra warning spam).
+- Custom canvas pages draw on stock page 1, set `display_page`, hide `t0`, use
+  raw `TouchEvent`, and must avoid full-screen redraws every 0.5 s tick.
+- Theme selection is **Setup → Theme** (`screens/theme_select.py`), persisted
+  in `printer_data/config/crazycapy-sv08max-panel.cfg` with a generated
+  `# Available themes: ...` comment; UI file overrides config `[ui] theme`;
+  default is `dark`, explicit `stock` forces stock.
+- Do not hardcode printer/user values in themes or tests. Add focused tests
+  with temp `theme_file`, run unit tests + Ruff + Mypy, then verify on printer
+  via `tools/test-panel.sh`.
 
 ## Commands
 
@@ -173,6 +198,8 @@ sudo systemctl start makerbase-client
 
 Implemented:
 
+- `create-theme` — `skills/create-theme/SKILL.md`: adding theme overrides,
+  screen contracts, canvas hints, fallbacks, config persistence, and tests.
 - `deploy-and-test` — `skills/deploy-and-test/SKILL.md`: rsync/tar deploy,
   safe `test-panel.sh` run with stock-UI restore, remote/automated test, logs,
   and known Python 3.9/Moonraker pitfalls.

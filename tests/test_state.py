@@ -175,6 +175,17 @@ class StateTests(unittest.TestCase):
         self.assertEqual(state.messages.current.severity, "error")
         self.assertEqual(state.messages.current.text, "heater error")
 
+    def test_printer_name_and_hostname_fallback(self):
+        state = PrinterState()
+        self.assertEqual(state.display_name, "Printer")
+        state.apply_printer_info({"hostname": "test-host"})
+        self.assertEqual(state.display_name, "test-host")
+        state.apply_printer_name("TestPrinter")
+        self.assertEqual(state.printer_name, "TestPrinter")
+        self.assertEqual(state.display_name, "TestPrinter")
+        state.apply_printer_name("  ")
+        self.assertEqual(state.printer_name, "TestPrinter")
+
     def test_version_info(self):
         state = PrinterState()
         state.apply_printer_info({"software_version": "v0.14.0-8-gabc"})

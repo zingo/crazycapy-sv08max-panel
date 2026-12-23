@@ -44,11 +44,16 @@ class MainScreen:
     page = Page.MAIN
 
     def __init__(
-        self, panel: Panel, state: PrinterState, ui: UiConfig
+        self,
+        panel: Panel,
+        state: PrinterState,
+        ui: UiConfig,
+        display_page: int = Page.MAIN.value,
     ) -> None:
         self.panel = panel
         self.state = state
         self.ui = ui
+        self.display_page = Page.MAIN.value
         self.writer = TftWriter(panel)
 
     def reset(self) -> None:

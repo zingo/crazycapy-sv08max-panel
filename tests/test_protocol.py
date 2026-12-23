@@ -26,8 +26,8 @@ class EncodingTests(unittest.TestCase):
 
     def test_text_lines(self):
         self.assertEqual(
-            text_lines("t1", ["WLAN: 192.168.0.6", "SSID: MrAndersen5G"]),
-            b't1.txt="WLAN: 192.168.0.6\\rSSID: MrAndersen5G"\xff\xff\xff',
+            text_lines("t1", ["WLAN: 192.0.2.10", "SSID: HomeWiFi"]),
+            b't1.txt="WLAN: 192.0.2.10\\rSSID: HomeWiFi"\xff\xff\xff',
         )
 
     def test_add(self):
