@@ -1,6 +1,6 @@
 # CrazyCapy SV08 Max Panel — Plan and Status
 
-**Current release:** v0.4.0
+**Current release:** v0.5.0
 **Target:** Sovol SV08 Max (SPI-XI host, Debian 11 Bullseye, aarch64)
 **Panel:** TJC4827X243_011C, 480×272, 16 MB flash, capacitive, `/dev/ttyS4` @ 115200 8N1
 **License:** MIT

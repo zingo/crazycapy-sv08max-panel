@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crazycapy-sv08max-panel"
-version = "0.4.0"
+version = "0.5.0"
 description = "CrazyCapy SV08 Max Panel - Python client for the Sovol SV08 Max stock TJC4827X243_011C screen"
 readme = "README.md"
 requires-python = ">=3.9"
