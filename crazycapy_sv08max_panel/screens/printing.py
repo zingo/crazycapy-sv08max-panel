@@ -46,9 +46,15 @@ _LAYER_W = 75
 class PrintingScreen(BaseScreen):
     page = Page.PRINTING
 
-    def __init__(self, panel: Panel, state: PrinterState) -> None:
+    def __init__(
+        self,
+        panel: Panel,
+        state: PrinterState,
+        display_page: int = Page.PRINTING.value,
+    ) -> None:
         self.panel = panel
         self.state = state
+        self.display_page = Page.PRINTING.value
         self.writer = TftWriter(panel)
         self._message_key = ""
         self._message_lines: list[str] = []

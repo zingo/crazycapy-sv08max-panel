@@ -130,7 +130,13 @@ class App:
         self.language = make("language", "LanguageScreen", self.panel, self.state)
         self.about = make("about", "AboutScreen", self.panel, self.state)
         self.fan = make("fan", "FanScreen", self.panel, self.state)
-        self.printing = make("printing", "PrintingScreen", self.panel, self.state)
+        self.printing = make(
+            "printing",
+            "PrintingScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
+        )
         self.operate = make("operate", "OperateScreen", self.panel, self.state)
         self.move = make("move", "MoveScreen", self.panel, self.state)
         self.move_error = make("move_error", "MoveErrorScreen",

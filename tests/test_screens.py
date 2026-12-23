@@ -30,6 +30,9 @@ from crazycapy_sv08max_panel.screens.theme_select import ThemeSelectScreen
 from crazycapy_sv08max_panel.screens.widgets import TftWriter
 from crazycapy_sv08max_panel.screens.wifi import WifiScreen
 from crazycapy_sv08max_panel.themes.dark.main import MainScreen as DarkMainScreen
+from crazycapy_sv08max_panel.themes.dark.printing import (
+    PrintingScreen as DarkPrintingScreen,
+)
 
 
 class FakePanel:
@@ -215,7 +218,8 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(b'"230"', sent)
         self.assertIn(b'"70"', sent)
         self.assertIn(b'"45"', sent)
-        self.assertIn(b"fill 71,70,49,4,", sent)
+        self.assertIn(b"fill 120,70,22,4,", sent)
+        self.assertNotIn(b"fill 71,70,98,4,", sent)
         self.assertIn(b"line ", sent)
         self.assertEqual(screen._history[-1][1:], (230.0, 70.0, 45.0))
 
@@ -333,6 +337,146 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(b"Layer 3 of 100", sent)
         screen.clear_message()
         self.assertIn(b"vis exp0,1", b"".join(self.panel.sent))
+
+    def test_dark_printing_dashboard_and_cached_updates(self):
+        state = PrinterState()
+        state.filename = "part.gcode"
+        state.print_state = "printing"
+        state.print_duration = 60.0
+        state.total_duration = 120.0
+        state.estimated_total = 120.0
+        state.progress = 50.0
+        state.print_speed = 600.0
+        state.print_speed_factor = 1.0
+        state.layer_current = 12
+        state.layer_total = 298
+        state.extruder = Heater(210.0, 215.0, 0.75)
+        state.bed = Heater(60.0, 60.0, 0.35)
+        state.chamber = Heater(35.0, 40.0, 0.2)
+        screen = DarkPrintingScreen(self.panel, state)
+        self.assertEqual(screen.display_page, 1)
+        screen.reset()
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"vis t0,0", sent)
+        self.assertIn(b"fill 0,0,480,272,", sent)
+        for value in (
+            b'"part.gcode"',
+            b'"PRINTING"',
+            b'"MESSAGES"',
+            b'"Nozzle"',
+            b'"Bed"',
+            b'"Chamber"',
+            b'"210"',
+            b'"/ 215"',
+            b'"60"',
+            b'"/ 60"',
+            b'"35"',
+            b'"/ 40"',
+            b'"10mm/s"',
+            b'"1m/2m"',
+            b'"12/298"',
+            b'"50%"',
+            b'"FANS"',
+            b'"ADJUST"',
+            b'"FILAMENT"',
+            b'"PAUSE"',
+            b'"STOP"',
+            b'"WIFI"',
+        ):
+            self.assertIn(value, sent)
+        self.assertIn(b"fill 11,235,229,18,", sent)
+        self.panel.sent.clear()
+        screen.update()
+        self.assertEqual(self.panel.sent, [])
+        state.print_state = "paused"
+        state.progress = 75.0
+        state.extruder = Heater(220.0, 220.0, 0.1)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"PAUSED"', sent)
+        self.assertIn(b'"RESUME"', sent)
+        self.assertIn(b'"75%"', sent)
+        self.assertIn(b'"220"', sent)
+        self.assertIn(b"fill 240,235,115,18,", sent)
+        self.assertIn(b"fill 411,101,39,3,", sent)
+        self.assertNotIn(b"fill 0,0,480,272,", sent)
+
+    def test_dark_printing_missing_chamber_and_messages(self):
+        state = PrinterState()
+        screen = DarkPrintingScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"X"', sent)
+        self.assertIn(b'"/ X"', sent)
+        self.assertIn(b'"No messages"', sent)
+        self.panel.sent.clear()
+        screen.show_message("Layer 3 of 100", "Klipper")
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"fill 11,85,380,110,", sent)
+        self.assertIn(b"Layer 3 of 100", sent)
+        self.assertNotIn(b"Klipper: Layer 3 of 100", sent)
+        self.panel.sent.clear()
+        screen.reset()
+        screen.update()
+        self.assertIn(b"Layer 3 of 100", b"".join(self.panel.sent))
+        self.panel.sent.clear()
+        screen.show_message("Layer 4/298 : PLA", "Display")
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"Layer 4/298 : PLA", sent)
+        self.assertNotIn(b"Display: Layer", sent)
+        self.panel.sent.clear()
+        screen.clear_message()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"No messages"', sent)
+        self.assertEqual(screen._message_lines, [])
+
+    def test_dark_printing_touch_controls(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        screen = DarkPrintingScreen(self.panel, state)
+        cases = (
+            ((430, 80), Page.TEMP_KEYPAD),
+            ((430, 125), Page.TEMP_KEYPAD),
+            ((430, 170), Page.CHAMBER_TIP),
+            ((40, 20), Page.WIFI_DIALOG),
+            ((123, 20), Page.FAN_LED),
+            ((200, 20), Page.OPERATE),
+            ((277, 20), Page.PAUSE_TIP),
+            ((431, 20), Page.IF_STOP),
+        )
+        for point, expected in cases:
+            ctx = FakeContext()
+            self.assertTrue(
+                screen.handle_touch(TouchEvent(*point, True), ctx)
+            )
+            self.assertEqual(ctx.pages, [expected], point)
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(354, 20, True), ctx))
+        self.assertEqual(ctx.gcode, ["PAUSE"])
+        state.print_state = "paused"
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(354, 20, True), ctx))
+        self.assertEqual(ctx.gcode, ["RESUME"])
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(277, 20, True), ctx))
+        self.assertEqual(ctx.pages, [Page.PRINT_FILAMENT])
+        self.assertFalse(
+            screen.handle_touch(TouchEvent(354, 20, False), FakeContext())
+        )
+
+    def test_dark_printing_slider_and_component(self):
+        state = PrinterState()
+        screen = DarkPrintingScreen(self.panel, state)
+        self.assertTrue(screen.handle_slider(0, 250, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode,
+            ["SET_HEATER_TEMPERATURE HEATER=extruder TARGET=250"],
+        )
+        self.assertEqual(self.ctx.pages, [Page.MAIN])
+        state.print_state = "printing"
+        self.assertTrue(screen.handle_component(3, self.ctx))
+        self.assertEqual(self.ctx.gcode[-1], "PAUSE")
 
     def test_printing_layer_message_buffer_without_draw(self):
         screen = PrintingScreen(self.panel, PrinterState())

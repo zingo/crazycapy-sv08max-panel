@@ -22,8 +22,9 @@ macros. Demon macros are supported but never required.
 **Themes**
 
 - **Stock** theme: original Sovol-style pages with live behaviour and fixes.
-- **Dark** theme: custom canvas dashboard for Main with the live 30-minute
-  thermal graph, plus more canvas pages over time.
+- **Dark** theme: custom canvas Main dashboard with the live 30-minute thermal
+  graph and a dark canvas printing page (progress, temperatures, speed/time/
+  layer, messages and controls), plus more canvas pages over time.
 - Switch themes directly on the panel from **Setup → Theme**; no config editing
   or restart needed. The choice is saved to
   `printer_data/config/crazycapy-sv08max-panel.cfg` beside `printer.cfg`,
@@ -334,5 +335,5 @@ power display, move/jog/homing page, Wi-Fi/IP popup, fan/LED page, and safe
 switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
-overlays, and live Klipper/Moonraker messages. 183 unit tests. See
+overlays, and live Klipper/Moonraker messages. 187 unit tests. See
 `PLAN.md` for remaining milestones.

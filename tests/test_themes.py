@@ -12,6 +12,9 @@ from crazycapy_sv08max_panel.themes import (
     resolve_theme_info,
 )
 from crazycapy_sv08max_panel.themes.dark.main import MainScreen as DarkMainScreen
+from crazycapy_sv08max_panel.themes.dark.printing import (
+    PrintingScreen as DarkPrintingScreen,
+)
 
 
 class ThemeTests(unittest.TestCase):
@@ -27,6 +30,10 @@ class ThemeTests(unittest.TestCase):
         self.assertIs(
             load_screen_class("main", "MainScreen", "dark", fallbacks),
             DarkMainScreen,
+        )
+        self.assertIs(
+            load_screen_class("printing", "PrintingScreen", "dark", fallbacks),
+            DarkPrintingScreen,
         )
         self.assertEqual(fallbacks, {})
         self.assertIs(
