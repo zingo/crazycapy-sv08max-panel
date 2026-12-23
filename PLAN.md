@@ -73,7 +73,7 @@
 
 - Themes
   stock theme - Stock style with some nice surprise improvements
-  dark theme - Custom canvas Main dashboard and printing page
+  dark theme - Custom canvas Main dashboard, printing page, Adjust page and Move page
 
 ### Main, printing, and controls
 
@@ -150,7 +150,7 @@
 
 ### Tests and CI
 
-- 187 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 191 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 
@@ -192,6 +192,10 @@
 - Canvas mode/custom screens or custom TFT for new UI beyond stock pages.
 - Camera snapshots, timelapse UI, Obico, PLR, i18n expansion, graphs.
 - Screenshots/troubleshooting docs and broader hardware validation.
+- Fake-print testing idea (not implemented): let `FAKE_PRINT=1` emulate Adjust
+  Speed/Flow/Fan/Z changes in memory so the displayed values change while
+  testing buttons. Only add this if it stays small/self-contained; avoid
+  test-only code that bloats what is installed on every printer.
 
 ## Design constraints and risks
 

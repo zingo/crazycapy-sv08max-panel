@@ -1,0 +1,131 @@
+"""Shared left navigation sidebar for dark theme canvas pages."""
+
+from __future__ import annotations
+
+from typing import List, Tuple
+
+from ....panel.serial import Panel
+from ....ui.draw import fill, filled_circle, line, text_font
+from .style import (
+    ACCENT,
+    BG,
+    BORDER,
+    BUTTON_ACTIVE,
+    ICON_MUTED,
+    MUTED,
+    PANEL,
+    TEXT,
+    outline,
+)
+
+NAV_X = 4
+NAV_W = 52
+NAV_YS = (8, 72, 136, 200)
+NAV_H = 58
+NAV_BUTTONS = (
+    ("Home", "home", "home"),
+    ("Move", "move", "move"),
+    ("Files", "files", "files"),
+    ("Setup", "settings", "settings"),
+)
+
+
+def nav_hotspots() -> List[Tuple[int, int, int, int, str]]:
+    return [
+        (NAV_X, NAV_YS[index], NAV_W, NAV_H, action)
+        for index, (_label, action, _icon) in enumerate(NAV_BUTTONS)
+    ]
+
+
+def _draw_icon(panel: Panel, icon: str, cx: int, y: int, color: int, bg: int) -> None:
+    if icon == "home":
+        line(panel, cx - 12, y + 13, cx, y + 2, color)
+        line(panel, cx, y + 2, cx + 12, y + 13, color)
+        line(panel, cx - 11, y + 15, cx, y + 4, color)
+        line(panel, cx, y + 4, cx + 11, y + 15, color)
+        fill(panel, cx - 8, y + 13, 16, 13, color)
+        fill(panel, cx - 2, y + 19, 4, 7, bg)
+    elif icon == "move":
+        fill(panel, cx - 12, y + 13, 24, 3, color)
+        fill(panel, cx - 1, y + 2, 3, 24, color)
+        line(panel, cx - 5, y + 7, cx, y + 2, color)
+        line(panel, cx + 5, y + 7, cx, y + 2, color)
+        line(panel, cx - 5, y + 20, cx, y + 25, color)
+        line(panel, cx + 5, y + 20, cx, y + 25, color)
+        line(panel, cx - 7, y + 9, cx - 12, y + 14, color)
+        line(panel, cx - 7, y + 19, cx - 12, y + 14, color)
+        line(panel, cx + 7, y + 9, cx + 12, y + 14, color)
+        line(panel, cx + 7, y + 19, cx + 12, y + 14, color)
+    elif icon == "files":
+        fill(panel, cx - 12, y + 6, 12, 5, color)
+        fill(panel, cx - 12, y + 10, 24, 15, color)
+        fill(panel, cx - 10, y + 12, 20, 11, bg)
+    elif icon == "settings":
+        for dx, dy in (
+            (0, -10),
+            (7, -7),
+            (10, 0),
+            (7, 7),
+            (0, 10),
+            (-7, 7),
+            (-10, 0),
+            (-7, -7),
+        ):
+            fill(panel, cx + dx - 2, y + 14 + dy - 2, 4, 4, color)
+        filled_circle(panel, cx, y + 14, 7, color)
+        filled_circle(panel, cx, y + 14, 3, bg)
+
+
+def draw_nav_button(
+    panel: Panel,
+    index: int,
+    active_action: str,
+    pressed: bool = False,
+) -> None:
+    label, action, icon = NAV_BUTTONS[index]
+    x = NAV_X
+    y = NAV_YS[index]
+    active = action == active_action
+    if pressed:
+        bg = ACCENT
+        border = TEXT
+        icon_color = BG
+        label_color = BG
+    else:
+        bg = BUTTON_ACTIVE if active else PANEL
+        border = ACCENT if active else BORDER
+        icon_color = ACCENT if active else ICON_MUTED
+        label_color = TEXT if active else MUTED
+    fill(panel, x, y, NAV_W, NAV_H, bg)
+    outline(panel, x, y, NAV_W, NAV_H, border)
+    if active and not pressed:
+        fill(panel, x + 1, y + 1, 3, NAV_H - 2, ACCENT)
+    _draw_icon(panel, icon, x + NAV_W // 2, y + 7, icon_color, bg)
+    text_font(
+        panel,
+        x + 1,
+        y + 36,
+        NAV_W - 2,
+        14,
+        label,
+        label_color,
+        bg,
+        1,
+        1,
+    )
+
+
+def nav_index(action: str) -> int | None:
+    for index, (_label, candidate, _icon) in enumerate(NAV_BUTTONS):
+        if candidate == action:
+            return index
+    return None
+
+
+def draw_sidebar(
+    panel: Panel,
+    active_action: str,
+    pressed_action: str | None = None,
+) -> None:
+    for index, (_label, action, _icon) in enumerate(NAV_BUTTONS):
+        draw_nav_button(panel, index, active_action, action == pressed_action)

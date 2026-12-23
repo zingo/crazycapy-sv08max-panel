@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from ...compat.sv08max.pages import Page
 from ...formatting import format_duration_compact
@@ -12,8 +12,13 @@ from ...panel.serial import Panel
 from ...screens.base import ScreenContext
 from ...theme import heat_color, target_color
 from ...ui.draw import fill, text_font, wrap_lines
-from .heaters import HEATERS, heater_state, open_heater_keypad, set_heater_target
-from .style import (
+from .common.heaters import (
+    HEATERS,
+    heater_state,
+    open_heater_keypad,
+    set_heater_target,
+)
+from .common.style import (
     ACCENT,
     BG,
     BORDER,
@@ -31,6 +36,8 @@ from .style import (
     WARNING,
     CachedText,
     DeltaBars,
+    draw_button,
+    draw_button_frame,
     outline,
 )
 
@@ -105,6 +112,7 @@ class PrintingScreen:
         self._message_key = ""
         self._message_lines: List[str] = []
         self._redraw_message = False
+        self._pressed: Optional[str] = None
 
     def reset(self) -> None:
         self._drawn = False
@@ -112,6 +120,7 @@ class PrintingScreen:
         self._bars.reset()
         self._message_key = ""
         self._redraw_message = bool(self._message_lines)
+        self._pressed = None
 
     def update(self) -> None:
         if not self._drawn:
@@ -153,6 +162,39 @@ class PrintingScreen:
         if self._drawn:
             self._draw_messages()
 
+    def _redraw_action(self, action: str, pressed: bool) -> None:
+        for index, (x, y, w, h, candidate) in enumerate(_BUTTONS):
+            if candidate != action:
+                continue
+            label = _ACTIONS[index][1]
+            if action == "pause":
+                label = (
+                    "RESUME"
+                    if self.state.print_state == "paused"
+                    else "PAUSE"
+                )
+            stop = action == "stop"
+            draw_button(
+                self.panel,
+                (x, y, w, h),
+                label,
+                STOP_BG if stop else BUTTON_BG,
+                STOP_BORDER if stop else BORDER,
+                TEXT,
+                height=16,
+                pressed=pressed,
+            )
+            return
+        y = _CARD_YS[("nozzle", "bed", "chamber").index(action)]
+        outline(
+            self.panel,
+            _CARD_X,
+            y,
+            _CARD_W,
+            _CARD_H,
+            ACCENT if pressed else BORDER,
+        )
+
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         key = _HEATER_WIDGETS.get(widget)
         if key is not None:
@@ -186,10 +228,19 @@ class PrintingScreen:
         return True
 
     def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
-        if not event.pressed or not event.valid():
+        if not event.valid():
+            return False
+        if not event.pressed:
+            if self._pressed is not None:
+                self._redraw_action(self._pressed, False)
+                self._pressed = None
             return False
         for left, top, width, height, action in _HOTSPOTS:
             if left <= event.x < left + width and top <= event.y < top + height:
+                if self._pressed is not None:
+                    self._redraw_action(self._pressed, False)
+                self._pressed = action
+                self._redraw_action(action, True)
                 self._activate(action, ctx)
                 return True
         return False
@@ -277,9 +328,11 @@ class PrintingScreen:
 
         for x, y, w, h, action in _BUTTONS:
             stop = action == "stop"
-            fill(self.panel, x, y, w, h, STOP_BG if stop else BUTTON_BG)
-            outline(self.panel,
-                x, y, w, h, STOP_BORDER if stop else BORDER
+            draw_button_frame(
+                self.panel,
+                (x, y, w, h),
+                STOP_BG if stop else BUTTON_BG,
+                STOP_BORDER if stop else BORDER,
             )
 
         fill(

@@ -5,12 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
-from ...compat.sv08max.pages import Page
-from ...moonraker.state import Heater, PrinterState, clamp_temperature
-from ...panel.serial import Panel
-from ...screens.base import ScreenContext
-from ...screens.keypad import open_temperature_keypad
-from ...theme import BED_RANGE, CHAMBER_RANGE, EXTRUDER_RANGE
+from ....compat.sv08max.pages import Page
+from ....moonraker.state import Heater, PrinterState, clamp_temperature
+from ....panel.serial import Panel
+from ....screens.base import ScreenContext
+from ....screens.keypad import open_temperature_keypad
+from ....theme import BED_RANGE, CHAMBER_RANGE, EXTRUDER_RANGE
 from .style import BED_COLOR, CHAMBER_COLOR, NOZZLE_COLOR
 
 
@@ -26,18 +26,24 @@ class HeaterCard:
 
 HEATERS: Tuple[HeaterCard, ...] = (
     HeaterCard(
-        "nozzle", "Nozzle", "extruder", "extruder",
-        EXTRUDER_RANGE, NOZZLE_COLOR,
+        "nozzle",
+        "Nozzle",
+        "extruder",
+        "extruder",
+        EXTRUDER_RANGE,
+        NOZZLE_COLOR,
     ),
     HeaterCard("bed", "Bed", "heater_bed", "bed", BED_RANGE, BED_COLOR),
     HeaterCard(
-        "chamber", "Chamber", "chamber_temp", "chamber",
-        CHAMBER_RANGE, CHAMBER_COLOR,
+        "chamber",
+        "Chamber",
+        "chamber_temp",
+        "chamber",
+        CHAMBER_RANGE,
+        CHAMBER_COLOR,
     ),
 )
-HEATER_BY_KEY: Dict[str, HeaterCard] = {
-    card.key: card for card in HEATERS
-}
+HEATER_BY_KEY: Dict[str, HeaterCard] = {card.key: card for card in HEATERS}
 
 
 def heater_state(state: PrinterState, key: str) -> Optional[Heater]:
@@ -55,9 +61,7 @@ def open_heater_keypad(
     key: str,
 ) -> None:
     card = HEATER_BY_KEY[key]
-    open_temperature_keypad(
-        panel, state, ctx, card.heater, card.range_key, card.title
-    )
+    open_temperature_keypad(panel, state, ctx, card.heater, card.range_key, card.title)
 
 
 def set_heater_target(
@@ -68,12 +72,8 @@ def set_heater_target(
     page: Page | None = None,
 ) -> None:
     card = HEATER_BY_KEY[key]
-    target = clamp_temperature(
-        max(0, value), state.temp_ranges, card.range_key
-    )
-    ctx.run_gcode(
-        f"SET_HEATER_TEMPERATURE HEATER={card.heater} TARGET={target}"
-    )
+    target = clamp_temperature(max(0, value), state.temp_ranges, card.range_key)
+    ctx.run_gcode(f"SET_HEATER_TEMPERATURE HEATER={card.heater} TARGET={target}")
     if page is None:
         ctx.return_page()
     else:

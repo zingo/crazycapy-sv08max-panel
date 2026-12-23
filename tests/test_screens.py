@@ -6,6 +6,7 @@ from crazycapy_sv08max_panel.compat.sv08max.pages import (
     FanWidget,
     LanguageWidget,
     MainWidget,
+    MoveWidget,
     Page,
     SystemWidget,
 )
@@ -30,6 +31,10 @@ from crazycapy_sv08max_panel.screens.theme_select import ThemeSelectScreen
 from crazycapy_sv08max_panel.screens.widgets import TftWriter
 from crazycapy_sv08max_panel.screens.wifi import WifiScreen
 from crazycapy_sv08max_panel.themes.dark.main import MainScreen as DarkMainScreen
+from crazycapy_sv08max_panel.themes.dark.move import MoveScreen as DarkMoveScreen
+from crazycapy_sv08max_panel.themes.dark.operate import (
+    OperateScreen as DarkOperateScreen,
+)
 from crazycapy_sv08max_panel.themes.dark.printing import (
     PrintingScreen as DarkPrintingScreen,
 )
@@ -52,6 +57,7 @@ class FakeContext:
         self.return_target = Page.MAIN
         self.keypad_target: tuple[str, str, str] | None = None
         self.theme = "stock"
+        self.calibrations: list[str] = []
 
     def show_page(self, page: Page) -> None:
         self.pages.append(page)
@@ -72,6 +78,9 @@ class FakeContext:
 
     def set_theme(self, theme: str) -> None:
         self.theme = theme
+
+    def start_calibration(self, action: str) -> None:
+        self.calibrations.append(action)
 
 
 class ScreenTests(unittest.TestCase):
@@ -337,6 +346,209 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(b"Layer 3 of 100", sent)
         screen.clear_message()
         self.assertIn(b"vis exp0,1", b"".join(self.panel.sent))
+
+    def test_dark_operate_draws_and_updates_cached(self):
+        state = PrinterState()
+        state.z_offset = 0.15
+        state.flow_factor = 1.0
+        state.print_speed_factor = 1.0
+        state.print_speed = 600.0
+        state.fans = {"fan": 0.5}
+        screen = DarkOperateScreen(self.panel, state)
+        self.assertEqual(screen.display_page, 1)
+        screen.reset()
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"vis t0,0", sent)
+        self.assertIn(b"fill 0,0,480,272,", sent)
+        for value in (
+            b'"BACK"',
+            b'"ADJUST"',
+            b'"RESET 100%"',
+            b'"Z OFFSET (mm)"',
+            b'"FLOW 80-120%"',
+            b'"SPEED 10-500%"',
+            b'"SPEED"',
+            b'"STANDBY"',
+            b'"10mm/s"',
+            b'"PAUSE"',
+            b'"STOP"',
+            b'"+0.15"',
+            b'"100%"',
+            b'"+25%"',
+            b'"+10%"',
+            b'"+5%"',
+            b'"+1%"',
+            b'"-1%"',
+            b'"-5%"',
+            b'"-10%"',
+            b'"-25%"',
+            b'"+0.5"',
+            b'"+0.1"',
+            b'"+0.01"',
+            b'"-0.01"',
+            b'"-0.1"',
+            b'"-0.5"',
+        ):
+            self.assertIn(value, sent)
+        self.panel.sent.clear()
+        screen.update()
+        self.assertEqual(self.panel.sent, [])
+        state.z_offset = 0.25
+        state.flow_factor = 0.95
+        state.print_speed_factor = 0.90
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"+0.25"', sent)
+        self.assertIn(b'"95%"', sent)
+        self.assertIn(b'"90%"', sent)
+        self.assertIn(b'"9mm/s"', sent)
+        self.assertNotIn(b"fill 0,0,480,272,", sent)
+
+    def test_dark_operate_touch_and_components(self):
+        state = PrinterState()
+        state.flow_factor = 1.0
+        state.print_speed_factor = 1.0
+        state.fans = {"fan": 0.5}
+        screen = DarkOperateScreen(self.panel, state)
+        ctx = FakeContext()
+        for y, step in (
+            (72, "+0.5"),
+            (101, "+0.1"),
+            (130, "+0.01"),
+            (185, "-0.01"),
+            (214, "-0.1"),
+            (243, "-0.5"),
+        ):
+            self.assertTrue(screen.handle_touch(TouchEvent(426, y, True), ctx))
+            self.assertEqual(
+                ctx.gcode[-1],
+                f"SET_GCODE_OFFSET Z_ADJUST={step} MOVE=1",
+            )
+        self.assertTrue(screen.handle_touch(TouchEvent(343, 161, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "M221 S120")
+        self.assertTrue(screen.handle_touch(TouchEvent(37, 161, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "M221 S80")
+        self.assertTrue(screen.handle_touch(TouchEvent(73, 86, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "M220 S90")
+        self.assertTrue(screen.handle_touch(TouchEvent(343, 86, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "M220 S125")
+        self.assertTrue(screen.handle_touch(TouchEvent(343, 236, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "M106 S191")
+        self.assertTrue(screen.handle_touch(TouchEvent(37, 236, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "M106 S64")
+        self.assertTrue(screen.handle_touch(TouchEvent(324, 54, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "M220 S100")
+        self.assertTrue(screen.handle_touch(TouchEvent(324, 129, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "M221 S100")
+        self.assertTrue(screen.handle_touch(TouchEvent(324, 204, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "M106 S255")
+        ctx = FakeContext()
+        screen.handle_component(0, ctx)
+        self.assertEqual(ctx.pages, [Page.MAIN])
+        self.assertTrue(screen.handle_component(3, ctx))
+        self.assertEqual(screen.z_step, 0.5)
+        self.assertTrue(screen.handle_component(4, ctx))
+        self.assertEqual(ctx.gcode[-1], "SET_GCODE_OFFSET Z_ADJUST=+0.5 MOVE=1")
+        self.assertTrue(screen.handle_component(9, ctx))
+        self.assertEqual(screen.percent_step, 25)
+        self.assertTrue(screen.handle_component(11, ctx))
+        self.assertEqual(ctx.gcode[-1], "M221 S120")
+        state.print_state = "printing"
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(354, 20, True), ctx))
+        self.assertEqual(ctx.gcode, ["PAUSE"])
+        state.print_state = "paused"
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(354, 20, True), ctx))
+        self.assertEqual(ctx.gcode, ["RESUME"])
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(431, 20, True), ctx))
+        self.assertEqual(ctx.pages, [Page.IF_STOP])
+        self.assertFalse(
+            screen.handle_touch(TouchEvent(426, 72, False), FakeContext())
+        )
+
+    def test_dark_move_draws_and_updates_cached(self):
+        state = PrinterState()
+        state.position = (123.4, 210.2, 15.6)
+        state.homed_axes = "xyz"
+        screen = DarkMoveScreen(self.panel, state)
+        self.assertEqual(screen.display_page, 1)
+        screen.reset()
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"vis t0,0", sent)
+        self.assertIn(b"fill 0,0,480,272,", sent)
+        for value in (
+            b'"Home"', b'"Move"', b'"Files"', b'"Setup"', b'"MOVE"',
+            b'"HOMED: XYZ"', b'"X: 123.4"', b'"Y: 210.2"',
+            b'"Z: 15.6"', b'"STEP mm"', b'"EXTRUDER"',
+            b'"JOG XY + Z"', b'"X-"', b'"X+"', b'"Y+"', b'"Y-"',
+            b'"HOME XY"', b'"ACTIONS"', b'"Z-"', b'"Z+"',
+            b'"HOME Z"', b'"HOME ALL"', b'"GANTRY LEVEL"',
+            b'"UNLOCK MOTORS"',
+        ):
+            self.assertIn(value, sent)
+        self.panel.sent.clear()
+        screen.update()
+        self.assertEqual(self.panel.sent, [])
+        state.position = (124.5, 210.2, 15.6)
+        state.homed_axes = ""
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"X: 124.5"', sent)
+        self.assertIn(b'"NOT HOMED"', sent)
+        self.assertNotIn(b'"X: 123.4"', sent)
+
+    def test_dark_move_touch_and_components(self):
+        state = PrinterState()
+        state.position = (0.0, 0.0, 5.0)
+        screen = DarkMoveScreen(self.panel, state)
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(248, 109, True), ctx))
+        self.assertEqual(screen.step, 10)
+        self.assertTrue(screen.handle_touch(TouchEvent(218, 193, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "G91\nG1 X+10 F7800\nG90")
+        self.assertTrue(screen.handle_touch(TouchEvent(287, 148, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "G91\nG1 Z+10 F7800\nG90")
+        self.assertTrue(screen.handle_touch(TouchEvent(287, 238, True), ctx))
+        self.assertEqual(ctx.gcode[-1], "G91\nG1 Z-5 F7800\nG90")
+        state.position = (0.0, 0.0, 0.0)
+        ctx = FakeContext()
+        screen.handle_touch(TouchEvent(287, 238, True), ctx)
+        self.assertEqual(ctx.gcode, [])
+        state.position = (0.0, 0.0, 5.0)
+        ctx = FakeContext()
+        screen.handle_touch(TouchEvent(287, 193, True), ctx)
+        self.assertEqual(ctx.gcode, ["G28 Z"])
+        self.assertEqual(ctx.pages, [Page.HOMING])
+        self.assertGreater(screen.homing_started, 0.0)
+        ctx = FakeContext()
+        screen.handle_touch(TouchEvent(402, 241, True), ctx)
+        self.assertEqual(ctx.gcode, ["M84"])
+        ctx = FakeContext()
+        screen.handle_touch(TouchEvent(402, 115, True), ctx)
+        self.assertEqual(ctx.pages, [Page.FILAMENT])
+        ctx = FakeContext()
+        screen.handle_touch(TouchEvent(402, 199, True), ctx)
+        self.assertEqual(ctx.calibrations, ["gantry"])
+        ctx = FakeContext()
+        screen.handle_touch(TouchEvent(402, 157, True), ctx)
+        self.assertEqual(ctx.gcode, ["G28"])
+        self.assertEqual(ctx.pages, [Page.HOMING])
+        ctx = FakeContext()
+        screen.handle_touch(TouchEvent(30, 37, True), ctx)
+        self.assertEqual(ctx.pages, [Page.MAIN])
+        ctx = FakeContext()
+        screen.handle_touch(TouchEvent(30, 229, True), ctx)
+        self.assertEqual(ctx.pages, [Page.SYSTEM])
+        ctx = FakeContext()
+        screen.handle_component(MoveWidget.X_PLUS, ctx)
+        self.assertEqual(ctx.gcode[-1], "G91\nG1 X+10 F7800\nG90")
+        ctx = FakeContext()
+        screen.handle_component(MoveWidget.UNLOCK, ctx)
+        self.assertEqual(ctx.gcode, ["M84"])
 
     def test_dark_printing_dashboard_and_cached_updates(self):
         state = PrinterState()
