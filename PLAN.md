@@ -73,7 +73,7 @@
 
 - Themes
   stock theme - Stock style with some nice surprise improvements
-  dark theme - Custom canvas Main dashboard and Printing monitor
+  dark theme - Custom canvas Main dashboard and printing page
 
 ### Main, printing, and controls
 
@@ -159,7 +159,7 @@
 ### P1 — Files and print selection
 
 - Port stock file list/preview/job flow using Moonraker file APIs.
-- Show file metadata and print-file thumbnail on page 21 `exp0`.
+- Show file metadata and print-file thumbnail on the printing page `exp0`.
 - Start print, delete/rename/move/copy with confirmations.
 - Optional timelapse listing/metadata.
 - This is the largest missing user-facing stock feature.

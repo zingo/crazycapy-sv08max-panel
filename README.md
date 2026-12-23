@@ -23,7 +23,7 @@ macros. Demon macros are supported but never required.
 
 - **Stock** theme: original Sovol-style pages with live behaviour and fixes.
 - **Dark** theme: custom canvas Main dashboard with the live 30-minute thermal
-  graph and a dark canvas printing monitor (progress, temperatures, speed/time/
+  graph and a dark canvas printing page (progress, temperatures, speed/time/
   layer, messages and controls), plus more canvas pages over time.
 - Switch themes directly on the panel from **Setup → Theme**; no config editing
   or restart needed. The choice is saved to
