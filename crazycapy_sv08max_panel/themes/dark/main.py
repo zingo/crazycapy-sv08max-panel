@@ -14,20 +14,29 @@ from ...panel.serial import Panel
 from ...screens.base import ScreenContext
 from ...screens.placeholders import not_implemented
 from ...theme import heat_color, target_color
-from ...ui.draw import fill, filled_circle, line, text_font
-from .heaters import HEATERS, heater_state, open_heater_keypad, set_heater_target
-from .style import (
+from ...ui.draw import fill, line, text_font
+from .common.heaters import (
+    HEATERS,
+    heater_state,
+    open_heater_keypad,
+    set_heater_target,
+)
+from .common.nav import (
+    draw_nav_button,
+    draw_sidebar,
+    nav_hotspots,
+    nav_index,
+)
+from .common.style import (
     ACCENT,
     BED_COLOR,
     BG,
     BORDER,
-    BUTTON_ACTIVE,
     BUTTON_BG,
     CHAMBER_COLOR,
     GRID,
     HEADER,
     HEATER_BG,
-    ICON_MUTED,
     MUTED,
     NOZZLE_COLOR,
     PANEL,
@@ -41,12 +50,8 @@ from .style import (
     outline,
 )
 
-_LEFT_X = 4
-_LEFT_W = 52
 _FAN_RECT = (408, 6, 68, 36)
 _WIFI_RECT = (408, 46, 68, 34)
-_LEFT_YS = (8, 72, 136, 200)
-_LEFT_H = 58
 _HEATERS_X = 62
 _HEATERS_Y = 6
 _HEATERS_W = 338
@@ -84,23 +89,17 @@ _TEMP_CONTROLS: Dict[int, str] = {
     MainWidget.CHAMBER_TEMP: "chamber",
 }
 
-_LEFT_BUTTONS = (
-    ("Home", "home", "home"),
-    ("Move", "move", "move"),
-    ("Files", "files", "files"),
-    ("Setup", "settings", "settings"),
-)
 _HOTSPOTS: List[Tuple[int, int, int, int, str]] = []
 _HOTSPOTS.append((*_FAN_RECT, "fan"))
 _HOTSPOTS.append((*_WIFI_RECT, "wifi"))
-for _index, (_label, _action, _icon) in enumerate(_LEFT_BUTTONS):
-    _HOTSPOTS.append((_LEFT_X, _LEFT_YS[_index], _LEFT_W, _LEFT_H, _action))
+_HOTSPOTS.extend(nav_hotspots())
 for _card, _box_x in zip(HEATERS, _BOX_XS):
     _HOTSPOTS.append((_box_x, _BOX_Y, _BOX_W, _BOX_H, _card.key))
 
 
 class MainScreen:
     page = Page.MAIN
+    animated = False
 
     def __init__(
         self,
@@ -114,6 +113,7 @@ class MainScreen:
         self.ui = ui
         self.display_page = display_page
         self._chrome_drawn = False
+        self._pressed: Optional[str] = None
         self._text = CachedText()
         self._bars = DeltaBars()
         self._history: Deque[Tuple[float, float, float, Optional[float]]] = deque()
@@ -126,6 +126,7 @@ class MainScreen:
 
     def reset(self) -> None:
         self._chrome_drawn = False
+        self._pressed = None
         self._text.reset()
         self._bars.reset()
         self._drawn_minute_base = 0.0
@@ -166,13 +167,42 @@ class MainScreen:
         return True
 
     def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
-        if not event.pressed or not event.valid():
+        if not event.valid():
+            return False
+        if not event.pressed:
+            if self._pressed is not None:
+                self._redraw_action(self._pressed, False)
+                self._pressed = None
             return False
         for left, top, width, height, action in _HOTSPOTS:
             if left <= event.x < left + width and top <= event.y < top + height:
+                if self._pressed is not None:
+                    self._redraw_action(self._pressed, False)
+                self._pressed = action
+                self._redraw_action(action, True)
                 self._activate(action, ctx)
                 return True
         return False
+
+    def _redraw_action(self, action: str, pressed: bool) -> None:
+        nav = nav_index(action)
+        if nav is not None:
+            draw_nav_button(self.panel, nav, "home", pressed)
+            return
+        if action in ("fan", "wifi"):
+            self._draw_top_button(action, pressed)
+            return
+        for card, box_x in zip(HEATERS, _BOX_XS):
+            if card.key == action:
+                outline(
+                    self.panel,
+                    box_x,
+                    _BOX_Y,
+                    _BOX_W,
+                    _BOX_H,
+                    ACCENT if pressed else BORDER,
+                )
+                return
 
     def animate(self, now: float) -> None:
         pass
@@ -218,100 +248,42 @@ class MainScreen:
 
     def _draw_chrome(self) -> None:
         fill(self.panel, 0, 0, SCREEN_W, SCREEN_H, BG)
-        self._draw_left_column()
+        draw_sidebar(self.panel, "home")
         self._draw_top_buttons()
         self._draw_heaters_window()
         self._draw_thermal_window()
 
-    def _draw_top_buttons(self) -> None:
-        fx, fy, fw, fh = _FAN_RECT
-        fill(self.panel, fx, fy, fw, fh, BUTTON_BG)
-        outline(self.panel, fx, fy, fw, fh, BORDER)
-        text_font(
-            self.panel, fx + 2, fy + 3, fw - 4, 14, "FAN/", ACCENT, BUTTON_BG, 1, 1
-        )
-        text_font(
-            self.panel, fx + 2, fy + 17, fw - 4, 14, "LIGHT", ACCENT, BUTTON_BG, 1, 1
-        )
-        wx, wy, ww, wh = _WIFI_RECT
-        fill(self.panel, wx, wy, ww, wh, BUTTON_BG)
-        outline(self.panel, wx, wy, ww, wh, BORDER)
-        text_font(
-            self.panel,
-            wx + 2,
-            wy + (wh - 14) // 2,
-            ww - 4,
-            14,
-            "WIFI",
-            ACCENT,
-            BUTTON_BG,
-            1,
-            1,
-        )
-
-    def _draw_left_column(self) -> None:
-        for index, (_label, action, icon) in enumerate(_LEFT_BUTTONS):
-            x = _LEFT_X
-            y = _LEFT_YS[index]
-            active = action == "home"
-            bg = BUTTON_ACTIVE if active else PANEL
-            border = ACCENT if active else BORDER
-            fill(self.panel, x, y, _LEFT_W, _LEFT_H, bg)
-            outline(self.panel, x, y, _LEFT_W, _LEFT_H, border)
-            if active:
-                fill(self.panel, x + 1, y + 1, 3, _LEFT_H - 2, ACCENT)
-            icon_color = ACCENT if active else ICON_MUTED
-            self._draw_icon(icon, x + _LEFT_W // 2, y + 7, icon_color, bg)
+    def _draw_top_button(self, action: str, pressed: bool = False) -> None:
+        lines: Tuple[Tuple[str, Optional[int]], ...]
+        if action == "fan":
+            rect = _FAN_RECT
+            lines = (("FAN/", 3), ("LIGHT", 17))
+        else:
+            rect = _WIFI_RECT
+            lines = (("WIFI", None),)
+        x, y, w, h = rect
+        bg = ACCENT if pressed else BUTTON_BG
+        border = TEXT if pressed else BORDER
+        color = BG if pressed else ACCENT
+        fill(self.panel, x, y, w, h, bg)
+        outline(self.panel, x, y, w, h, border)
+        for label, offset in lines:
             text_font(
                 self.panel,
-                x + 1,
-                y + 36,
-                _LEFT_W - 2,
+                x + 2,
+                y + (h - 14) // 2 if offset is None else y + offset,
+                w - 4,
                 14,
-                _label,
-                TEXT if active else MUTED,
+                label,
+                color,
                 bg,
                 1,
                 1,
             )
 
-    def _draw_icon(self, icon: str, cx: int, y: int, color: int, bg: int) -> None:
-        if icon == "home":
-            line(self.panel, cx - 12, y + 13, cx, y + 2, color)
-            line(self.panel, cx, y + 2, cx + 12, y + 13, color)
-            line(self.panel, cx - 11, y + 15, cx, y + 4, color)
-            line(self.panel, cx, y + 4, cx + 11, y + 15, color)
-            fill(self.panel, cx - 8, y + 13, 16, 13, color)
-            fill(self.panel, cx - 2, y + 19, 4, 7, bg)
-        elif icon == "move":
-            fill(self.panel, cx - 12, y + 13, 24, 3, color)
-            fill(self.panel, cx - 1, y + 2, 3, 24, color)
-            line(self.panel, cx - 5, y + 7, cx, y + 2, color)
-            line(self.panel, cx + 5, y + 7, cx, y + 2, color)
-            line(self.panel, cx - 5, y + 20, cx, y + 25, color)
-            line(self.panel, cx + 5, y + 20, cx, y + 25, color)
-            line(self.panel, cx - 7, y + 9, cx - 12, y + 14, color)
-            line(self.panel, cx - 7, y + 19, cx - 12, y + 14, color)
-            line(self.panel, cx + 7, y + 9, cx + 12, y + 14, color)
-            line(self.panel, cx + 7, y + 19, cx + 12, y + 14, color)
-        elif icon == "files":
-            fill(self.panel, cx - 12, y + 6, 12, 5, color)
-            fill(self.panel, cx - 12, y + 10, 24, 15, color)
-            fill(self.panel, cx - 10, y + 12, 20, 11, bg)
-        elif icon == "settings":
-            for dx, dy in (
-                (0, -10),
-                (7, -7),
-                (10, 0),
-                (7, 7),
-                (0, 10),
-                (-7, 7),
-                (-10, 0),
-                (-7, -7),
-            ):
-                fill(self.panel, cx + dx - 2, y + 14 + dy - 2, 4, 4, color)
-            filled_circle(self.panel, cx, y + 14, 7, color)
-            filled_circle(self.panel, cx, y + 14, 3, bg)
+    def _draw_top_buttons(self) -> None:
+        self._draw_top_button("fan")
+        self._draw_top_button("wifi")
 
     def _draw_heaters_window(self) -> None:
         self._draw_window(_HEATERS_X, _HEATERS_Y, _HEATERS_W, _HEATERS_H, "")
@@ -484,9 +456,12 @@ class MainScreen:
             self._drawn_minute_base = self._minute_base
             self._last_plotted_ts = self._minute_base - 1e-9
             self._graph_needs_full = False
-        for sample in self._history:
+        pending = []
+        for sample in reversed(self._history):
             if sample[0] <= self._last_plotted_ts:
-                continue
+                break
+            pending.append(sample)
+        for sample in reversed(pending):
             self._plot_gap_sample(
                 sample[0], (sample[1], sample[2], sample[3])
             )

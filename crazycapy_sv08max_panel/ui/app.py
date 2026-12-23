@@ -774,8 +774,17 @@ class App:
 
     async def _animation_loop(self) -> None:
         while True:
-            await asyncio.sleep(0.15)
-            if not self._overlay_active() and self._current_page == Page.MAIN:
+            active = (
+                not self._overlay_active()
+                and self._current_page == Page.MAIN
+                and getattr(self.main, "animated", True)
+            )
+            await asyncio.sleep(0.15 if active else 0.5)
+            if (
+                not self._overlay_active()
+                and self._current_page == Page.MAIN
+                and getattr(self.main, "animated", True)
+            ):
                 self.main.animate(time.monotonic())
 
     def _current_screen(self) -> Optional[Screen]:

@@ -34,6 +34,10 @@ crazycapy_sv08max_panel/
   `screens/main.py`.
 - Themes are discovered from folder names automatically; the Theme page and
   config comment update without a registry change.
+- Put shared non-page helpers in `themes/<theme>/common/` (for example
+  `style.py`, `heaters.py`, `nav.py`) so page override files stay visually
+  separate. The loader only looks for page modules directly in
+  `themes/<theme>/`.
 
 ## Screen contract
 

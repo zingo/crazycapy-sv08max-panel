@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Dict, Optional, Tuple
 
-from ...panel.serial import Panel
-from ...theme import rgb565
-from ...ui.draw import fill, text_font
+from ....panel.serial import Panel
+from ....theme import rgb565
+from ....ui.draw import fill, text_font
 
 BG = rgb565(12, 24, 29)
 PANEL = rgb565(24, 41, 47)
@@ -35,13 +35,51 @@ SCREEN_W = 480
 SCREEN_H = 272
 
 
-def outline(
-    panel: Panel, x: int, y: int, w: int, h: int, color: int
-) -> None:
+def outline(panel: Panel, x: int, y: int, w: int, h: int, color: int) -> None:
     fill(panel, x, y, w, 1, color)
     fill(panel, x, y + h - 1, w, 1, color)
     fill(panel, x, y, 1, h, color)
     fill(panel, x + w - 1, y, 1, h, color)
+
+
+def draw_button_frame(
+    panel: Panel,
+    rect: Tuple[int, int, int, int],
+    bg: int = BUTTON_BG,
+    border: int = BORDER,
+) -> None:
+    x, y, w, h = rect
+    fill(panel, x, y, w, h, bg)
+    outline(panel, x, y, w, h, border)
+
+
+def draw_button(
+    panel: Panel,
+    rect: Tuple[int, int, int, int],
+    label: str,
+    bg: int = BUTTON_BG,
+    border: int = BORDER,
+    color: int = TEXT,
+    font: int = 1,
+    height: int = 12,
+    pressed: bool = False,
+) -> None:
+    x, y, w, h = rect
+    if pressed:
+        bg, border, color = ACCENT, TEXT, BG
+    draw_button_frame(panel, rect, bg, border)
+    text_font(
+        panel,
+        x + 2,
+        y + (h - height) // 2,
+        w - 4,
+        height,
+        label,
+        color,
+        bg,
+        font,
+        1,
+    )
 
 
 class CachedText:
