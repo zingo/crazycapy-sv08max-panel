@@ -6,6 +6,7 @@ from unittest.mock import patch
 from crazycapy_sv08max_panel.screens.main import MainScreen as StockMainScreen
 from crazycapy_sv08max_panel.themes import (
     available_themes,
+    load_overlay_style,
     load_screen_class,
     normalize_theme,
     resolve_theme,
@@ -74,6 +75,15 @@ class ThemeTests(unittest.TestCase):
         self.assertIs(load_screen_class("fan", "FanScreen", "dark"), __import__(
             "crazycapy_sv08max_panel.screens.fan", fromlist=["FanScreen"]
         ).FanScreen)
+
+    def test_dark_overlay_style_is_loaded(self):
+        stock = load_overlay_style("stock")
+        self.assertIsNone(stock)
+        dark = load_overlay_style("dark")
+        self.assertIsNotNone(dark)
+        self.assertTrue(dark.compact_canvas)
+        self.assertTrue(dark.inline_toast)
+        self.assertIsNone(load_overlay_style("missing"))
 
     def test_available_themes_requires_page_file_and_tolerates_missing_dir(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -21,6 +21,14 @@ class MessageCenterTests(unittest.TestCase):
         self.assertFalse(center.tick(12.5))
         self.assertTrue(center.tick(13.1))
 
+    def test_info_default_and_long_timeouts(self):
+        center = MessageCenter()
+        center.info("Heating", now=10.0)
+        self.assertEqual(center.current.expires_at, 16.0)
+        long_center = MessageCenter()
+        long_center.info("word " * 30, now=10.0)
+        self.assertEqual(long_center.current.expires_at, 20.0)
+
     def test_info_does_not_hide_warning(self):
         center = MessageCenter()
         center.warning("Bed is cold", "Print")

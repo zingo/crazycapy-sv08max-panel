@@ -8,19 +8,24 @@ from ..panel.protocol import page as page_command
 from ..panel.protocol import raw, text_lines, visibility
 from ..panel.serial import Panel
 from ..prompt import Prompt
-from ..theme import rgb565
 from .draw import fill, text, wrap_lines
-
-_BG = rgb565(20, 24, 32)
-_PANEL = rgb565(38, 44, 56)
-_BUTTON = rgb565(47, 57, 72)
-_TEXT = rgb565(236, 239, 244)
-_ACCENT = rgb565(0, 247, 255)
+from .overlay_style import (
+    DEFAULT_OVERLAY_STYLE,
+    OverlayStyle,
+    draw_overlay_button,
+)
 
 
 class PromptOverlay:
-    def __init__(self, panel: Panel) -> None:
+    def __init__(
+        self,
+        panel: Panel,
+        style: OverlayStyle = DEFAULT_OVERLAY_STYLE,
+        canvas_page: int = 1,
+    ) -> None:
         self.panel = panel
+        self.style = style
+        self.canvas_page = canvas_page
         self.active = False
         self.revision = -1
         self._buttons: List[Tuple[int, int, int, int, str]] = []
@@ -33,7 +38,12 @@ class PromptOverlay:
     def draw(self, prompt: Prompt) -> None:
         t0_text = prompt.title + "\r" + "\n".join(prompt.text)
         t0_lines = wrap_lines(t0_text, 34)
-        if not prompt.buttons and len(t0_text) <= 200 and len(t0_lines) <= 5:
+        if (
+            not prompt.buttons
+            and len(t0_text) <= 200
+            and len(t0_lines) <= 5
+            and not self.style.compact_canvas
+        ):
             self.panel.send(page_command(5))
             self.panel.send(visibility("b0", 1))
             self.panel.send(raw("sendxy=1"))
@@ -46,15 +56,15 @@ class PromptOverlay:
             self.revision = prompt.revision
             self._prompt = prompt
             return
-        self.panel.send(page_command(1))
+        self.panel.send(page_command(self.canvas_page))
         self.panel.send(visibility("t0", 0))
         self.panel.send(raw("sendxy=1"))
         self._t0_mode = False
-        fill(self.panel, 0, 0, 480, 272, _BG)
-        fill(self.panel, 8, 8, 464, 34, _PANEL)
-        text(self.panel, 16, 12, 400, 26, prompt.title, _ACCENT, _PANEL)
-        fill(self.panel, 432, 8, 40, 34, _PANEL)
-        text(self.panel, 444, 12, 20, 26, "X", _ACCENT, _PANEL)
+        fill(self.panel, 0, 0, 480, 272, self.style.bg)
+        fill(self.panel, 8, 8, 464, 34, self.style.panel)
+        text(self.panel, 16, 12, 400, 26, prompt.title, self.style.accent, self.style.panel)
+        fill(self.panel, 432, 8, 40, 34, self.style.panel)
+        text(self.panel, 444, 12, 20, 26, "X", self.style.accent, self.style.panel)
 
         buttons = prompt.buttons[:8]
         columns = 2 if len(buttons) > 4 else 1
@@ -70,11 +80,11 @@ class PromptOverlay:
         ] or [[]]
         self._page = min(self._page, len(self._pages) - 1)
         for index, line in enumerate(self._pages[self._page]):
-            text(self.panel, 16, 50 + index * 19, 448, 20, line, _TEXT, _BG)
+            text(self.panel, 16, 50 + index * 19, 448, 20, line, self.style.text, self.style.bg)
         self._text_rect = (8, 48, 464, start_y - 52)
         if len(self._pages) > 1:
             indicator = f"{self._page + 1}/{len(self._pages)} TAP FOR MORE"
-            text(self.panel, 16, start_y - 20, 448, 18, indicator, _ACCENT, _BG)
+            text(self.panel, 16, start_y - 20, 448, 18, indicator, self.style.accent, self.style.bg)
 
         self._buttons.clear()
         width = 216 if columns == 2 else 448
@@ -83,8 +93,16 @@ class PromptOverlay:
             row = index // columns
             x = 8 + col * 232
             by = start_y + row * (button_height + gap)
-            fill(self.panel, x, by, width, button_height, _BUTTON)
-            text(self.panel, x + 4, by + 6, width - 8, 20, button.label, _TEXT, _BUTTON)
+            draw_overlay_button(
+                self.panel,
+                self.style,
+                x,
+                by,
+                width,
+                button_height,
+                button.label,
+                pad_x=4,
+            )
             self._buttons.append((x, by, width, button_height, button.command))
         self._buttons.append((432, 8, 40, 34, "__dismiss__"))
 
@@ -115,4 +133,7 @@ class PromptOverlay:
         ):
             self._page = (self._page + 1) % len(self._pages)
             self.draw(self._prompt)
+            return None
+        if self._prompt is not None and not self._prompt.buttons and len(self._pages) <= 1:
+            return "__dismiss__"
         return None

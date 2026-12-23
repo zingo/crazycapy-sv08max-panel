@@ -7,9 +7,13 @@ from unittest.mock import patch
 
 from crazycapy_sv08max_panel.compat.sv08max.pages import Page
 from crazycapy_sv08max_panel.config import Config
-from crazycapy_sv08max_panel.messages import INFO, WARNING, Message
+from crazycapy_sv08max_panel.messages import ERROR, INFO, WARNING, Message
 from crazycapy_sv08max_panel.moonraker.state import PrinterState
-from crazycapy_sv08max_panel.panel.protocol import ComponentEvent, SliderEvent
+from crazycapy_sv08max_panel.panel.protocol import (
+    ComponentEvent,
+    SliderEvent,
+    TouchEvent,
+)
 from crazycapy_sv08max_panel.prompt import Prompt, PromptButton
 from crazycapy_sv08max_panel.screens.keypad import open_temperature_keypad
 from crazycapy_sv08max_panel.ui.app import App
@@ -24,6 +28,20 @@ class FakePanel:
     def send(self, data: bytes) -> bool:
         self.sent.append(data)
         return True
+
+    def commands(self) -> list[str]:
+        return [
+            part.decode("ascii", "replace")
+            for part in b"".join(self.sent).split(b"\xff\xff\xff")
+            if part
+        ]
+
+    def fill_colors(self) -> set[int]:
+        colors = set()
+        for command in self.commands():
+            if command.startswith("fill "):
+                colors.add(int(command.rsplit(",", 1)[-1]))
+        return colors
 
 
 class OverlayTests(unittest.TestCase):
@@ -41,33 +59,127 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(overlay.handle_touch(440, 20), "__dismiss__")
         self.assertTrue(panel.sent)
 
-    def test_short_warning_uses_t0(self):
+    def test_short_warning_uses_canvas_modal(self):
         panel = FakePanel()
         overlay = MessageOverlay(panel)
         overlay.draw(Message("Bad", WARNING, "Klipper", revision=1))
-        sent = b"".join(panel.sent)
-        self.assertIn(b"page 5", sent)
-        self.assertIn(b't0.txt="Klipper: Bad"', sent)
-        self.assertFalse(overlay.modal)
+        self.assertIn("page 1", panel.commands())
+        self.assertNotIn("page 5", panel.commands())
+        self.assertTrue(overlay.modal)
+        self.assertFalse(overlay.inline)
         self.assertTrue(overlay.handle_touch(20, 60))
 
     def test_long_message_uses_fullscreen(self):
         panel = FakePanel()
         overlay = MessageOverlay(panel)
         overlay.draw(Message("x" * 201, WARNING, "Klipper", revision=1))
-        sent = b"".join(panel.sent)
-        self.assertIn(b"page 1", sent)
-        self.assertIn(b"fill 0,0,480,272", sent)
+        self.assertIn("page 1", panel.commands())
         self.assertTrue(overlay.modal)
 
-    def test_buttonless_prompt_uses_t0(self):
+    def test_buttonless_prompt_uses_canvas(self):
         panel = FakePanel()
         overlay = PromptOverlay(panel)
-        overlay.draw(Prompt(title="F", text=["hello"], visible=True))
+        overlay.draw(Prompt(title="Pick", text=["Choose"], visible=True))
         sent = b"".join(panel.sent)
-        self.assertIn(b"page 5", sent)
-        self.assertIn(b"t0.txt=", sent)
+        self.assertIn("page 1", panel.commands())
+        self.assertNotIn("page 5", panel.commands())
+        self.assertIn(b'"Pick"', sent)
+        self.assertIn(b'"Choose"', sent)
         self.assertEqual(overlay.handle_touch(20, 60), "__dismiss__")
+
+    def test_inline_toast_omits_source_and_page_switch(self):
+        from crazycapy_sv08max_panel.themes import load_overlay_style
+
+        style = load_overlay_style("dark")
+        self.assertIsNotNone(style)
+        panel = FakePanel()
+        overlay = MessageOverlay(panel, style)
+        transient = Message("Heating", INFO, "Klipper", expires_at=10.0, revision=2)
+        self.assertTrue(overlay.can_inline(transient))
+        overlay.draw(transient, inline=True)
+        sent = b"".join(panel.sent)
+        self.assertTrue(overlay.inline)
+        self.assertNotIn("page 1", panel.commands())
+        self.assertIn(b'"Heating"', sent)
+        self.assertNotIn(b"Klipper: Heating", sent)
+        self.assertTrue(overlay.handle_touch(100, 240))
+
+    def test_inline_toast_line_limit(self):
+        from crazycapy_sv08max_panel.themes import load_overlay_style
+
+        style = load_overlay_style("dark")
+        self.assertIsNotNone(style)
+        overlay = MessageOverlay(FakePanel(), style)
+        multiline = Message(
+            "word " * 28 + "tail", INFO, "Klipper", expires_at=10.0, revision=1
+        )
+        too_long = Message(
+            "word " * 90, INFO, "Klipper", expires_at=10.0, revision=2
+        )
+        persistent = Message("Check bed", WARNING, "Klipper", revision=3)
+        self.assertTrue(overlay.can_inline(multiline))
+        self.assertFalse(overlay.can_inline(too_long))
+        self.assertFalse(overlay.can_inline(persistent))
+
+    def test_modal_severity_styles_use_distinct_theme_colors(self):
+        from crazycapy_sv08max_panel.themes import load_overlay_style
+        from crazycapy_sv08max_panel.ui.overlay_style import overlay_severity_style
+
+        style = load_overlay_style("dark")
+        self.assertIsNotNone(style)
+        seen = set()
+        for severity in (INFO, WARNING, ERROR):
+            panel = FakePanel()
+            overlay = MessageOverlay(panel, style)
+            overlay.draw(Message("Body", severity, "Klipper", revision=1))
+            modal = overlay_severity_style(style, severity)
+            colors = panel.fill_colors()
+            self.assertIn(modal.border, colors)
+            self.assertIn(modal.panel, colors)
+            self.assertIn(modal.body, colors)
+            self.assertIn(modal.accent, colors)
+            seen.add((modal.border, modal.panel, modal.body))
+        self.assertEqual(len(seen), 3)
+
+    def test_theme_can_override_severity_modal_style(self):
+        from dataclasses import replace
+
+        from crazycapy_sv08max_panel.ui.overlay_style import (
+            STOCK_OVERLAY_STYLE,
+            OverlaySeverityStyle,
+            overlay_severity_style,
+        )
+
+        custom = replace(
+            STOCK_OVERLAY_STYLE,
+            error_modal=OverlaySeverityStyle(
+                accent=1, panel=2, border=3, body=4, border_width=3
+            ),
+        )
+        self.assertEqual(overlay_severity_style(custom, ERROR).border, 3)
+        panel = FakePanel()
+        overlay = MessageOverlay(panel, custom)
+        overlay.draw(Message("Bad", ERROR, "Klipper", revision=1))
+        self.assertTrue({1, 2, 3, 4}.issubset(panel.fill_colors()))
+
+    def test_prompt_overlay_uses_theme_style(self):
+        from crazycapy_sv08max_panel.themes import load_overlay_style
+
+        style = load_overlay_style("dark")
+        self.assertIsNotNone(style)
+        panel = FakePanel()
+        PromptOverlay(panel, style).draw(
+            Prompt(
+                title="Pick",
+                text=["Choose"],
+                buttons=[PromptButton("OK", "OK_CMD")],
+                visible=True,
+            )
+        )
+        colors = panel.fill_colors()
+        self.assertIn(style.bg, colors)
+        self.assertIn(style.panel, colors)
+        self.assertIn(style.button, colors)
 
     def test_info_banner_tap(self):
         panel = FakePanel()
@@ -363,6 +475,68 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             calls, ["SET_HEATER_TEMPERATURE HEATER=extruder TARGET=35"]
         )
         self.assertEqual(app._current_page, Page.MAIN)
+
+    async def test_app_inline_toast_then_modal_fallback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme_file = str(Path(directory) / "theme.cfg")
+            state = PrinterState()
+            app = App(config, state)
+            fake = FakePanel()
+            app.panel = fake
+            app.main.panel = fake
+            app.message_overlay.panel = fake
+            app.show_page(Page.MAIN)
+            fake.sent.clear()
+            state.messages.info("Heating", "Klipper", timeout=5.0)
+            app._sync_overlays()
+            self.assertTrue(app.message_overlay.inline)
+            self.assertNotIn("page 1", fake.commands())
+            self.assertIn(b'"Heating"', b"".join(fake.sent))
+            state.messages.dismiss()
+            app._sync_overlays()
+            fake.sent.clear()
+            state.messages.warning("Check bed", "Klipper")
+            app._sync_overlays()
+            self.assertFalse(app.message_overlay.inline)
+            self.assertIn("page 1", fake.commands())
+
+    async def test_overlay_clear_blocks_immediate_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme_file = str(Path(directory) / "theme.cfg")
+            state = PrinterState()
+            app = App(config, state)
+            fake = FakePanel()
+            app.panel = fake
+            app.main.panel = fake
+            app.message_overlay.panel = fake
+            app.show_page(Page.MAIN)
+            state.messages.info("Heating", "Klipper", now=0.0, timeout=1.0)
+            app._sync_overlays()
+            self.assertTrue(app.message_overlay.active)
+            state.messages.tick(now=2.0)
+            app._sync_overlays()
+            self.assertFalse(app.message_overlay.active)
+            calls = []
+
+            class RecordingScreen:
+                def handle_component(self, component, ctx):
+                    calls.append(("component", component))
+                    return True
+
+                def handle_touch(self, event, ctx):
+                    calls.append(("touch", event.x))
+                    return True
+
+            app._screens[app._current_page] = RecordingScreen()
+            app._handle_event(ComponentEvent(Page.MAIN.value, 0, True))
+            app._handle_event(TouchEvent(30, 101, True))
+            self.assertEqual(calls, [])
+            app._overlay_touch_guard_until = 0.0
+            app._handle_event(ComponentEvent(Page.MAIN.value, 0, True))
+            app._handle_event(TouchEvent(30, 101, True))
+            self.assertEqual(calls, [("component", 0), ("touch", 30)])
 
 
 if __name__ == "__main__":
