@@ -10,8 +10,14 @@ import subprocess
 import time
 from typing import Dict, Optional, Union
 
+from .. import themes
 from ..compat.sv08max.pages import Page, describe_component
-from ..config import Config
+from ..config import (
+    Config,
+    load_theme_file,
+    save_theme_file,
+    theme_file_mtime,
+)
 from ..dry_run import apply_dry_gcode
 from ..formatting import is_layer_message
 from ..moonraker.client import MoonrakerClient
@@ -27,38 +33,8 @@ from ..panel.protocol import (
     page as page_command,
 )
 from ..panel.serial import Panel
-from ..screens.about import AboutScreen
 from ..screens.base import Screen
-from ..screens.calibration import CalibrationScreen
-from ..screens.chamber_tip import ChamberTipScreen
-from ..screens.fan import FanScreen
-from ..screens.filament import FilamentScreen, FilamentToolsScreen
-from ..screens.filament_error import FilamentErrorScreen
-from ..screens.finish import FinishScreen
-from ..screens.homing import HomingScreen
-from ..screens.keypad import KeypadScreen
-from ..screens.language import LanguageScreen
-from ..screens.main import MainScreen
-from ..screens.move import MoveScreen
-from ..screens.move_error import MoveErrorScreen
-from ..screens.operate import OperateScreen
-from ..screens.pause_tip import PauseTipScreen
 from ..screens.placeholders import not_implemented
-from ..screens.printing import PrintingScreen
-from ..screens.settings import SettingsScreen
-from ..screens.stop_confirm import StopConfirmScreen
-from ..screens.stopping import StoppingScreen
-from ..screens.wifi import WifiScreen
-from ..screens.wifi_setup import (
-    NetworkUi,
-    WifiConnectingScreen,
-    WifiDialogScreen,
-    WifiFailedScreen,
-    WifiKeyboardScreen,
-    WifiListScreen,
-    WifiScanningScreen,
-    WifiSucceedScreen,
-)
 from .message_overlay import MessageOverlay
 from .prompt_overlay import PromptOverlay
 
@@ -86,37 +62,101 @@ class App:
         self.moonraker = MoonrakerClient(
             config.moonraker.websocket, state, config.moonraker.url
         )
-        self.main = MainScreen(self.panel, state, config.ui)
+        theme_path = self.config.ui.theme_file
+        loaded_theme = load_theme_file(theme_path)
+        source_theme = loaded_theme or self.config.ui.theme
+        self._theme, self._theme_note = themes.resolve_theme_info(source_theme)
+        self._theme_file_mtime = theme_file_mtime(theme_path)
+        state.ui_theme = self._theme
+        self._theme_fallbacks: Dict[str, str] = {}
+        self._build_screens()
+        self._current_page: Optional[Page] = None
+        self._print_message_active = False
+        self._last_print_state = state.print_state
+        self._return_pages: list[Page] = []
+        self._tasks: set[asyncio.Task] = set()
+        self._calibration_task: Optional[asyncio.Task] = None
+        self._switching_to_stock = False
+
+    def _build_screens(self) -> None:
+        self._theme_fallbacks = {}
+
+        def make(module: str, name: str, *args, **kwargs):
+            cls = themes.load_screen_class(
+                module, name, self._theme, self._theme_fallbacks
+            )
+            try:
+                return cls(*args, **kwargs)
+            except Exception:
+                if self._theme == "stock":
+                    raise
+                self._theme_fallbacks[name] = (
+                    f'"{self._theme}/{module}" init failed'
+                )
+                stock_cls = themes.load_screen_class(
+                    module, name, "stock"
+                )
+                return stock_cls(*args, **kwargs)
+
+        self.main = make("main", "MainScreen",
+            self.panel,
+            self.state,
+            self.config.ui,
+            display_page=self.config.panel.canvas_page,
+        )
         self.prompt_overlay = PromptOverlay(self.panel)
         self.message_overlay = MessageOverlay(self.panel)
-        self.wifi = WifiScreen(self.panel)
-        self.network_ui = NetworkUi()
-        self.wifi_list = WifiListScreen(self.panel, state, self.network_ui)
-        self.wifi_scanning = WifiScanningScreen()
-        self.wifi_keyboard = WifiKeyboardScreen(self.panel, self.network_ui)
-        self.wifi_connecting = WifiConnectingScreen()
-        self.wifi_succeed = WifiSucceedScreen(self.network_ui)
-        self.wifi_failed = WifiFailedScreen()
-        self.wifi_dialog = WifiDialogScreen(self.panel, state, self.network_ui)
-        self.calibration = CalibrationScreen(self.panel, state)
-        self.settings = SettingsScreen(self.panel, state)
-        self.language = LanguageScreen(self.panel, state)
-        self.about = AboutScreen(self.panel, state)
-        self.fan = FanScreen(self.panel, state)
-        self.printing = PrintingScreen(self.panel, state)
-        self.operate = OperateScreen(self.panel, state)
-        self.move = MoveScreen(self.panel, state)
-        self.move_error = MoveErrorScreen(self.panel, state)
-        self.homing = HomingScreen(self.panel)
-        self.stopping = StoppingScreen(self.panel)
-        self.finish = FinishScreen(self.panel, state)
-        self.filament = FilamentScreen(self.panel, state)
-        self.filament_tools = FilamentToolsScreen(self.panel, state)
-        self.filament_error = FilamentErrorScreen(self.panel, state)
-        self.pause_tip = PauseTipScreen()
-        self.stop_confirm = StopConfirmScreen()
-        self.keypad = KeypadScreen()
-        self.chamber_tip = ChamberTipScreen()
+        self.wifi = make("wifi", "WifiScreen", self.panel)
+        self.network_ui = make("wifi_setup", "NetworkUi", )
+        self.wifi_list = make("wifi_setup", "WifiListScreen",
+            self.panel, self.state, self.network_ui
+        )
+        self.wifi_scanning = make("wifi_setup", "WifiScanningScreen", )
+        self.wifi_keyboard = make("wifi_setup", "WifiKeyboardScreen",
+            self.panel, self.network_ui
+        )
+        self.wifi_connecting = make("wifi_setup", "WifiConnectingScreen", )
+        self.wifi_succeed = make("wifi_setup", "WifiSucceedScreen",
+            self.network_ui
+        )
+        self.wifi_failed = make("wifi_setup", "WifiFailedScreen", )
+        self.wifi_dialog = make("wifi_setup", "WifiDialogScreen",
+            self.panel, self.state, self.network_ui
+        )
+        self.calibration = make("calibration", "CalibrationScreen",
+            self.panel, self.state
+        )
+        self.settings = make("settings", "SettingsScreen", self.panel, self.state)
+        self.language = make("language", "LanguageScreen", self.panel, self.state)
+        self.about = make("about", "AboutScreen", self.panel, self.state)
+        self.fan = make("fan", "FanScreen", self.panel, self.state)
+        self.printing = make("printing", "PrintingScreen", self.panel, self.state)
+        self.operate = make("operate", "OperateScreen", self.panel, self.state)
+        self.move = make("move", "MoveScreen", self.panel, self.state)
+        self.move_error = make("move_error", "MoveErrorScreen",
+            self.panel, self.state
+        )
+        self.homing = make("homing", "HomingScreen", self.panel)
+        self.stopping = make("stopping", "StoppingScreen", self.panel)
+        self.finish = make("finish", "FinishScreen", self.panel, self.state)
+        self.filament = make("filament", "FilamentScreen", self.panel, self.state)
+        self.filament_tools = make("filament", "FilamentToolsScreen",
+            self.panel, self.state
+        )
+        self.filament_error = make("filament_error", "FilamentErrorScreen",
+            self.panel, self.state
+        )
+        self.pause_tip = make("pause_tip", "PauseTipScreen", )
+        self.stop_confirm = make("stop_confirm", "StopConfirmScreen", )
+        self.keypad = make("keypad", "KeypadScreen", self.state)
+        self.chamber_tip = make("chamber_tip", "ChamberTipScreen", )
+        self.theme_select = make(
+            "theme_select",
+            "ThemeSelectScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
+        )
         self._screens: Dict[Page, Screen] = {
             screen.page: screen
             for screen in (
@@ -148,15 +188,66 @@ class App:
                 self.stop_confirm,
                 self.keypad,
                 self.chamber_tip,
+                self.theme_select,
             )
         }
-        self._current_page: Optional[Page] = None
-        self._print_message_active = False
-        self._last_print_state = state.print_state
-        self._return_pages: list[Page] = []
-        self._tasks: set[asyncio.Task] = set()
-        self._calibration_task: Optional[asyncio.Task] = None
-        self._switching_to_stock = False
+
+    def current_theme(self) -> str:
+        return self._theme
+
+    def set_theme(self, theme: str) -> None:
+        selected, note = themes.resolve_theme_info(theme)
+        self.state.ui_theme = selected
+        self._theme_note = note
+        if selected != self._theme:
+            self._apply_theme(selected)
+        path = self.config.ui.theme_file
+        if save_theme_file(path, selected):
+            self._theme_file_mtime = theme_file_mtime(path)
+        else:
+            log.warning("panel: could not save theme to %s", path)
+
+    def _apply_theme(self, theme: str) -> None:
+        self._theme = theme
+        self._build_screens()
+        if self._current_page is not None:
+            self._redraw_current()
+
+    def _sync_theme(self) -> None:
+        path = self.config.ui.theme_file
+        mtime = theme_file_mtime(path)
+        if mtime != self._theme_file_mtime:
+            self._theme_file_mtime = mtime
+            loaded = load_theme_file(path)
+            self.state.ui_theme = (
+                loaded if loaded is not None else self.config.ui.theme
+            )
+        requested = self.state.ui_theme or self.config.ui.theme
+        if requested == self._theme:
+            return
+        selected, note = themes.resolve_theme_info(requested)
+        self._theme_note = note
+        if selected != self.state.ui_theme:
+            self.state.ui_theme = selected
+        if selected != self._theme:
+            self._apply_theme(selected)
+
+    def _page_log_info(
+        self, screen: Optional[Screen]
+    ) -> tuple[str, Optional[str]]:
+        fallback = (
+            self._theme_fallbacks.get(type(screen).__name__)
+            if screen is not None
+            else None
+        )
+        theme = "stock" if fallback else self._theme
+        notes: list[str] = []
+        if self._theme_note:
+            notes.append(self._theme_note)
+        if fallback:
+            notes.append(fallback)
+        note = "; ".join(dict.fromkeys(notes)) if notes else None
+        return theme, note
 
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
@@ -276,7 +367,16 @@ class App:
             self.state, describe_component(event.page, event.component)
         )
 
+    def set_keypad_target(
+        self, heater: str, range_key: str, label: str
+    ) -> None:
+        self.keypad.configure(heater, range_key, label)
+
     def _handle_slider(self, event: SliderEvent) -> None:
+        if self._current_page == Page.TEMP_KEYPAD and self.keypad.handle_slider(
+            event.component, event.value, self
+        ):
+            return
         screen = self._screen_for(event.page)
         if screen is not None and screen.handle_slider(
             event.component, event.value, self
@@ -340,11 +440,27 @@ class App:
         )
         if track_return and self._current_page is not None:
             self._return_pages.append(self._current_page)
-        if not self.panel.send(page_command(page.value)):
-            return
-        log.info("panel: page -> %s", page.value)
-        self._current_page = page
         screen = self._screens.get(page)
+        display_page = (
+            getattr(screen, "display_page", page.value)
+            if screen is not None
+            else page.value
+        )
+        if not self.panel.send(page_command(display_page)):
+            return
+        if page == Page.STARTING:
+            self.panel.send(visibility("t0", 1))
+        screen_theme, note = self._page_log_info(screen)
+        if note:
+            log.info(
+                'panel: page -> %s "%s" (%s)',
+                page.value,
+                screen_theme,
+                note,
+            )
+        else:
+            log.info('panel: page -> %s "%s"', page.value, screen_theme)
+        self._current_page = page
         if screen is None:
             return
         screen.reset()
@@ -529,6 +645,10 @@ class App:
     async def _refresh_loop(self) -> None:
         while True:
             await asyncio.sleep(0.5)
+            self._sync_theme()
+            record_sample = getattr(self.main, "record_sample", None)
+            if record_sample is not None:
+                record_sample()
             self.state.messages.tick(time.monotonic())
             self._sync_overlays()
             if self._overlay_active():

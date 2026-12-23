@@ -5,8 +5,9 @@
 A maintainable, open-source **Python client for the stock Sovol SV08 Max 4.3"
 TJC panel** (`TJC4827X243_011C`), driven through **Moonraker**. It keeps the
 stock screen usable, needs no TFT flashing, and replaces static or stuck stock
-behaviour with live, config-aware controls. It is a standalone service, not a
-Klipper plugin.
+behaviour with live, config-aware controls. A themeable screen layer lets you
+pick stock or the custom canvas UI on the panel, with per-page overrides and
+automatic stock fallback. It is a standalone service, not a Klipper plugin.
 
 The goal is a **nicer, live screen** on both **latest mainline Klipper** and the
 **stock Sovol Klipper**, with or without `Demon_Klipper_Essentials_Unified`
@@ -17,6 +18,21 @@ macros. Demon macros are supported but never required.
 - License: MIT
 
 ## What you get
+
+**Themes**
+
+- **Stock** theme: original Sovol-style pages with live behaviour and fixes.
+- **Dark** theme: custom canvas dashboard for Main with the live 30-minute
+  thermal graph, plus more canvas pages over time.
+- Switch themes directly on the panel from **Setup → Theme**; no config editing
+  or restart needed. The choice is saved to
+  `printer_data/config/crazycapy-sv08max-panel.cfg` beside `printer.cfg`,
+  editable in Mainsail, and reloads automatically if edited externally.
+- Theme folders live at `crazycapy_sv08max_panel/themes/<theme>/`; add an
+  `__init__.py` and only the page files that differ (e.g. `dark/main.py`).
+  Missing pages fall back to stock, so new themes can be added incrementally
+  and broken/missing overrides never break the UI. `theme = "stock"` forces
+  stock pages everywhere.
 
 **Main / idle page**
 
@@ -97,7 +113,7 @@ macros. Demon macros are supported but never required.
 - The panel exposes its own version with `crazycapy-sv08max-panel --version`.
 - Language opens the stock language page; the TFT’s translated UI labels switch and are persisted by the screen.
 - **Jump to Stock screen code** replaces the old Obico row: it closes the panel serial port, starts `makerbase-client` for the current boot only, and exits this client without changing systemd enable state.
-- Factory reset is marked “Not implemented” on the System page and shows a popup instead of doing anything unsafe.
+- The System row that used to be factory reset is now **Theme**; factory reset remains intentionally not offered so nothing unsafe can be triggered.
 
 **Calibration**
 
@@ -138,6 +154,34 @@ macros. Demon macros are supported but never required.
 - Reuses the stock TFT and service, with a one-command test mode that restores the
   previous UI on exit (even on Ctrl+C or an abrupt kill).
 
+## Latest Klipper and Demon Tools
+
+Capabilities are detected from `printer.objects.list`; nothing keys off a
+Klipper or Demon version number. Demon is considered present when
+`gcode_macro _AUTO_LIGHTS` or `gcode_macro _LOADING_LIGHT` is available, and its
+version comes from the Update Manager component whose name contains `demon`.
+
+| Area | Behaviour here | Command(s) sent |
+|---|---|---|
+| Gantry level | Uses `quad_gantry_level` when present, otherwise `z_tilt` | `G28` then `QUAD_GANTRY_LEVEL` or `Z_TILT_ADJUST` |
+| Vibration | Enabled only with `resonance_tester` | `G28` then `SHAPER_CALIBRATE` |
+| Temp PID | Needs `extruder` and `heater_bed` | `PID_CALIBRATE HEATER=extruder TARGET=200` and `PID_CALIBRATE HEATER=heater_bed TARGET=60` |
+| Save calibration | Enabled after a marked success | `SAVE_CONFIG` |
+| Eddy calibration | Not implemented; message points to the Demon or Klipper guide | none |
+| Bed mesh | Detected but not exposed on the panel; use Mainsail/Fluidd | none |
+| Load / unload filament | Direct macros; stock multi-step flow is not implemented | `LOAD_FILAMENT`, `UNLOAD_FILAMENT` |
+| Long unload | Allowed only with `BUFFER_LONG_UNLOAD_FILAMENT` and `buffer_stepper filament_buffer`; otherwise warns and sends nothing | `BUFFER_LONG_UNLOAD_FILAMENT` |
+| Fan control | Discovers `fan` and each `fan_generic *` | `M106 S<0-255>` or `SET_FAN_SPEED FAN=<name> SPEED=<0.0-1.0>` |
+| LED toggle | Drives the first `led *` object | `SET_LED LED=<name> WHITE=<0-or-1> SYNC=0 TRANSMIT=1` |
+| Demon prompts | Generic `action:prompt_*` support; button command is returned unchanged | selected prompt button command |
+| Demon `BED_CHECKER` | `!!` messages containing `BED_CHECKER` / `BED CHECKER` become 5-second info | none |
+| G-code responses | `!!` classified as info/warning/error; `echo:` and `//` surfaced | none |
+| Move out of range | Opens the Move Error page with a restart button | `FIRMWARE_RESTART` |
+| Klipper state | Calibration requires Klipper `ready` and an idle print; shutdown/error is sticky until ready | none |
+
+Unsupported macros or commands (for example `LOAD_FILAMENT` on a bare mainline
+Klipper) are sent as-is and Klipper's error is shown in the message log.
+
 ## Power-loss recovery (PLR)
 
 **PLR is not implemented in this panel.** The stock Sovol client has a
@@ -166,14 +210,14 @@ TJC4827X243 printers.
 
 ## Strategy
 
-1. **Compatibility mode (v1):** reuse the stock TFT pages/objects and reimplement
+1. **Compatibility "stock" mode (v1):** reuse the stock TFT pages/objects and reimplement
    the existing client in Python. No screen flashing.
-2. **Canvas mode (later):** use the panel as a canvas for new/revamped screens.
-3. **Custom TFT (future):** optional, if custom fonts/icons/widgets are needed.
+2. **Canvas mode:** stock page 1 is the drawing canvas for the
+   custom main dashboard; other pages stay compatibility-mode for now.
 
 ## Install on the printer
 
-Run on the printer as `sovol`. This needs Python 3.9+ with `venv`, `git`, and network access for the clone/pip install.
+Run on the printer as user `sovol`. This needs Python 3.9+ with `venv`, `git`, and network access for the clone/pip install.
 
 ```bash
 cd /home/sovol
@@ -195,7 +239,9 @@ sudo tools/install-service.sh
 ```
 
 - `install.sh` creates the Python venv and the editable config; it does not touch systemd.
-- No config edits are normally needed. The defaults use `/dev/ttyS4` at `115200` (fast link `512000`), canvas page `1`, and `localhost:7125`. Legacy `fast_baud = 921600` configurations are migrated to `512000`. Edit only for a non-standard serial port/remote Moonraker, or to change UI defaults such as language, theme, pulse, or ignored errors.
+- No config edits are normally needed. The defaults use `/dev/ttyS4` at `115200` (fast link `512000`), canvas page `1`, and `localhost:7125`. Edit only for a non-standard serial port/remote Moonraker, or to change UI defaults such as language, theme, pulse, or ignored errors.
+  The app-selected theme is stored in the UI config file next to `printer.cfg`
+  and takes precedence over the config default.
 - `install-service.sh` installs `crazycapy-sv08max-panel.service`, disables the stock service's autostart, and enables this panel.
 - The service log is written to `/home/sovol/printer_data/logs/crazycapy-sv08max-panel.log`, beside `moonraker.log` and `klippy.log`.
 - If the installed checkout loses `venv/` or its config (for example after a hard recovery), the systemd unit runs `install.sh` automatically before starting.
@@ -288,5 +334,5 @@ power display, move/jog/homing page, Wi-Fi/IP popup, fan/LED page, and safe
 switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
-overlays, and live Klipper/Moonraker messages. 153 unit tests. See
+overlays, and live Klipper/Moonraker messages. 183 unit tests. See
 `PLAN.md` for remaining milestones.

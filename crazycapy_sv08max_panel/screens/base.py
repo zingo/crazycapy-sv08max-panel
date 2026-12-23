@@ -18,6 +18,10 @@ class ScreenContext(Protocol):
 
     def switch_to_stock(self) -> None: ...
 
+    def set_keypad_target(self, heater: str, range_key: str, label: str) -> None: ...
+
+    def set_theme(self, theme: str) -> None: ...
+
 
 class Screen(Protocol):
     page: Page

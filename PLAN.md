@@ -56,7 +56,8 @@
 | `messages.py`, `prompt.py` | Transient/persistent messages and Demon/Moonraker prompts |
 | `network.py` | NetworkManager (`nmcli`) Wi-Fi scans/connect/forget/switch |
 | `compat/sv08max/pages.py`, `objects.py` | Stock page/widget IDs and object names |
-| `screens/*.py` | Per-page behavior and TFT writes |
+| `screens/*.py` | Per-page behavior and TFT writes; `themes/<theme>/<page>.py` optional theme overrides (e.g. `themes/dark/main.py` vs stock `screens/main.py`) |
+| `themes/__init__.py` | Theme discovery from `themes/` folders, `<theme>/<page>.py` resolution with stock `screens/` fallback, and theme names |
 | `ui/app.py` | Main event loop, navigation, processing/calibration tasks, stock switch |
 | `ui/message_overlay.py`, `ui/prompt_overlay.py` | Full-screen paged overlays and info-banner handling |
 | `system_info.py`, `formatting.py`, `theme.py` | Version/diagnostic strings, duration/distance formatting, colours |
@@ -68,11 +69,23 @@
 
 ## Implemented
 
+### UI
+
+- Themes
+  stock theme - Stock style with some nice surprise improvements
+  dark theme - Nice new UI (for some pages)
+
 ### Main, printing, and controls
 
-- Main dashboard temperatures, targets, heater power, graph, chamber handling,
-  temperature keypads with configured ranges and clamping, subtle heat/pulse
-  animation.
+- Custom canvas main dashboard on stock page 1 (replaces stock page 10):
+  Home/Move/Files/Setup icon sidebar, horizontal temperature window titled with
+  the Mainsail printer name / hostname fallback (Nozzle/Bed/Chamber
+  current/wanted temperatures and power bars) with top-right FAN/LIGHT and WIFI
+  buttons beside it, and full-width live Thermal
+  history plot with a 30-minute scale (background per-second samples across all
+  pages, minute scroll, rightmost 1-minute live gap, redraw on return).
+  Temperature keypads with configured ranges and clamping; missing chamber shown
+  as X/X.
 - Printing dashboard, progress/ETA/layer HUD, filename, scrolling message log,
   pause/resume, fan/light shortcuts, stop confirmation, stopping and
   print-finished pages.
@@ -99,7 +112,13 @@
 - **Jump to Stock screen code** exits the panel and starts `makerbase-client`
   for the current boot without changing systemd enable state.
 - Editable config defaults match a stock SV08 Max; UI theme/language/pulse/
-  ignored-error options; no config edits normally needed.
+  ignored-error options; no config edits normally needed. Per-page theme
+  overrides use `themes/<theme>/<page>.py` with `screens/<page>.py` fallback;
+  `theme = "stock"` forces stock screens. In-app selection is available from
+  Setup → Theme and persisted in
+  `printer_data/config/crazycapy-sv08max-panel.cfg` beside `printer.cfg`, editable in
+  Mainsail and reloaded when changed. Fallback details ride on the existing
+  page-transition log line instead of separate warnings.
 
 ### Calibration
 
@@ -109,7 +128,7 @@
 - Capability and idle/ready checks, long timeouts, success marks, error
   messages. Manual bed mesh remains in Mainsail/Fluidd.
 - Eddy is intentionally disabled and points to the Klipper/Demon guide.
-- Factory reset is intentionally labelled Not implemented.
+- The former factory-reset row on System is repurposed as Theme selection; factory reset remains intentionally not offered.
 
 ### Service, logging, and boot
 
@@ -131,7 +150,7 @@
 
 ### Tests and CI
 
-- 153 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 183 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 

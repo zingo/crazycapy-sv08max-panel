@@ -49,6 +49,9 @@ class PrinterState:
     moonraker_version: str = ""
     demon_version: str = ""
     latest_klipper_version: str = ""
+    hostname: str = ""
+    printer_name: str = ""
+    ui_theme: str = ""
     component_versions: Dict[str, str] = field(default_factory=dict)
     prompt: Prompt = field(default_factory=Prompt)
     messages: MessageCenter = field(default_factory=MessageCenter)
@@ -101,10 +104,23 @@ class PrinterState:
             if high > low:
                 self.temp_ranges[key] = (low, high)
 
+    @property
+    def display_name(self) -> str:
+        return self.printer_name or self.hostname or "Printer"
+
     def apply_printer_info(self, info: dict) -> None:
         version = str(info.get("software_version") or "").strip()
         if version:
             self.klipper_version = version
+        hostname = str(info.get("hostname") or "").strip()
+        if hostname:
+            self.hostname = hostname
+
+    def apply_printer_name(self, value: str) -> None:
+        name = value.strip()
+        if name:
+            self.printer_name = name
+
 
     def apply_server_info(self, info: dict) -> None:
         version = str(info.get("moonraker_version") or "").strip()

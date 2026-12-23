@@ -35,6 +35,35 @@ class MoonrakerClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(state.messages.current)
         self.assertIn("Moonraker connection lost", state.messages.current.text)
 
+    async def test_fetch_mainsail_printer_name(self):
+        state = PrinterState()
+        client = MoonrakerClient("ws://localhost:7125/websocket", state)
+        calls = []
+
+        async def request(method, params=None, timeout=10.0):
+            calls.append((method, params))
+            return {
+                "result": {
+                    "namespace": "mainsail",
+                    "key": "general",
+                    "value": {"printername": "TestPrinter"},
+                }
+            }
+
+        client._request = request  # type: ignore[method-assign]
+        await client._fetch_printer_name()
+        self.assertEqual(
+            calls,
+            [
+                (
+                    "server.database.get_item",
+                    {"namespace": "mainsail", "key": "general"},
+                )
+            ],
+        )
+        self.assertEqual(state.printer_name, "TestPrinter")
+        self.assertEqual(state.display_name, "TestPrinter")
+
 
 if __name__ == "__main__":
     unittest.main()

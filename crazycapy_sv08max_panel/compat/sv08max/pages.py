@@ -46,6 +46,7 @@ class Page(IntEnum):
     # Legacy 2-row page; the app uses FAN_LED with blank slots instead.
     FAN_LED_NO_CHAMBER = 77
     CHAMBER_TIP = 90
+    THEME_SELECT = 91
 
 
 class MainWidget(IntEnum):
