@@ -20,33 +20,72 @@ from ...theme import (
     CHAMBER_RANGE,
     EXTRUDER_RANGE,
     heat_color,
-    rgb565,
     target_color,
 )
 from ...ui.draw import fill, filled_circle, line, text_font
+from .style import (
+    ACCENT as _ACCENT,
+)
+from .style import (
+    BED_COLOR as _BED_COLOR,
+)
+from .style import (
+    BG as _BG,
+)
+from .style import (
+    BORDER as _BORDER,
+)
+from .style import (
+    BUTTON_ACTIVE as _BUTTON_ACTIVE,
+)
+from .style import (
+    BUTTON_BG as _BUTTON_BG,
+)
+from .style import (
+    CHAMBER_COLOR as _CHAMBER_COLOR,
+)
+from .style import (
+    GRID as _GRID,
+)
+from .style import (
+    HEADER as _HEADER,
+)
+from .style import (
+    HEATER_BG as _HEATER_BG,
+)
+from .style import (
+    ICON_MUTED as _ICON_MUTED,
+)
+from .style import (
+    MUTED as _MUTED,
+)
+from .style import (
+    NOZZLE_COLOR as _NOZZLE_COLOR,
+)
+from .style import (
+    PANEL as _PANEL,
+)
+from .style import (
+    PLOT_BG as _PLOT_BG,
+)
+from .style import (
+    SCREEN_H as _SCREEN_H,
+)
+from .style import (
+    SCREEN_W as _SCREEN_W,
+)
+from .style import (
+    TEXT as _TEXT,
+)
+from .style import (
+    TRACK as _TRACK,
+)
+from .style import (
+    CachedText,
+    DeltaBars,
+    outline,
+)
 
-_BG = rgb565(12, 24, 29)
-_PANEL = rgb565(24, 41, 47)
-_PANEL_DARK = rgb565(16, 30, 35)
-_HEADER = rgb565(52, 96, 110)
-_BORDER = rgb565(64, 112, 126)
-_TEXT = rgb565(238, 245, 248)
-_MUTED = rgb565(146, 175, 185)
-_ACCENT = rgb565(80, 205, 230)
-_GRID = rgb565(40, 66, 76)
-_PLOT_BG = rgb565(9, 18, 22)
-_BUTTON_BG = rgb565(36, 75, 86)
-_BUTTON_ACTIVE = rgb565(31, 64, 74)
-_ICON_MUTED = rgb565(111, 166, 181)
-_HEATER_BG = rgb565(14, 28, 33)
-_TRACK = rgb565(38, 60, 68)
-
-_NOZZLE_COLOR = rgb565(255, 150, 70)
-_BED_COLOR = rgb565(80, 210, 255)
-_CHAMBER_COLOR = rgb565(150, 240, 130)
-
-_SCREEN_W = 480
-_SCREEN_H = 272
 _LEFT_X = 4
 _LEFT_W = 52
 _FAN_RECT = (408, 6, 68, 36)
@@ -158,8 +197,8 @@ class MainScreen:
         self.ui = ui
         self.display_page = display_page
         self._chrome_drawn = False
-        self._text_cache: Dict[str, Tuple[str, int, int]] = {}
-        self._bar_cache: Dict[str, Tuple[int, int]] = {}
+        self._text = CachedText()
+        self._bars = DeltaBars()
         self._history: Deque[Tuple[float, float, float, Optional[float]]] = deque()
         self._last_sample = 0.0
         self._minute_base = 0.0
@@ -170,8 +209,8 @@ class MainScreen:
 
     def reset(self) -> None:
         self._chrome_drawn = False
-        self._text_cache.clear()
-        self._bar_cache.clear()
+        self._text.reset()
+        self._bars.reset()
         self._drawn_minute_base = 0.0
         self._last_plotted_ts = 0.0
         self._gap_prev = [None, None, None]
@@ -226,8 +265,8 @@ class MainScreen:
             self.panel.send(visibility("t0", 0))
             self._draw_chrome()
             self._chrome_drawn = True
-            self._text_cache.clear()
-            self._bar_cache.clear()
+            self._text.reset()
+            self._bars.reset()
         self._sync_heaters()
         self._sync_graph()
 
@@ -270,17 +309,11 @@ class MainScreen:
         )
         ctx.show_page(Page.MAIN)
 
-    def _outline(self, x: int, y: int, w: int, h: int, color: int) -> None:
-        fill(self.panel, x, y, w, 1, color)
-        fill(self.panel, x, y + h - 1, w, 1, color)
-        fill(self.panel, x, y, 1, h, color)
-        fill(self.panel, x + w - 1, y, 1, h, color)
-
     def _draw_window(
         self, x: int, y: int, w: int, h: int, title: str
     ) -> None:
         fill(self.panel, x, y, w, h, _PANEL)
-        self._outline(x, y, w, h, _BORDER)
+        outline(self.panel, x, y, w, h, _BORDER)
         fill(self.panel, x + 1, y + 1, w - 2, _HEADER_H - 1, _HEADER)
         fill(self.panel, x + 1, y + _HEADER_H, w - 2, 1, _BORDER)
         if title:
@@ -298,7 +331,7 @@ class MainScreen:
     def _draw_top_buttons(self) -> None:
         fx, fy, fw, fh = _FAN_RECT
         fill(self.panel, fx, fy, fw, fh, _BUTTON_BG)
-        self._outline(fx, fy, fw, fh, _BORDER)
+        outline(self.panel, fx, fy, fw, fh, _BORDER)
         text_font(
             self.panel, fx + 2, fy + 3, fw - 4, 14, "FAN/", _ACCENT, _BUTTON_BG, 1, 1
         )
@@ -307,7 +340,7 @@ class MainScreen:
         )
         wx, wy, ww, wh = _WIFI_RECT
         fill(self.panel, wx, wy, ww, wh, _BUTTON_BG)
-        self._outline(wx, wy, ww, wh, _BORDER)
+        outline(self.panel, wx, wy, ww, wh, _BORDER)
         text_font(
             self.panel,
             wx + 2,
@@ -329,7 +362,7 @@ class MainScreen:
             bg = _BUTTON_ACTIVE if active else _PANEL
             border = _ACCENT if active else _BORDER
             fill(self.panel, x, y, _LEFT_W, _LEFT_H, bg)
-            self._outline(x, y, _LEFT_W, _LEFT_H, border)
+            outline(self.panel, x, y, _LEFT_W, _LEFT_H, border)
             if active:
                 fill(self.panel, x + 1, y + 1, 3, _LEFT_H - 2, _ACCENT)
             icon_color = _ACCENT if active else _ICON_MUTED
@@ -389,7 +422,8 @@ class MainScreen:
         self._draw_window(_HEATERS_X, _HEATERS_Y, _HEATERS_W, _HEATERS_H, "")
         for header, box_x in zip(_HEATERS, _BOX_XS):
             fill(self.panel, box_x, _BOX_Y, _BOX_W, _BOX_H, _HEATER_BG)
-            self._outline(box_x, _BOX_Y, _BOX_W, _BOX_H, _BORDER)
+            outline(self.panel, box_x, _BOX_Y, _BOX_W, _BOX_H, _BORDER)
+            fill(self.panel, box_x + 4, _BOX_Y + 39, 98, 4, _TRACK)
             text_font(
                 self.panel,
                 box_x + 4,
@@ -417,7 +451,7 @@ class MainScreen:
 
     def _draw_thermal_window(self) -> None:
         self._draw_window(_GRAPH_X, _GRAPH_Y, _GRAPH_W, _GRAPH_H, "Thermal")
-        self._outline(_PLOT_X, _PLOT_Y, _PLOT_W, _PLOT_H, _BORDER)
+        outline(self.panel, _PLOT_X, _PLOT_Y, _PLOT_W, _PLOT_H, _BORDER)
         fill(self.panel, _GX, _GY, _GW, _GH, _PLOT_BG)
         for label, y in (("300", 115), ("200", 156), ("100", 195), ("0", 236)):
             text_font(self.panel, 66, y, 28, 14, label, _MUTED, _PANEL, 1, 2)
@@ -445,41 +479,8 @@ class MainScreen:
             return self.state.bed
         return self.state.chamber
 
-    def _set_text(
-        self,
-        key: str,
-        x: int,
-        y: int,
-        w: int,
-        h: int,
-        value: str,
-        color: int,
-        bg: int,
-        font: int,
-        align: int,
-    ) -> None:
-        cached = self._text_cache.get(key)
-        state = (value, color, bg)
-        if cached == state:
-            return
-        text_font(self.panel, x, y, w, h, value, color, bg, font, align)
-        self._text_cache[key] = state
-
-    def _set_bar(
-        self, key: str, x: int, y: int, w: int, h: int, width: int, color: int
-    ) -> None:
-        width = max(0, min(w, width))
-        cached = self._bar_cache.get(key)
-        state = (width, color)
-        if cached == state:
-            return
-        fill(self.panel, x, y, w, h, _TRACK)
-        if width:
-            fill(self.panel, x, y, width, h, color)
-        self._bar_cache[key] = state
-
     def _sync_heaters(self) -> None:
-        self._set_text(
+        self._text.set(self.panel,
             "heaters:title",
             _HEATERS_X + 10,
             _HEATERS_Y + 5,
@@ -509,7 +510,7 @@ class MainScreen:
                 target_pco = target_color(heater.temperature, heater.target)
                 power = max(0.0, min(1.0, heater.power))
                 power_width = int(round(98 * power))
-            self._set_text(
+            self._text.set(self.panel,
                 f"{header.key}:current",
                 box_x + 2,
                 _BOX_Y + 16,
@@ -521,7 +522,7 @@ class MainScreen:
                 2,
                 2,
             )
-            self._set_text(
+            self._text.set(self.panel,
                 f"{header.key}:target",
                 box_x + 57,
                 _BOX_Y + 16,
@@ -533,7 +534,7 @@ class MainScreen:
                 2,
                 0,
             )
-            self._set_bar(
+            self._bars.set(self.panel,
                 f"{header.key}:power",
                 box_x + 4,
                 _BOX_Y + 39,
