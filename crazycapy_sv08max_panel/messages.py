@@ -69,7 +69,7 @@ class MessageCenter:
             return False
         current_time = now if now is not None else time.monotonic()
         if len(text) > 120:
-            timeout = max(timeout, long_timeout if long_timeout is not None else 12.0)
+            timeout = max(timeout, long_timeout if long_timeout is not None else 10.0)
         if existing is not None and existing.text == text:
             existing.expires_at = current_time + timeout
             return False

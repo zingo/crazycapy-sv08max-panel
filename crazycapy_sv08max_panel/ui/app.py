@@ -36,6 +36,7 @@ from ..panel.serial import Panel
 from ..screens.base import Screen
 from ..screens.placeholders import not_implemented
 from .message_overlay import MessageOverlay
+from .overlay_style import DEFAULT_OVERLAY_STYLE
 from .prompt_overlay import PromptOverlay
 
 log = logging.getLogger(__name__)
@@ -77,6 +78,7 @@ class App:
         self._tasks: set[asyncio.Task] = set()
         self._calibration_task: Optional[asyncio.Task] = None
         self._switching_to_stock = False
+        self._overlay_touch_guard_until = 0.0
 
     def _build_screens(self) -> None:
         self._theme_fallbacks = {}
@@ -104,8 +106,19 @@ class App:
             self.config.ui,
             display_page=self.config.panel.canvas_page,
         )
-        self.prompt_overlay = PromptOverlay(self.panel)
-        self.message_overlay = MessageOverlay(self.panel)
+        overlay_style = (
+            themes.load_overlay_style(self._theme) or DEFAULT_OVERLAY_STYLE
+        )
+        self.prompt_overlay = PromptOverlay(
+            self.panel,
+            overlay_style,
+            canvas_page=self.config.panel.canvas_page,
+        )
+        self.message_overlay = MessageOverlay(
+            self.panel,
+            overlay_style,
+            canvas_page=self.config.panel.canvas_page,
+        )
         self.wifi = make("wifi", "WifiScreen", self.panel)
         self.network_ui = make("wifi_setup", "NetworkUi", )
         self.wifi_list = make("wifi_setup", "WifiListScreen",
@@ -294,6 +307,13 @@ class App:
             self._handle_event(event)
 
     def _handle_event(self, event: object) -> None:
+        if (
+            isinstance(event, (ComponentEvent, TouchEvent))
+            and event.pressed
+            and time.monotonic() < self._overlay_touch_guard_until
+        ):
+            log.debug("panel: ignoring input during overlay dismissal guard")
+            return
         if self.prompt_overlay.active:
             if (
                 isinstance(event, ComponentEvent)
@@ -752,14 +772,25 @@ class App:
         if self._print_message_active and self._current_page != Page.PRINTING:
             self._print_message_active = False
         if message is not None:
+            inline = (
+                self._current_page is not None
+                and self.message_overlay.can_inline(message)
+            )
             if (
                 not self.message_overlay.active
                 or self.message_overlay.revision != message.revision
             ):
-                self.message_overlay.draw(message)
+                if (
+                    self.message_overlay.active
+                    and not self.message_overlay.inline
+                    and inline
+                ):
+                    self._redraw_current()
+                self.message_overlay.draw(message, inline=inline)
         elif self.message_overlay.active:
             self.message_overlay.clear()
             self._redraw_current()
+            self._overlay_touch_guard_until = time.monotonic() + 0.3
 
     def _overlay_active(self) -> bool:
         return self.prompt_overlay.active or self.message_overlay.active

@@ -73,7 +73,7 @@
 
 - Themes
   stock theme - Stock style with some nice surprise improvements
-  dark theme - Custom canvas Main dashboard, printing page, Adjust page and Move page
+  dark theme - Custom canvas Main dashboard, printing page, Adjust page and Move page; themed Klipper/Moonraker popups (inline transient toast up to 6 lines / severity-styled full-screen modal for stock and dark palettes; 300 ms touch-through guard)
 
 ### Main, printing, and controls
 
@@ -150,7 +150,7 @@
 
 ### Tests and CI
 
-- 191 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 200 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 

@@ -38,6 +38,19 @@ crazycapy_sv08max_panel/
   `style.py`, `heaters.py`, `nav.py`) so page override files stay visually
   separate. The loader only looks for page modules directly in
   `themes/<theme>/`.
+- Optional Klipper/Moonraker popup theming: add
+  `themes/<theme>/common/overlays.py` exporting `OVERLAY_STYLE = OverlayStyle(...)`
+  using `ui.overlay_style.OverlayStyle`. Stock defaults to the same canvas
+  toast/modal behavior with `STOCK_OVERLAY_STYLE`; themes override the palette
+  (and may set `compact_canvas`/`inline_toast` false for a different style).
+  Short auto-dismissing messages (up to 6 wrapped lines) draw as a bottom toast
+  over the current page without a source prefix; persistent or longer popups
+  use the full-screen modal with the source in the title.
+  A 300 ms touch-through guard protects against pressing a button just as an
+  overlay disappears. Modal severity styles default to the palette's
+  info/warning/error color as a border; themes can set `info_modal`,
+  `warning_modal` and `error_modal` with `OverlaySeverityStyle(accent, panel,
+  border, body, border_width)` for distinct header/body tints and borders.
 
 ## Screen contract
 

@@ -64,6 +64,21 @@ def resolve_theme(value: str) -> str:
     return resolve_theme_info(value)[0]
 
 
+def load_overlay_style(theme: str):
+    name = normalize_theme(theme)
+    if name == "stock":
+        return None
+    candidate_file = _THEMES_DIR / name / "common" / "overlays.py"
+    if not candidate_file.is_file():
+        return None
+    candidate = f"{_PACKAGE}.{name}.common.overlays"
+    try:
+        module = importlib.import_module(candidate)
+    except Exception:
+        return None
+    return getattr(module, "OVERLAY_STYLE", None)
+
+
 def load_screen_class(
     module_name: str,
     class_name: str,
