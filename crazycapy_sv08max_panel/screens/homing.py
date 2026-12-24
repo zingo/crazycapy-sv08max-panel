@@ -11,7 +11,7 @@ from .widgets import TftWriter
 class HomingScreen(BaseScreen):
     page = Page.HOMING
 
-    def __init__(self, panel: Panel) -> None:
+    def __init__(self, panel: Panel, display_page: int | None = None) -> None:
         self.panel = panel
         self.writer = TftWriter(panel)
 

@@ -13,7 +13,12 @@ from .widgets import TftWriter
 class FinishScreen(BaseScreen):
     page = Page.PRINT_FINISH
 
-    def __init__(self, panel: Panel, state: PrinterState) -> None:
+    def __init__(
+        self,
+        panel: Panel,
+        state: PrinterState,
+        display_page: int | None = None,
+    ) -> None:
         self.panel = panel
         self.state = state
         self.writer = TftWriter(panel)

@@ -8,19 +8,28 @@ from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
 from .widgets import TftWriter
 
-_SWITCH_TEXT = (
+SWITCH_TEXT = (
     "Filament has run out. Replace the filament, then press Confirm."
 )
-_ENCODER_TEXT = (
+ENCODER_TEXT = (
     "Encoder sensor detected no filament movement. "
     "Check for a clog or filament jam, then press Confirm."
 )
 
 
+def filament_error_message(kind: str) -> str:
+    return ENCODER_TEXT if kind == "encoder" else SWITCH_TEXT
+
+
 class FilamentErrorScreen(BaseScreen):
     page = Page.FILAMENT_ERROR
 
-    def __init__(self, panel: Panel, state: PrinterState) -> None:
+    def __init__(
+        self,
+        panel: Panel,
+        state: PrinterState,
+        display_page: int | None = None,
+    ) -> None:
         self.panel = panel
         self.state = state
         self.writer = TftWriter(panel)
@@ -29,11 +38,9 @@ class FilamentErrorScreen(BaseScreen):
         self.writer.reset()
 
     def update(self) -> None:
-        message = (
-            _ENCODER_TEXT if self.state.filament_error == "encoder"
-            else _SWITCH_TEXT
+        self.writer.text(
+            "t0", filament_error_message(self.state.filament_error)
         )
-        self.writer.text("t0", message)
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == FilamentErrorWidget.CONFIRM:

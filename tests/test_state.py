@@ -155,6 +155,24 @@ class StateTests(unittest.TestCase):
         )
         self.assertFalse(state.lights_on)
 
+    def test_light_objects_and_filament_presets(self):
+        state = PrinterState()
+        state.light_objects = ["led Printer_Lights", "neopixel Case"]
+        state.apply_status(
+            {
+                "led Printer_Lights": {"color_data": [[0.0, 0.0, 0.0, 0.0]]},
+                "neopixel Case": {"color_data": [[0.0, 0.0, 0.0, 1.0]]},
+                "gcode_macro _FILAMENT_VARIABLES": {
+                    "pla_max_chamber_temp": 25,
+                    "petg_max_chamber_temp": 35,
+                },
+            }
+        )
+        self.assertTrue(state.lights_on)
+        self.assertEqual(state.light_targets(), ["led Printer_Lights", "neopixel Case"])
+        self.assertEqual(state.chamber_presets["PLA"], 25)
+        self.assertEqual(state.chamber_presets["PETG"], 35)
+
     def test_temperature_clamped_to_config_ranges(self):
         state = PrinterState()
         state.apply_config_settings(

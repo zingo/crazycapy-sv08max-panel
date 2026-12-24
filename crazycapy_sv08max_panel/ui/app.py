@@ -142,7 +142,13 @@ class App:
         self.settings = make("settings", "SettingsScreen", self.panel, self.state)
         self.language = make("language", "LanguageScreen", self.panel, self.state)
         self.about = make("about", "AboutScreen", self.panel, self.state)
-        self.fan = make("fan", "FanScreen", self.panel, self.state)
+        self.fan = make(
+            "fan",
+            "FanScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
+        )
         self.printing = make(
             "printing",
             "PrintingScreen",
@@ -152,23 +158,63 @@ class App:
         )
         self.operate = make("operate", "OperateScreen", self.panel, self.state)
         self.move = make("move", "MoveScreen", self.panel, self.state)
-        self.move_error = make("move_error", "MoveErrorScreen",
-            self.panel, self.state
+        self.move_error = make(
+            "move_error",
+            "MoveErrorScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
         )
-        self.homing = make("homing", "HomingScreen", self.panel)
-        self.stopping = make("stopping", "StoppingScreen", self.panel)
-        self.finish = make("finish", "FinishScreen", self.panel, self.state)
+        self.homing = make(
+            "homing",
+            "HomingScreen",
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
+        self.stopping = make(
+            "stopping",
+            "StoppingScreen",
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
+        self.finish = make(
+            "finish",
+            "FinishScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
+        )
         self.filament = make("filament", "FilamentScreen", self.panel, self.state)
         self.filament_tools = make("filament", "FilamentToolsScreen",
             self.panel, self.state
         )
-        self.filament_error = make("filament_error", "FilamentErrorScreen",
-            self.panel, self.state
+        self.filament_error = make(
+            "filament_error",
+            "FilamentErrorScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
         )
         self.pause_tip = make("pause_tip", "PauseTipScreen", )
-        self.stop_confirm = make("stop_confirm", "StopConfirmScreen", )
-        self.keypad = make("keypad", "KeypadScreen", self.state)
-        self.chamber_tip = make("chamber_tip", "ChamberTipScreen", )
+        self.stop_confirm = make(
+            "stop_confirm",
+            "StopConfirmScreen",
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
+        self.keypad = make(
+            "keypad",
+            "KeypadScreen",
+            self.state,
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
+        self.chamber_tip = make(
+            "chamber_tip",
+            "ChamberTipScreen",
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
         self.theme_select = make(
             "theme_select",
             "ThemeSelectScreen",
@@ -392,6 +438,10 @@ class App:
         not_implemented(
             self.state, describe_component(event.page, event.component)
         )
+
+    @property
+    def keypad_uses_stock_objects(self) -> bool:
+        return bool(getattr(self.keypad, "uses_stock_objects", True))
 
     def set_keypad_target(
         self, heater: str, range_key: str, label: str

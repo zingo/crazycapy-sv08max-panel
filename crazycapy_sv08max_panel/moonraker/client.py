@@ -38,6 +38,21 @@ IDENTIFY = {
 }
 
 
+FAN_PREFIXES = ("fan_generic ",)
+LIGHT_PREFIXES = ("led ", "neopixel ", "dotstar ")
+
+
+def discover_devices(available: set[str]) -> tuple[list[str], list[str]]:
+    fans = []
+    if "fan" in available:
+        fans.append("fan")
+    fans.extend(sorted(name for name in available if name.startswith(FAN_PREFIXES)))
+    lights = sorted(
+        name for name in available if name.startswith(LIGHT_PREFIXES)
+    )
+    return fans[:4], lights
+
+
 class MoonrakerClient:
     def __init__(
         self, websocket_url: str, state: PrinterState, http_url: str = ""
@@ -193,13 +208,10 @@ class MoonrakerClient:
         log.info("moonraker: listing objects")
         listed = await self._request("printer.objects.list")
         available = set((listed.get("result") or {}).get("objects") or [])
-        fan_objects = []
-        if "fan" in available:
-            fan_objects.append("fan")
-        fan_objects.extend(sorted(name for name in available if name.startswith("fan_generic ")))
-        leds = sorted(name for name in available if name.startswith("led "))
-        self.state.fan_objects = fan_objects[:4]
-        self.state.led_object = leds[0] if leds else None
+        fan_objects, light_objects = discover_devices(available)
+        self.state.fan_objects = fan_objects
+        self.state.light_objects = light_objects
+        self.state.led_object = light_objects[0] if light_objects else None
         self.state.has_demon = any(
             name.startswith("gcode_macro _AUTO_LIGHTS")
             or name.startswith("gcode_macro _LOADING_LIGHT")
@@ -218,9 +230,9 @@ class MoonrakerClient:
         log.info("moonraker: demon macros=%s", self.state.has_demon)
         log.info("moonraker: long unload=%s", self.state.has_long_unload)
         log.info(
-            "moonraker: fans %s, led %s",
+            "moonraker: fans %s, lights %s",
             self.state.fan_objects,
-            self.state.led_object,
+            self.state.light_objects,
         )
 
         objects = {name: None for name in DESIRED_OBJECTS if name in available}
@@ -229,9 +241,10 @@ class MoonrakerClient:
                 ("filament_switch_sensor ", "filament_motion_sensor ")
             ):
                 objects[sensor] = None
+        if "gcode_macro _FILAMENT_VARIABLES" in available:
+            objects["gcode_macro _FILAMENT_VARIABLES"] = None
         objects.update({name: None for name in self.state.fan_objects})
-        if self.state.led_object is not None:
-            objects[self.state.led_object] = None
+        objects.update({name: None for name in self.state.light_objects})
         log.info("moonraker: subscribing to %d objects: %s", len(objects), sorted(objects))
         response = await self._request(
             "printer.objects.subscribe", {"objects": objects}

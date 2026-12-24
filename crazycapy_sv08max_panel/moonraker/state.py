@@ -63,6 +63,7 @@ class PrinterState:
     layer_total: int = 0
     filament_sensors: Dict[str, Tuple[bool, bool]] = field(default_factory=dict)
     filament_error: str = ""
+    chamber_presets: Dict[str, int] = field(default_factory=dict)
     is_paused: bool = False
     idle_state: str = ""
     fake_print: bool = False
@@ -80,11 +81,30 @@ class PrinterState:
     fans: Dict[str, float] = field(default_factory=dict)
     fan_objects: List[str] = field(default_factory=list)
     led_object: Optional[str] = None
+    light_objects: List[str] = field(default_factory=list)
+    light_states: Dict[str, bool] = field(default_factory=dict)
     lights_on: bool = False
 
     @property
     def remaining_time(self) -> float:
         return max(0.0, self.total_duration - self.print_duration)
+
+    def light_targets(self) -> List[str]:
+        if self.light_objects:
+            return list(self.light_objects)
+        return [self.led_object] if self.led_object else []
+
+    def apply_filament_variables(self, data: dict) -> None:
+        for material in ("PLA", "PETG", "ABS", "ASA", "TPU"):
+            raw = data.get(f"{material.lower()}_max_chamber_temp")
+            if raw is None:
+                continue
+            try:
+                value = int(round(float(raw)))
+            except (TypeError, ValueError):
+                continue
+            if value > 0:
+                self.chamber_presets[material] = value
 
     def apply_config_settings(self, settings: dict) -> None:
         mapping = {
@@ -292,9 +312,16 @@ class PrinterState:
             if name == "fan" or name.startswith("fan_generic "):
                 if "speed" in value:
                     self.fans[name] = _number(value["speed"])
-            if name.startswith("led ") and "color_data" in value:
-                if self.led_object is None or name == self.led_object:
-                    self.lights_on = _led_on(value["color_data"])
+            if name.startswith(("led ", "neopixel ", "dotstar ")) and "color_data" in value:
+                targets = self.light_targets()
+                if not targets or name in targets:
+                    self.light_states[name] = _led_on(value["color_data"])
+                    scope = targets or [name]
+                    self.lights_on = any(
+                        self.light_states.get(target, False) for target in scope
+                    )
+            if name == "gcode_macro _FILAMENT_VARIABLES":
+                self.apply_filament_variables(value)
 
         webhooks = status.get("webhooks")
         if isinstance(webhooks, dict):
