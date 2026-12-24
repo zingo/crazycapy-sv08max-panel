@@ -41,6 +41,7 @@ from .prompt_overlay import PromptOverlay
 
 log = logging.getLogger(__name__)
 _STOP = object()
+CANCEL_TIMEOUT = 600.0
 
 
 class App:
@@ -500,6 +501,31 @@ class App:
             return False
         return True
 
+    async def _gcode_cancel_request(
+        self, script: str, timeout: float
+    ) -> tuple[bool, str]:
+        task = asyncio.create_task(
+            self.moonraker.gcode_response(script, timeout=timeout)
+        )
+        try:
+            while not task.done():
+                if self.state.print_state not in ("printing", "paused"):
+                    task.cancel()
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
+                    return True, ""
+                await asyncio.wait({task}, timeout=0.5)
+            return task.result()
+        finally:
+            if not task.done():
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
     async def _stop_print_loop(self) -> None:
         attempt = 0
         direct_cancel = False
@@ -517,8 +543,8 @@ class App:
                             f"Still stopping - retrying (attempt {attempt})..."
                         )
                     script = "CANCEL_PRINT"
-                ok, error = await self.moonraker.gcode_response(
-                    script, timeout=75.0
+                ok, error = await self._gcode_cancel_request(
+                    script, CANCEL_TIMEOUT
                 )
                 if self.state.print_state not in ("printing", "paused"):
                     break
@@ -528,6 +554,11 @@ class App:
                 if ok:
                     self.state.stop_status = "Stopping, please wait..."
                     await asyncio.sleep(1.0)
+                elif error == "timeout":
+                    self.state.stop_status = (
+                        "Still stopping - Klipper is busy, please wait..."
+                    )
+                    await asyncio.sleep(3.0)
                 elif direct_cancel:
                     self.state.stop_status = (
                         f"Direct stop pending - retrying (attempt {attempt + 1})..."

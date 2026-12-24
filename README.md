@@ -97,15 +97,14 @@ macros. Demon macros are supported but never required.
 - Slicer `Layer n/total` messages are suppressed from the log, so the layer HUD
   remains the compact source for layer progress.
 - Its content survives popups, pause, stop, and returning to print page.
-- Shutdown/cancel shows the stopping page and retries `CANCEL_PRINT` while
-  Klipper is busy (up to 75 s per attempt), with live retry status. If the
-  cancel macro fails with a cold-nozzle `Extrude below minimum temp` error,
-  the panel detects macro failure (cold nozzle, missing Demon/macro, etc.) and
-  falls back to `CANCEL_PRINT_BASE` + `TURN_OFF_HEATERS`; it works with or
+- Shutdown/cancel shows the stopping page and queues one `CANCEL_PRINT`
+  request, waiting while Klipper is busy with a long macro/heat-soak sequence
+  (up to 10 min per attempt) instead of resending duplicates, with live
+  status. If the cancel macro fails (cold nozzle, missing Demon/macro, etc.),
+  it falls back to `CANCEL_PRINT_BASE` + `TURN_OFF_HEATERS`; it works with or
   without Demon Tools. The dark stopping page has a **Back** button to return
-  and retry stop later. When the
-  cancel completes it shows the automatic print-finished summary with
-  filename, duration, Done, and Reprint.
+  and retry stop later. When the cancel completes it shows the automatic
+  print-finished summary with filename, duration, Done, and Reprint.
 - The print-finished page only appears after a real printing/paused transition.
 - **Filament sensors:** detects every Klipper `filament_switch_sensor *` and
   `filament_motion_sensor *`, not just the stock Sovol buffer switch. That
@@ -207,7 +206,7 @@ version comes from the Update Manager component whose name contains `demon`.
 | Demon prompts | Generic `action:prompt_*` support; button command is returned unchanged | selected prompt button command |
 | Demon `BED_CHECKER` | `!!` messages containing `BED_CHECKER` / `BED CHECKER` become 5-second info | none |
 | G-code responses | `!!` classified as info/warning/error; `echo:` and `//` surfaced | none |
-| Print cancel / stop | Retries `CANCEL_PRINT` up to 75 s per attempt; if the macro fails (cold nozzle, missing Demon/macro, etc.), automatically falls back to the direct base cancel. Works with or without Demon Tools. | `CANCEL_PRINT`; fallback `CANCEL_PRINT_BASE` + `TURN_OFF_HEATERS` |
+| Print cancel / stop | Queues one cancel request and waits while Klipper is busy (up to 10 min, no duplicate spam) for the print state to change; if the macro fails (cold nozzle, missing Demon/macro, etc.), automatically falls back to the direct base cancel. Works with or without Demon Tools. | `CANCEL_PRINT`; fallback `CANCEL_PRINT_BASE` + `TURN_OFF_HEATERS` |
 | Move out of range | Opens the Move Error page with a restart button | `FIRMWARE_RESTART` |
 | Klipper state | Calibration requires Klipper `ready` and an idle print; shutdown/error is sticky until ready | none |
 
@@ -367,5 +366,5 @@ switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
 overlays, live Klipper/Moonraker messages, dark special pages, preset keypad,
-and auto-detected fan/light controls. 225 unit tests. See
+and auto-detected fan/light controls. 227 unit tests. See
 `PLAN.md` for remaining milestones.

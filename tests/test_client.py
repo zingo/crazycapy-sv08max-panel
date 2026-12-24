@@ -104,5 +104,17 @@ class MoonrakerClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(ok)
         self.assertIn("Extrude below minimum temp", error)
 
+    async def test_gcode_response_reports_timeout(self):
+        state = PrinterState()
+        client = MoonrakerClient("ws://localhost:7125/websocket", state)
+
+        async def request(method, params=None, timeout=10.0):
+            raise asyncio.TimeoutError
+
+        client._request = request  # type: ignore[method-assign]
+        ok, error = await client.gcode_response("CANCEL_PRINT", timeout=600.0)
+        self.assertFalse(ok)
+        self.assertEqual(error, "timeout")
+
 if __name__ == "__main__":
     unittest.main()

@@ -507,11 +507,42 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(task, 1.0)
         self.assertEqual(
             calls,
-            [("CANCEL_PRINT", 75.0), ("CANCEL_PRINT", 75.0)],
+            [("CANCEL_PRINT", 600.0), ("CANCEL_PRINT", 600.0)],
         )
         self.assertIn("Stopping", statuses[0])
         self.assertIn("retrying", statuses[1])
         self.assertEqual(state.stop_status, "")
+
+    async def test_cancel_print_stops_waiting_when_print_state_changes(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        app = App(Config(), state)
+        calls = []
+        release = asyncio.Event()
+
+        async def gcode_response(
+            script: str, timeout: float = 10.0
+        ) -> tuple[bool, str]:
+            calls.append((script, timeout))
+            await release.wait()
+            return True, ""
+
+        app.moonraker.gcode_response = gcode_response
+        try:
+            app.cancel_print()
+            task = app._stop_task
+            self.assertIsNotNone(task)
+            for _ in range(20):
+                if calls:
+                    break
+                await asyncio.sleep(0.01)
+            self.assertEqual(calls, [("CANCEL_PRINT", 600.0)])
+            state.print_state = "cancelled"
+            await asyncio.wait_for(task, 2.0)
+            self.assertEqual(calls, [("CANCEL_PRINT", 600.0)])
+            self.assertEqual(state.stop_status, "")
+        finally:
+            release.set()
 
     async def test_cancel_print_uses_direct_cancel_on_cold_extrude(self):
         state = PrinterState()
@@ -538,8 +569,8 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             calls,
             [
-                ("CANCEL_PRINT", 75.0),
-                ("CANCEL_PRINT_BASE\nTURN_OFF_HEATERS", 75.0),
+                ("CANCEL_PRINT", 600.0),
+                ("CANCEL_PRINT_BASE\nTURN_OFF_HEATERS", 600.0),
             ],
         )
         self.assertIn("direct cancel", statuses[1])

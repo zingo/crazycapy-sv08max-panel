@@ -88,7 +88,9 @@ class MoonrakerClient:
                         await asyncio.gather(receive_task, return_exceptions=True)
                         for future in self._pending.values():
                             if not future.done():
-                                future.cancel()
+                                future.set_exception(
+                                    ConnectionError("Moonraker connection lost")
+                                )
                         self._pending.clear()
             except asyncio.CancelledError:
                 raise
@@ -325,6 +327,9 @@ class MoonrakerClient:
             response = await self._request(
                 "printer.gcode.script", {"script": script}, timeout=timeout
             )
+        except asyncio.TimeoutError:
+            log.warning("moonraker: gcode timeout (%s): %ss", script, timeout)
+            return False, "timeout"
         except Exception as exc:
             log.warning("moonraker: gcode failed (%s): %s", script, exc)
             return False, str(exc)

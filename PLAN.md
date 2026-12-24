@@ -150,7 +150,7 @@
 
 ### Tests and CI
 
-- 225 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 227 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 
