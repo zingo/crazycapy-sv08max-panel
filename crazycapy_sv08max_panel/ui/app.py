@@ -77,6 +77,7 @@ class App:
         self._return_pages: list[Page] = []
         self._tasks: set[asyncio.Task] = set()
         self._calibration_task: Optional[asyncio.Task] = None
+        self._stop_task: Optional[asyncio.Task] = None
         self._switching_to_stock = False
         self._overlay_touch_guard_until = 0.0
 
@@ -175,6 +176,7 @@ class App:
             "stopping",
             "StoppingScreen",
             self.panel,
+            self.state,
             display_page=self.config.panel.canvas_page,
         )
         self.finish = make(
@@ -486,6 +488,48 @@ class App:
             target = Page.MAIN
         self.show_page(target)
 
+    async def _stop_print_loop(self) -> None:
+        attempt = 0
+        try:
+            while self.state.print_state in ("printing", "paused"):
+                attempt += 1
+                if attempt == 1:
+                    self.state.stop_status = "Stopping, please wait..."
+                else:
+                    self.state.stop_status = (
+                        f"Still stopping - retrying (attempt {attempt})..."
+                    )
+                ok = await self.moonraker.gcode("CANCEL_PRINT", timeout=75.0)
+                if self.state.print_state not in ("printing", "paused"):
+                    break
+                if ok:
+                    self.state.stop_status = "Stopping, please wait..."
+                    await asyncio.sleep(1.0)
+                else:
+                    self.state.stop_status = (
+                        f"Stop failed - retrying (attempt {attempt + 1})..."
+                    )
+                    await asyncio.sleep(3.0)
+        finally:
+            if self._stop_task is asyncio.current_task():
+                self._stop_task = None
+                self.state.stop_status = ""
+
+    def cancel_print(self) -> None:
+        self.state.stop_status = "Stopping, please wait..."
+        if self._stop_task is not None and not self._stop_task.done():
+            self._stop_task.cancel()
+        task = asyncio.create_task(self._stop_print_loop())
+        self._stop_task = task
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def _cancel_stop_task(self) -> None:
+        if self._stop_task is not None and not self._stop_task.done():
+            self._stop_task.cancel()
+        self._stop_task = None
+        self.state.stop_status = ""
+
     def show_page(self, target: Union[Page, int]) -> None:
         try:
             page = Page(target)
@@ -494,6 +538,8 @@ class App:
             return
         if self._current_page == page:
             return
+        if self._current_page == Page.STOPPING and page != Page.STOPPING:
+            self._cancel_stop_task()
         if page == Page.WIFI_DIALOG:
             if self._current_page == Page.WIFI_LIST:
                 self.network_ui.dialog_mode = "forget"

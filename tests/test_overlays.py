@@ -476,6 +476,41 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(app._current_page, Page.MAIN)
 
+    async def test_cancel_print_retries_until_print_state_changes(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        app = App(Config(), state)
+        calls = []
+        statuses = []
+
+        async def gcode(script: str, timeout: float = 10.0) -> bool:
+            calls.append((script, timeout))
+            statuses.append(state.stop_status)
+            if len(calls) == 1:
+                return False
+            state.print_state = "cancelled"
+            return True
+
+        async def no_sleep(_seconds: float) -> None:
+            pass
+
+        app.moonraker.gcode = gcode
+        with patch(
+            "crazycapy_sv08max_panel.ui.app.asyncio.sleep",
+            side_effect=no_sleep,
+        ):
+            app.cancel_print()
+            task = app._stop_task
+            self.assertIsNotNone(task)
+            await asyncio.wait_for(task, 1.0)
+        self.assertEqual(
+            calls,
+            [("CANCEL_PRINT", 75.0), ("CANCEL_PRINT", 75.0)],
+        )
+        self.assertIn("Stopping", statuses[0])
+        self.assertIn("retrying", statuses[1])
+        self.assertEqual(state.stop_status, "")
+
     async def test_app_inline_toast_then_modal_fallback(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()

@@ -37,6 +37,7 @@ class PrinterState:
     position: Tuple[float, float, float] = (0.0, 0.0, 0.0)
     homed_axes: str = ""
     move_error: str = ""
+    stop_status: str = ""
     has_demon: bool = False
     has_long_unload: bool = False
     has_quad_gantry_level: bool = False

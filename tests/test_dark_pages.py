@@ -331,6 +331,19 @@ class DarkSpecialScreenTests(unittest.TestCase):
         screen.update()
         self.assertEqual(self.panel.sent, [])
 
+    def test_stopping_shows_retry_status_and_back_button(self) -> None:
+        state = PrinterState()
+        state.print_state = "printing"
+        state.stop_status = "Still stopping - retrying (attempt 2)..."
+        screen = DarkStoppingScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"STOPPING PRINT"', sent)
+        self.assertIn(b'"Still stopping - retrying (attempt 2)..."', sent)
+        self.assertIn(b'"BACK"', sent)
+        self.assertTrue(_tap(screen, BUTTON_ONE, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.MAIN])
+
     def test_fan_page_shows_only_detected_fans(self) -> None:
         state = PrinterState()
         state.fan_objects = [

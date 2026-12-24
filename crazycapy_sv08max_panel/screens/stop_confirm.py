@@ -16,7 +16,11 @@ class StopConfirmScreen(BaseScreen):
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == 0:
-            ctx.run_gcode("CANCEL_PRINT")
+            cancel_print = getattr(ctx, "cancel_print", None)
+            if cancel_print is not None:
+                cancel_print()
+            else:
+                ctx.run_gcode("CANCEL_PRINT")
             ctx.show_page(Page.STOPPING)
             return True
         if widget == 1:
