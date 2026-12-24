@@ -489,12 +489,16 @@ class App:
         self.show_page(target)
 
     @staticmethod
-    def _is_cold_extrude_error(error: str) -> bool:
+    def _should_use_direct_cancel(error: str) -> bool:
         lowered = error.lower()
-        return (
-            "extrude below minimum temp" in lowered
-            or "min_extrude_temp" in lowered
-        )
+        if not lowered:
+            return False
+        if any(
+            marker in lowered
+            for marker in ("not connected", "timeout", "timed out")
+        ):
+            return False
+        return True
 
     async def _stop_print_loop(self) -> None:
         attempt = 0
@@ -518,7 +522,7 @@ class App:
                 )
                 if self.state.print_state not in ("printing", "paused"):
                     break
-                if not direct_cancel and self._is_cold_extrude_error(error):
+                if not direct_cancel and self._should_use_direct_cancel(error):
                     direct_cancel = True
                     continue
                 if ok:
