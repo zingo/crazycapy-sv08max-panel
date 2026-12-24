@@ -98,7 +98,9 @@ macros. Demon macros are supported but never required.
   remains the compact source for layer progress.
 - Its content survives popups, pause, stop, and returning to print page.
 - Shutdown/cancel shows the stopping page and retries `CANCEL_PRINT` while
-  Klipper is busy (up to 75 s per attempt), with live retry status. The dark
+  Klipper is busy (up to 75 s per attempt), with live retry status. If the
+  cancel macro fails with a cold-nozzle `Extrude below minimum temp` error,
+  the panel falls back to `CANCEL_PRINT_BASE` + `TURN_OFF_HEATERS`. The dark
   stopping page has a **Back** button to return and retry stop later. When the
   cancel completes it shows the automatic print-finished summary with
   filename, duration, Done, and Reprint.
@@ -362,5 +364,5 @@ switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
 overlays, live Klipper/Moonraker messages, dark special pages, preset keypad,
-and auto-detected fan/light controls. 221 unit tests. See
+and auto-detected fan/light controls. 223 unit tests. See
 `PLAN.md` for remaining milestones.

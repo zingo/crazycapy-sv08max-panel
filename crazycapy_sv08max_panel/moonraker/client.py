@@ -318,18 +318,27 @@ class MoonrakerClient:
         except Exception as exc:
             log.warning("moonraker: update status failed: %s", exc)
 
-    async def gcode(self, script: str, timeout: float = 10.0) -> bool:
+    async def gcode_response(
+        self, script: str, timeout: float = 10.0
+    ) -> tuple[bool, str]:
         try:
             response = await self._request(
                 "printer.gcode.script", {"script": script}, timeout=timeout
             )
         except Exception as exc:
             log.warning("moonraker: gcode failed (%s): %s", script, exc)
-            return False
+            return False, str(exc)
         if isinstance(response, dict) and response.get("error"):
             log.warning("moonraker: gcode error (%s): %s", script, response["error"])
-            return False
-        return True
+            error = response["error"]
+            if isinstance(error, dict):
+                return False, str(error.get("message") or error)
+            return False, str(error)
+        return True, ""
+
+    async def gcode(self, script: str, timeout: float = 10.0) -> bool:
+        ok, _error = await self.gcode_response(script, timeout)
+        return ok
 
 
 def _read_json(url: str) -> dict:

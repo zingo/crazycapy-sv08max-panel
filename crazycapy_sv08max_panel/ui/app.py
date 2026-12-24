@@ -488,23 +488,47 @@ class App:
             target = Page.MAIN
         self.show_page(target)
 
+    @staticmethod
+    def _is_cold_extrude_error(error: str) -> bool:
+        lowered = error.lower()
+        return (
+            "extrude below minimum temp" in lowered
+            or "min_extrude_temp" in lowered
+        )
+
     async def _stop_print_loop(self) -> None:
         attempt = 0
+        direct_cancel = False
         try:
             while self.state.print_state in ("printing", "paused"):
                 attempt += 1
-                if attempt == 1:
-                    self.state.stop_status = "Stopping, please wait..."
+                if direct_cancel:
+                    self.state.stop_status = "Stopping - using direct cancel..."
+                    script = "CANCEL_PRINT_BASE\nTURN_OFF_HEATERS"
                 else:
-                    self.state.stop_status = (
-                        f"Still stopping - retrying (attempt {attempt})..."
-                    )
-                ok = await self.moonraker.gcode("CANCEL_PRINT", timeout=75.0)
+                    if attempt == 1:
+                        self.state.stop_status = "Stopping, please wait..."
+                    else:
+                        self.state.stop_status = (
+                            f"Still stopping - retrying (attempt {attempt})..."
+                        )
+                    script = "CANCEL_PRINT"
+                ok, error = await self.moonraker.gcode_response(
+                    script, timeout=75.0
+                )
                 if self.state.print_state not in ("printing", "paused"):
                     break
+                if not direct_cancel and self._is_cold_extrude_error(error):
+                    direct_cancel = True
+                    continue
                 if ok:
                     self.state.stop_status = "Stopping, please wait..."
                     await asyncio.sleep(1.0)
+                elif direct_cancel:
+                    self.state.stop_status = (
+                        f"Direct stop pending - retrying (attempt {attempt + 1})..."
+                    )
+                    await asyncio.sleep(3.0)
                 else:
                     self.state.stop_status = (
                         f"Stop failed - retrying (attempt {attempt + 1})..."

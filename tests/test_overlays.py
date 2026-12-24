@@ -483,18 +483,20 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         calls = []
         statuses = []
 
-        async def gcode(script: str, timeout: float = 10.0) -> bool:
+        async def gcode_response(
+            script: str, timeout: float = 10.0
+        ) -> tuple[bool, str]:
             calls.append((script, timeout))
             statuses.append(state.stop_status)
             if len(calls) == 1:
-                return False
+                return False, "timeout"
             state.print_state = "cancelled"
-            return True
+            return True, ""
 
         async def no_sleep(_seconds: float) -> None:
             pass
 
-        app.moonraker.gcode = gcode
+        app.moonraker.gcode_response = gcode_response
         with patch(
             "crazycapy_sv08max_panel.ui.app.asyncio.sleep",
             side_effect=no_sleep,
@@ -509,6 +511,38 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("Stopping", statuses[0])
         self.assertIn("retrying", statuses[1])
+        self.assertEqual(state.stop_status, "")
+
+    async def test_cancel_print_uses_direct_cancel_on_cold_extrude(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        app = App(Config(), state)
+        calls = []
+        statuses = []
+
+        async def gcode_response(
+            script: str, timeout: float = 10.0
+        ) -> tuple[bool, str]:
+            calls.append((script, timeout))
+            statuses.append(state.stop_status)
+            if script == "CANCEL_PRINT":
+                return False, "Extrude below minimum temp"
+            state.print_state = "cancelled"
+            return True, ""
+
+        app.moonraker.gcode_response = gcode_response
+        app.cancel_print()
+        task = app._stop_task
+        self.assertIsNotNone(task)
+        await asyncio.wait_for(task, 1.0)
+        self.assertEqual(
+            calls,
+            [
+                ("CANCEL_PRINT", 75.0),
+                ("CANCEL_PRINT_BASE\nTURN_OFF_HEATERS", 75.0),
+            ],
+        )
+        self.assertIn("direct cancel", statuses[1])
         self.assertEqual(state.stop_status, "")
 
     async def test_app_inline_toast_then_modal_fallback(self):
