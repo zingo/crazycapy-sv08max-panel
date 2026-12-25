@@ -80,11 +80,14 @@
 - Custom canvas main dashboard on stock page 1 (replaces stock page 10):
   Home/Move/Files/Setup icon sidebar, horizontal temperature window titled with
   the Mainsail printer name / hostname fallback (Nozzle/Bed/Chamber
-  current/wanted temperatures and power bars) with top-right FAN/LIGHT and WIFI
+  or auto-detected chamber sensor pairs, with long-press selection stored in
+  config) and top-right FAN/LIGHT and WIFI
   buttons beside it, and full-width live Thermal
   history plot with a 30-minute scale (background per-second samples across all
   pages, minute scroll, rightmost 1-minute live gap, redraw on return).
-  Temperature keypads with configured ranges and clamping; missing chamber shown
+  Temperature keypads with configured ranges and clamping; auto-detected
+  read-only temperature sensors for the chamber slot (long-press setup with
+  numbered 1/2 slots, AUTO/heater modes, config backup + sync); missing chamber shown
   as X/X.
 - Printing dashboard, progress/ETA/layer HUD, filename, scrolling message log,
   pause/resume, fan/light shortcuts, stop confirmation, stopping and
@@ -115,9 +118,9 @@
   ignored-error options; no config edits normally needed. Per-page theme
   overrides use `themes/<theme>/<page>.py` with `screens/<page>.py` fallback;
   `theme = "stock"` forces stock screens. The UI settings file beside
-  `printer.cfg` stores commented theme, language, and ignored_errors values
-  with atomic writes, a `.bak` mirror, and sync; in-app selection is available
-  from
+  `printer.cfg` stores commented theme, chamber_display, language, and
+  ignored_errors values with atomic writes, a `.bak` mirror, and sync;
+  in-app selection is available from
   Setup → Theme and persisted in
   `printer_data/config/crazycapy-sv08max-panel.cfg` beside `printer.cfg`, editable in
   Mainsail and reloaded when changed. Fallback details ride on the existing
@@ -153,7 +156,7 @@
 
 ### Tests and CI
 
-- 229 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 249 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 
@@ -194,6 +197,7 @@
 
 - Canvas mode/custom screens or custom TFT for new UI beyond stock pages.
 - Camera snapshots, timelapse UI, Obico, PLR, i18n expansion, graphs.
+- Chamber display follow-ups: optional custom short title (reuse the existing Wi-Fi keyboard, no new keyboard UI) and additional display/palette overrides in the `[ui]` config file.
 - Screenshots/troubleshooting docs and broader hardware validation.
 - Fake-print testing idea (not implemented): let `FAKE_PRINT=1` emulate Adjust
   Speed/Flow/Fan/Z changes in memory so the displayed values change while

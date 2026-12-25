@@ -8,7 +8,9 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
+
+from .chamber import ChamberSelection, normalize_selection
 
 try:
     import tomllib
@@ -186,6 +188,7 @@ def _write_settings_file(path: str | Path, content: str) -> bool:
 
 _SETTING_COMMENT_PREFIXES: Dict[str, tuple[str, ...]] = {
     "theme": ("# Available themes:", "# UI theme"),
+    "chamber_display": ("# Chamber card:",),
     "language": ("# UI language",),
     "ignored_errors": ("# Error messages containing",),
 }
@@ -202,6 +205,11 @@ def _setting_comments(key: str) -> List[str]:
         return [
             f"# Available themes: {', '.join(names)}",
             "# UI theme used by the panel (also selectable in Setup -> Theme).",
+        ]
+    if key == "chamber_display":
+        return [
+            '# Chamber card: "auto", "heater", or a list of up to 2 '
+            "temperature sensor names."
         ]
     if key == "language":
         return ['# UI language code, for example "en".']
@@ -301,6 +309,7 @@ def ensure_ui_settings_file(
     path: str | Path,
     *,
     theme: str,
+    chamber_display: Union[str, List[str]],
     language: str,
     ignored_errors: List[str],
 ) -> bool:
@@ -308,6 +317,10 @@ def ensure_ui_settings_file(
     updates: Dict[str, str] = {}
     if "theme" not in existing:
         updates["theme"] = json.dumps(str(theme))
+    if "chamber_display" not in existing:
+        updates["chamber_display"] = json.dumps(
+            normalize_selection(chamber_display)
+        )
     if "language" not in existing:
         updates["language"] = json.dumps(str(language))
     if "ignored_errors" not in existing:
@@ -335,6 +348,29 @@ def load_theme_file(path: str | Path) -> Optional[str]:
 
 def save_theme_file(path: str | Path, theme: str) -> bool:
     return _update_ui_settings(path, {"theme": json.dumps(theme)})
+
+
+def load_chamber_display(path: str | Path) -> ChamberSelection:
+    ui = _load_ui_dict(path)
+    if ui is None:
+        return "auto"
+    return normalize_selection(ui.get("chamber_display"))
+
+
+def save_chamber_display(
+    path: str | Path, selection: Union[str, List[str]]
+) -> bool:
+    normalized = normalize_selection(selection)
+    ui = _load_ui_dict(path)
+    if (
+        ui is not None
+        and "chamber_display" in ui
+        and normalize_selection(ui.get("chamber_display")) == normalized
+    ):
+        return True
+    return _update_ui_settings(
+        path, {"chamber_display": json.dumps(normalized)}
+    )
 
 
 def load_language_file(path: str | Path) -> Optional[str]:

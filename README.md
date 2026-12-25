@@ -27,7 +27,7 @@ macros. Demon macros are supported but never required.
   speed/flow/fan, Z-offset, position DRO, XY/Z jog, homing and motor unlock);
   and dark canvas special pages — temperature keypad with quick presets,
   stop confirm, stopping, print finished, filament/move errors, fan/light,
-  homing and chamber tip.
+  homing, chamber tip, and the shared chamber temperature setup page.
 - **Themed popups**: Klipper/Moonraker message and macro-prompt overlays use
   the active theme palette with severity-colored borders, headers and body
   tints (info/warning/error). Short auto-dismissing messages (up to 6 wrapped
@@ -39,10 +39,6 @@ macros. Demon macros are supported but never required.
   or restart needed. The choice is saved to
   `printer_data/config/crazycapy-sv08max-panel.cfg` beside `printer.cfg`,
   editable in Mainsail, and reloads automatically if edited externally.
-- The UI settings file stores commented `theme`, `language`, and
-  `ignored_errors` settings; changes are written atomically, mirrored to
-  `crazycapy-sv08max-panel.cfg.bak`, synced to disk, and external edits apply
-  live. The TOML file still supplies defaults/fallbacks.
 - Theme folders live at `crazycapy_sv08max_panel/themes/<theme>/`; add an
   `__init__.py` and only the page files that differ (e.g. `dark/main.py`).
   Missing pages fall back to stock, so new themes can be added incrementally
@@ -59,7 +55,25 @@ macros. Demon macros are supported but never required.
 - Temperature ranges come from **Klipper config**, and entered values and
   presets are clamped.
 - Heater **power percentage** plus heat colours.
-- Missing chamber heater shows a clear `X/` `X` instead of misleading `0/0`.
+- **Auto-detected temperature sensors** (`temperature_sensor`, `temperature_host`,
+  `temperature_fan`, `temperature_generic`). Without a chamber heater, the
+  Chamber slot defaults to up to two `chamber`-named sensors, then
+  Toolhead + Host CPU, showing plain values (`29 | 31`) without `/` or a power
+  bar; with a chamber heater it shows heater current/target as before.
+- **Long-press** the Chamber card on Main or Printing (~0.7 s) to open the
+  shared setup page: tap sensors to assign slots **1** and **2**, or select
+  **Chamber heater** / **AUTO**. The card title follows the selected sensors,
+  the choice is stored as `chamber_display` in `crazycapy-sv08max-panel.cfg`,
+  and the page uses the stock or dark palette to match the active theme.
+  Long-press opens automatically while held; short-press without a chamber
+  heater still opens the hint popup. Missing chamber heater with no sensors
+  shows `X`.
+- The UI settings file beside `printer.cfg`
+  (`crazycapy-sv08max-panel.cfg`) stores `theme`, `chamber_display`,
+  `language`, and `ignored_errors`, with a comment above each setting. Changes
+  are written atomically, mirrored to `crazycapy-sv08max-panel.cfg.bak`, synced
+  to disk, and external edits are picked up live. The TOML file still supplies
+  defaults/fallbacks.
 
 **Fan and LED page**
 
@@ -185,8 +199,8 @@ macros. Demon macros are supported but never required.
 
 **Safe to try**
 
-- Reuses the stock TFT and service, with a one-command test mode that restores the
-  previous UI on exit (even on Ctrl+C or an abrupt kill).
+- Reuses the stock TFT and service, with a one-command test mode that restores
+  the previous UI on exit (even on Ctrl+C or an abrupt kill).
 
 ## Latest Klipper and Demon Tools
 
@@ -275,8 +289,10 @@ sudo tools/install-service.sh
 
 - `install.sh` creates the Python venv and the editable config; it does not touch systemd.
 - No config edits are normally needed. The defaults use `/dev/ttyS4` at `115200` (fast link `512000`), canvas page `1`, and `localhost:7125`. Edit only for a non-standard serial port/remote Moonraker, or to change fallback UI defaults such as language or ignored errors.
-  The app-selected theme is stored in the UI config file next to `printer.cfg`
-  and takes precedence over the config default.
+  Theme, chamber display, language, and ignored errors are stored in the UI
+  config file next to `printer.cfg` and take precedence over config defaults.
+  Each setting has a comment in the file. Each change is written atomically,
+  mirrored to `crazycapy-sv08max-panel.cfg.bak`, and synced to disk.
 - `install-service.sh` installs `crazycapy-sv08max-panel.service`, disables the stock service's autostart, and enables this panel.
 - The service log is written to `/home/sovol/printer_data/logs/crazycapy-sv08max-panel.log`, beside `moonraker.log` and `klippy.log`.
 - If the installed checkout loses `venv/` or its config (for example after a hard recovery), the systemd unit runs `install.sh` automatically before starting.
@@ -370,5 +386,5 @@ switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
 overlays, live Klipper/Moonraker messages, dark special pages, preset keypad,
-and auto-detected fan/light controls. 229 unit tests. See
+and auto-detected fan/light controls. 249 unit tests. See
 `PLAN.md` for remaining milestones.

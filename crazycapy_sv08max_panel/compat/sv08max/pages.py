@@ -47,6 +47,7 @@ class Page(IntEnum):
     FAN_LED_NO_CHAMBER = 77
     CHAMBER_TIP = 90
     THEME_SELECT = 91
+    TEMP_SETUP = 92
 
 
 class MainWidget(IntEnum):

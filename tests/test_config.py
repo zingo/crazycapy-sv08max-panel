@@ -9,10 +9,12 @@ from crazycapy_sv08max_panel.config import (
     PanelConfig,
     default_theme_file,
     ensure_ui_settings_file,
+    load_chamber_display,
     load_config,
     load_ignored_errors_file,
     load_language_file,
     load_theme_file,
+    save_chamber_display,
     save_ignored_errors_file,
     save_language_file,
     save_theme_file,
@@ -110,6 +112,38 @@ class ConfigTests(unittest.TestCase):
             )
             self.assertIsNone(load_theme_file(path))
 
+    def test_chamber_display_round_trip_backup_and_sync(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "crazycapy-sv08max-panel.cfg"
+            self.assertEqual(load_chamber_display(path), "auto")
+            with patch("crazycapy_sv08max_panel.config.os.sync") as sync:
+                self.assertTrue(save_theme_file(path, "dark"))
+                self.assertTrue(save_chamber_display(path, [
+                    "temperature_sensor Chamber_Top",
+                    "temperature_sensor Chamber_Base",
+                ]))
+            self.assertGreaterEqual(sync.call_count, 4)
+            self.assertEqual(load_theme_file(path), "dark")
+            self.assertEqual(
+                load_chamber_display(path),
+                [
+                    "temperature_sensor Chamber_Top",
+                    "temperature_sensor Chamber_Base",
+                ],
+            )
+            backup = path.parent / f"{path.name}.bak"
+            self.assertTrue(backup.exists())
+            self.assertEqual(backup.read_text(encoding="utf-8"), path.read_text(encoding="utf-8"))
+            self.assertTrue(save_chamber_display(path, "heater"))
+            self.assertEqual(load_chamber_display(path), "heater")
+            self.assertEqual(backup.read_text(encoding="utf-8"), path.read_text(encoding="utf-8"))
+            self.assertEqual(load_theme_file(path), "dark")
+            self.assertTrue(save_chamber_display(path, "auto"))
+            self.assertEqual(load_chamber_display(path), "auto")
+            self.assertEqual(load_theme_file(path), "dark")
+            path.write_text("broken [", encoding="utf-8")
+            self.assertEqual(load_chamber_display(path), "auto")
+
     def test_language_and_ignored_errors_round_trip_with_comments(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "crazycapy-sv08max-panel.cfg"
@@ -126,9 +160,15 @@ class ConfigTests(unittest.TestCase):
                 ["Unknown command: LOG_Z", "known"],
             )
             self.assertTrue(save_theme_file(path, "dark"))
+            self.assertTrue(save_chamber_display(path, "auto"))
             text = path.read_text(encoding="utf-8")
             self.assertEqual(text.count("# Available themes:"), 1)
             self.assertIn("# UI theme used by the panel", text)
+            self.assertIn(
+                '# Chamber card: "auto", "heater", or a list of up to 2 '
+                "temperature sensor names.\nchamber_display = \"auto\"",
+                text,
+            )
             self.assertIn(
                 '# UI language code, for example "en".\nlanguage = "en"',
                 text,
@@ -146,27 +186,32 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue(ensure_ui_settings_file(
                 path,
                 theme="dark",
+                chamber_display="auto",
                 language="en",
                 ignored_errors=["Known"],
             ))
             text = path.read_text(encoding="utf-8")
-            for key in ("theme", "language", "ignored_errors"):
+            for key in ("theme", "chamber_display", "language", "ignored_errors"):
                 self.assertIn(f"{key} = ", text)
                 self.assertIn("# ", text)
             self.assertIn("# UI theme used by the panel", text)
+            self.assertIn("# Chamber card:", text)
             self.assertIn("# UI language code", text)
             self.assertIn("# Error messages containing", text)
             self.assertEqual(load_theme_file(path), "dark")
+            self.assertEqual(load_chamber_display(path), "auto")
             self.assertEqual(load_language_file(path), "en")
             self.assertEqual(load_ignored_errors_file(path), ["Known"])
             path.write_text('[ui]\ntheme = "stock"\n', encoding="utf-8")
             self.assertTrue(ensure_ui_settings_file(
                 path,
                 theme="dark",
+                chamber_display="heater",
                 language="fr",
                 ignored_errors=[],
             ))
             self.assertEqual(load_theme_file(path), "stock")
+            self.assertEqual(load_chamber_display(path), "heater")
             self.assertEqual(load_language_file(path), "fr")
             self.assertEqual(load_ignored_errors_file(path), [])
 

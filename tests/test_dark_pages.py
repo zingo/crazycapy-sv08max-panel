@@ -117,6 +117,8 @@ class DarkSpecialScreenTests(unittest.TestCase):
         sent = b"".join(self.panel.sent)
         self.assertIn(b'"CHAMBER HEATER"', sent)
         self.assertIn(b"Chamber heater is not configured", sent)
+        self.assertIn(b"Long-press the", sent)
+        self.assertIn(b"config what to show", sent)
         self.assertTrue(_tap(screen, BUTTON_ONE, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.MAIN])
         self.assertTrue(screen.handle_component(ChamberTipWidget.YES, self.ctx))

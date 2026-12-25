@@ -17,12 +17,13 @@ from ..compat.sv08max.objects import (
 from ..compat.sv08max.pages import MainWidget, Page
 from ..config import UiConfig
 from ..moonraker.state import Heater, PrinterState, clamp_temperature
-from ..panel.protocol import add
+from ..panel.protocol import TouchEvent, add
 from ..panel.serial import Panel
-from ..theme import target_color
+from ..theme import OFF, heat_color, target_color
 from .base import ScreenContext
-from .keypad import open_temperature_keypad
+from .keypad import open_chamber_action, open_temperature_keypad
 from .placeholders import not_implemented
+from .press import LongPress
 from .widgets import TftWriter
 
 
@@ -55,11 +56,36 @@ class MainScreen:
         self.ui = ui
         self.display_page = Page.MAIN.value
         self.writer = TftWriter(panel)
+        self._chamber_press = LongPress(
+            self._long_chamber, self._short_chamber
+        )
 
     def reset(self) -> None:
         self.writer.reset()
+        self._chamber_press.cancel()
+
+    def _long_chamber(self, ctx: ScreenContext) -> None:
+        ctx.show_page(Page.TEMP_SETUP)
+
+    def _short_chamber(self, ctx: ScreenContext) -> None:
+        open_chamber_action(self.panel, self.state, ctx)
+
+    def handle_component_release(
+        self, widget: int, ctx: ScreenContext
+    ) -> bool:
+        if widget == MainWidget.CHAMBER_TEMP:
+            return self._chamber_press.release(ctx)
+        return False
+
+    def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
+        if event.pressed:
+            return False
+        return self._chamber_press.release(ctx)
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
+        if widget == MainWidget.CHAMBER_TEMP:
+            self._chamber_press.start(ctx)
+            return True
         control = _TEMP_CONTROLS.get(widget)
         if control is not None:
             open_temperature_keypad(
@@ -109,14 +135,32 @@ class MainScreen:
         self._set_heater(NOZZLE_TEMP, NOZZLE_TARGET, state.extruder)
         self._set_heater(BED_TEMP, BED_TARGET, state.bed)
 
-        if state.chamber is not None:
+        mode, names = state.chamber_display_mode()
+        if mode == "heater" and state.chamber is not None:
             self._set_heater(CHAMBER_TEMP, CHAMBER_TARGET, state.chamber)
+        elif mode == "sensors" and names:
+            self._set_sensors(CHAMBER_TEMP, CHAMBER_TARGET, names)
         else:
             self.writer.text(CHAMBER_TEMP, "X/")
             self.writer.text(CHAMBER_TARGET, "X")
+            self.writer.color(CHAMBER_TEMP, OFF)
+            self.writer.color(CHAMBER_TARGET, OFF)
 
         self.panel.send(add(TEMP_GRAPH, 0, _graph_value(state.extruder.temperature)))
         self.panel.send(add(TEMP_GRAPH, 1, _graph_value(state.bed.temperature)))
+
+    def _set_sensors(
+        self, temp_obj: str, target_obj: str, names: list[str]
+    ) -> None:
+        temp_range = self.state.temp_ranges.get("chamber", (0.0, 100.0))
+        values = [self.state.temp_sensors.get(name) for name in names]
+        for obj, value in zip((temp_obj, target_obj), values):
+            if value is None:
+                self.writer.text(obj, "--")
+                self.writer.color(obj, OFF)
+            else:
+                self.writer.text(obj, str(_round(value)))
+                self.writer.color(obj, heat_color(value, temp_range))
 
     def _set_heater(
         self,

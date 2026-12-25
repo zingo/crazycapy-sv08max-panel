@@ -13,6 +13,7 @@ from typing import Any, Dict, Optional
 import websockets
 
 from .. import __version__
+from ..chamber import discover_temp_sensors
 from .state import PrinterState
 
 log = logging.getLogger(__name__)
@@ -229,6 +230,18 @@ class MoonrakerClient:
         self.state.has_resonance_tester = "resonance_tester" in available
         self.state.has_extruder = "extruder" in available
         self.state.has_heater_bed = "heater_bed" in available
+        self.state.has_chamber_heater = (
+            "heater_generic chamber_temp" in available
+        )
+        if not self.state.has_chamber_heater:
+            self.state.chamber = None
+        sensor_objects = discover_temp_sensors(available)
+        self.state.temp_sensor_objects = sensor_objects
+        self.state.temp_sensors = {
+            name: value
+            for name, value in self.state.temp_sensors.items()
+            if name in sensor_objects
+        }
         log.info("moonraker: demon macros=%s", self.state.has_demon)
         log.info("moonraker: long unload=%s", self.state.has_long_unload)
         log.info(
@@ -236,13 +249,18 @@ class MoonrakerClient:
             self.state.fan_objects,
             self.state.light_objects,
         )
+        log.info("moonraker: temp sensors %s", sensor_objects)
 
-        objects = {name: None for name in DESIRED_OBJECTS if name in available}
+        objects: Dict[str, Any] = {
+            name: None for name in DESIRED_OBJECTS if name in available
+        }
         for sensor in sorted(available):
             if sensor.startswith(
                 ("filament_switch_sensor ", "filament_motion_sensor ")
             ):
                 objects[sensor] = None
+        for sensor in sensor_objects:
+            objects[sensor] = ["temperature"]
         if "gcode_macro _FILAMENT_VARIABLES" in available:
             objects["gcode_macro _FILAMENT_VARIABLES"] = None
         objects.update({name: None for name in self.state.fan_objects})

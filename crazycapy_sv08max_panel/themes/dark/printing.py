@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from typing import List, Optional, Tuple
 
+from ...chamber import format_temp
 from ...compat.sv08max.pages import Page
 from ...formatting import format_duration_compact
 from ...moonraker.state import PrinterState
 from ...panel.protocol import TouchEvent, visibility
 from ...panel.serial import Panel
 from ...screens.base import ScreenContext
+from ...screens.keypad import open_chamber_action
+from ...screens.press import LongPress
 from ...theme import heat_color, target_color
 from ...ui.draw import fill, text_font, wrap_lines
 from .common.heaters import (
@@ -60,6 +63,7 @@ _CARD_X = 400
 _CARD_W = 70
 _CARD_H = 40
 _CARD_YS = (68, 111, 154)
+_CHAMBER_RECT = (_CARD_X, _CARD_YS[2], _CARD_W, _CARD_H)
 
 _BUTTON_X = 10
 _BUTTON_Y = 6
@@ -113,6 +117,14 @@ class PrintingScreen:
         self._message_lines: List[str] = []
         self._redraw_message = False
         self._pressed: Optional[str] = None
+        self._chamber_pressed = False
+        self._chamber_press = LongPress(
+            self._long_chamber, self._short_chamber
+        )
+        self._chamber_layout: Optional[Tuple[object, ...]] = None
+        self._chamber_kind = "empty"
+        self._chamber_names: List[str] = []
+        self._chamber_title = "Chamber"
 
     def reset(self) -> None:
         self._drawn = False
@@ -121,6 +133,12 @@ class PrintingScreen:
         self._message_key = ""
         self._redraw_message = bool(self._message_lines)
         self._pressed = None
+        self._chamber_pressed = False
+        self._chamber_press.cancel()
+        self._chamber_layout = None
+        self._chamber_kind = "empty"
+        self._chamber_names = []
+        self._chamber_title = "Chamber"
 
     def update(self) -> None:
         if not self._drawn:
@@ -129,6 +147,7 @@ class PrintingScreen:
             self._drawn = True
             self._draw_messages()
             self._redraw_message = False
+        self._ensure_chamber_layout()
         self._sync_header()
         self._sync_heaters()
         self._sync_buttons()
@@ -198,7 +217,10 @@ class PrintingScreen:
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         key = _HEATER_WIDGETS.get(widget)
         if key is not None:
-            open_heater_keypad(self.panel, self.state, ctx, key)
+            if key == "chamber":
+                open_chamber_action(self.panel, self.state, ctx)
+            else:
+                open_heater_keypad(self.panel, self.state, ctx, key)
             return True
         if widget == 2:
             ctx.show_page(Page.FAN_LED)
@@ -227,10 +249,31 @@ class PrintingScreen:
         set_heater_target(self.state, ctx, key, value)
         return True
 
+    def _long_chamber(self, ctx: ScreenContext) -> None:
+        self._chamber_pressed = False
+        self._pressed = None
+        self._redraw_action("chamber", False)
+        ctx.show_page(Page.TEMP_SETUP)
+
+    def _short_chamber(self, ctx: ScreenContext) -> None:
+        self._chamber_pressed = False
+        self._pressed = None
+        self._redraw_action("chamber", False)
+        self._activate("chamber", ctx)
+
     def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
         if not event.valid():
             return False
         if not event.pressed:
+            if self._chamber_pressed:
+                self._chamber_pressed = False
+                if _in_rect(_CHAMBER_RECT, event.x, event.y):
+                    self._chamber_press.release(ctx)
+                else:
+                    self._chamber_press.cancel()
+                    self._pressed = None
+                    self._redraw_action("chamber", False)
+                return True
             if self._pressed is not None:
                 self._redraw_action(self._pressed, False)
                 self._pressed = None
@@ -241,12 +284,19 @@ class PrintingScreen:
                     self._redraw_action(self._pressed, False)
                 self._pressed = action
                 self._redraw_action(action, True)
-                self._activate(action, ctx)
+                if action == "chamber":
+                    self._chamber_pressed = True
+                    self._chamber_press.start(ctx)
+                else:
+                    self._activate(action, ctx)
                 return True
         return False
 
     def _activate(self, action: str, ctx: ScreenContext) -> None:
-        if action in ("nozzle", "bed", "chamber"):
+        if action == "chamber":
+            open_chamber_action(self.panel, self.state, ctx)
+            return
+        if action in ("nozzle", "bed"):
             open_heater_keypad(self.panel, self.state, ctx, action)
         elif action == "fan":
             ctx.show_page(Page.FAN_LED)
@@ -309,6 +359,8 @@ class PrintingScreen:
         for card, y in zip(HEATERS, _CARD_YS):
             fill(self.panel, _CARD_X, y, _CARD_W, _CARD_H, PANEL)
             outline(self.panel, _CARD_X, y, _CARD_W, _CARD_H, BORDER)
+            if card.key == "chamber":
+                continue
             text_font(
                 self.panel,
                 _CARD_X + 5,
@@ -368,9 +420,61 @@ class PrintingScreen:
             color, PANEL, 2, 1
         )
 
+    def _ensure_chamber_layout(self) -> None:
+        mode, names = self.state.chamber_display_mode()
+        kind = (
+            "heater"
+            if mode == "heater"
+            else ("sensors" if names else "empty")
+        )
+        title = (
+            self.state.chamber_display_title(10)
+            if kind == "sensors"
+            else "Chamber"
+        )
+        layout_key = (kind, tuple(names), title)
+        if layout_key == self._chamber_layout:
+            return
+        self._chamber_layout = layout_key
+        self._chamber_kind = kind
+        self._chamber_names = list(names)
+        self._chamber_title = title
+        y = _CARD_YS[2]
+        fill(
+            self.panel,
+            _CARD_X + 1,
+            y + 1,
+            _CARD_W - 2,
+            _CARD_H - 2,
+            PANEL,
+        )
+        if kind != "sensors":
+            fill(self.panel, _CARD_X + 5, y + 33, _CARD_W - 10, 3, TRACK)
+        if kind == "sensors" and len(names) == 2:
+            fill(self.panel, _CARD_X + 34, y + 18, 1, 18, BORDER)
+        self._text.reset()
+        self._bars.reset()
+
     def _sync_heaters(self) -> None:
+        if self._chamber_layout is None:
+            self._ensure_chamber_layout()
         for card, y in zip(HEATERS, _CARD_YS):
             key = card.key
+            if key == "chamber":
+                self._text.set(self.panel,
+                    "chamber:label",
+                    _CARD_X + 5,
+                    y + 2,
+                    _CARD_W - 10,
+                    10,
+                    self._chamber_title,
+                    MUTED,
+                    PANEL,
+                    1,
+                    0,
+                )
+                self._sync_chamber_card(y)
+                continue
             heater = heater_state(self.state, key)
             if heater is None:
                 self._text.set(
@@ -450,6 +554,92 @@ class PrintingScreen:
                 int(round((_CARD_W - 10) * power)),
                 ACCENT,
             )
+
+    def _sync_chamber_card(self, y: int) -> None:
+        kind = self._chamber_kind
+        names = self._chamber_names
+        temp_range = self.state.temp_ranges.get("chamber", (0.0, 100.0))
+        if kind == "sensors":
+            values = [self.state.temp_sensors.get(name) for name in names]
+            if len(names) == 1:
+                temp = values[0]
+                self._text.set(self.panel,
+                    "chamber:left",
+                    _CARD_X + 5,
+                    y + 12,
+                    _CARD_W - 10,
+                    18,
+                    format_temp(temp),
+                    heat_color(temp, temp_range) if temp is not None else MUTED,
+                    PANEL,
+                    2,
+                    2,
+                )
+                return
+            for index, temp in enumerate(values[:2]):
+                key = "chamber:left" if index == 0 else "chamber:right"
+                x = _CARD_X + 4 if index == 0 else _CARD_X + 35
+                width = 30 if index == 0 else 31
+                self._text.set(self.panel,
+                    key,
+                    x,
+                    y + 12,
+                    width,
+                    18,
+                    format_temp(temp),
+                    heat_color(temp, temp_range) if temp is not None else MUTED,
+                    PANEL,
+                    2,
+                    2,
+                )
+            return
+        heater = self.state.chamber if kind == "heater" else None
+        if heater is None:
+            cur_text = "X"
+            target_text = "/ X"
+            cur_color = MUTED
+            target_color_value = MUTED
+            power_width = 0
+        else:
+            cur_text = str(int(round(heater.temperature)))
+            target_text = f"/ {int(round(heater.target))}"
+            cur_color = heat_color(heater.temperature, temp_range)
+            target_color_value = target_color(heater.temperature, heater.target)
+            power = max(0.0, min(1.0, heater.power))
+            power_width = int(round((_CARD_W - 10) * power))
+        self._text.set(self.panel,
+            "chamber:cur",
+            _CARD_X + 5,
+            y + 12,
+            30,
+            16,
+            cur_text,
+            cur_color,
+            PANEL,
+            2,
+            0,
+        )
+        self._text.set(self.panel,
+            "chamber:target",
+            _CARD_X + 34,
+            y + 15,
+            31,
+            12,
+            target_text,
+            target_color_value,
+            PANEL,
+            1,
+            1,
+        )
+        self._bars.set(self.panel,
+            "chamber",
+            _CARD_X + 5,
+            y + 33,
+            _CARD_W - 10,
+            3,
+            power_width,
+            ACCENT,
+        )
 
     def _sync_buttons(self) -> None:
         for index, (x, y, w, h, action) in enumerate(_BUTTONS):
@@ -564,3 +754,10 @@ def _message_text(value: str, source: str) -> str:
     if source and source not in ("Klipper", "Display"):
         return f"{source}: {text}"
     return text
+
+
+def _in_rect(
+    rect: Tuple[int, int, int, int], x: int, y: int
+) -> bool:
+    left, top, width, height = rect
+    return left <= x < left + width and top <= y < top + height

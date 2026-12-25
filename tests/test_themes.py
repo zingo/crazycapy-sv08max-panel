@@ -45,6 +45,9 @@ from crazycapy_sv08max_panel.themes.dark.stop_confirm import (
 from crazycapy_sv08max_panel.themes.dark.stopping import (
     StoppingScreen as DarkStoppingScreen,
 )
+from crazycapy_sv08max_panel.themes.dark.temp_setup import (
+    TempSetupScreen as DarkTempSetupScreen,
+)
 
 
 class ThemeTests(unittest.TestCase):
@@ -83,6 +86,7 @@ class ThemeTests(unittest.TestCase):
             ("move_error", "MoveErrorScreen", DarkMoveErrorScreen),
             ("homing", "HomingScreen", DarkHomingScreen),
             ("chamber_tip", "ChamberTipScreen", DarkChamberTipScreen),
+            ("temp_setup", "TempSetupScreen", DarkTempSetupScreen),
         ):
             self.assertIs(
                 load_screen_class(module, name, "dark", fallbacks), cls
