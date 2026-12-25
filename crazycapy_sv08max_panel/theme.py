@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from typing import Tuple
 
 RGB = Tuple[int, int, int]
@@ -60,25 +59,6 @@ def heat_rgb(temperature: float, temp_range: Tuple[float, float]) -> RGB:
 
 def heat_color(temperature: float, temp_range: Tuple[float, float]) -> int:
     return rgb565(*heat_rgb(temperature, temp_range))
-
-
-_WARM_GLOW_RGB: RGB = (255, 175, 80)
-
-
-def pulse_rgb(base: RGB, phase: float, amount: float) -> RGB:
-    """Blend toward a warm incandescent glow; phase is in cycles."""
-    glow = 0.5 + 0.5 * math.sin(2.0 * math.pi * phase)
-    mix = max(0.0, min(1.0, amount)) * glow
-    return _rgb_lerp(base, _WARM_GLOW_RGB, mix)
-
-
-def pulse_color(
-    temperature: float,
-    temp_range: Tuple[float, float],
-    phase: float,
-    amount: float,
-) -> int:
-    return rgb565(*pulse_rgb(heat_rgb(temperature, temp_range), phase, amount))
 
 
 def target_color(

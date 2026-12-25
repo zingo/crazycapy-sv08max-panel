@@ -109,9 +109,6 @@ class OperateScreen:
             self._drawn = True
         self._sync_values()
 
-    def animate(self, now: float) -> None:
-        pass
-
     def _sync_values(self) -> None:
         state = self.state
         if state.print_state == "paused":

@@ -4,7 +4,6 @@ from crazycapy_sv08max_panel.theme import (
     OFF,
     TARGET_IDLE,
     heat_color,
-    pulse_rgb,
     rgb565,
     target_color,
 )
@@ -30,14 +29,6 @@ class ThemeTests(unittest.TestCase):
     def test_target_off_and_idle(self):
         self.assertEqual(target_color(30.0, 0.0), OFF)
         self.assertEqual(target_color(35.0, 35.0), TARGET_IDLE)
-
-    def test_pulse_is_subtle(self):
-        base = (255, 110, 0)
-        self.assertEqual(pulse_rgb(base, 0.75, 0.07), base)
-        bright = pulse_rgb(base, 0.25, 0.07)
-        self.assertNotEqual(bright, base)
-        self.assertLessEqual(abs(bright[1] - base[1]), 10)
-        self.assertLessEqual(abs(bright[2] - base[2]), 10)
 
     def test_target_heating(self):
         near = target_color(30.0, 35.0)

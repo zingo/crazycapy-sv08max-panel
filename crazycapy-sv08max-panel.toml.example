@@ -10,20 +10,12 @@ websocket = "ws://localhost:7125/websocket"
 
 [ui]
 # "dark" = custom canvas main page (themes/dark/main.py); "stock" = stock screens.
-# A theme chosen in Setup -> Theme is saved in the UI file beside
-# printer.cfg (printer_data/config/crazycapy-sv08max-panel.cfg) and overrides this.
+# The UI settings file beside printer.cfg
+# (printer_data/config/crazycapy-sv08max-panel.cfg) stores commented UI settings
+# and overrides these defaults when present.
 theme = "dark"
 # Optional override of the UI settings file location (default below):
 # theme_file = "/home/sovol/printer_data/config/crazycapy-sv08max-panel.cfg"
 language = "en"
 error_auto_dismiss_sec = 8
 ignored_errors = ["Unknown command: LOG_Z"]
-
-# Slow, subtle incandescent glow on hot current-temp numbers.
-# 0.07 = very subtle (only noticeable if you look); 0.15 = clearly visible.
-pulse = true
-pulse_rate_hz = 0.15
-pulse_amount = 0.07
-pulse_min_nozzle = 150
-pulse_min_bed = 50
-pulse_min_chamber = 40

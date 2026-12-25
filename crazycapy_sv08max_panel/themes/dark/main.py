@@ -99,8 +99,6 @@ for _card, _box_x in zip(HEATERS, _BOX_XS):
 
 class MainScreen:
     page = Page.MAIN
-    animated = False
-
     def __init__(
         self,
         panel: Panel,
@@ -203,9 +201,6 @@ class MainScreen:
                     ACCENT if pressed else BORDER,
                 )
                 return
-
-    def animate(self, now: float) -> None:
-        pass
 
     def update(self) -> None:
         if not self._chrome_drawn:

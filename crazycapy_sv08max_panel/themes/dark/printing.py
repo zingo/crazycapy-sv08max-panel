@@ -245,9 +245,6 @@ class PrintingScreen:
                 return True
         return False
 
-    def animate(self, now: float) -> None:
-        pass
-
     def _activate(self, action: str, ctx: ScreenContext) -> None:
         if action in ("nozzle", "bed", "chamber"):
             open_heater_keypad(self.panel, self.state, ctx, action)

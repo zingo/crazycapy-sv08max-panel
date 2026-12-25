@@ -335,6 +335,47 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(b"page 1", sent)
             self.assertIn(b'"Thermal"', sent)
 
+    async def test_language_and_ignored_errors_load_save_and_hot_reload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            path = Path(directory) / "crazycapy-sv08max-panel.cfg"
+            path.write_text(
+                '[ui]\ntheme = "dark"\nlanguage = "de"\n'
+                'ignored_errors = ["Known"]\n',
+                encoding="utf-8",
+            )
+            config.ui.theme_file = str(path)
+            state = PrinterState()
+            app = App(config, state)
+            self.assertEqual(config.ui.language, "de")
+            self.assertFalse(state.messages.error("Known failure", "Test"))
+            self.assertIsNone(state.messages.current)
+            app.set_language("fr")
+            self.assertEqual(config.ui.language, "fr")
+            app.set_ignored_errors(["Other"])
+            self.assertFalse(state.messages.error("Other bad", "Test"))
+            text = path.read_text(encoding="utf-8")
+            self.assertIn(
+                '# UI language code, for example "en".\nlanguage = "fr"',
+                text,
+            )
+            self.assertIn(
+                "# Error messages containing any of these strings are ignored.\n"
+                'ignored_errors = ["Other"]',
+                text,
+            )
+            path.write_text(
+                '[ui]\ntheme = "dark"\nlanguage = "it"\n'
+                'ignored_errors = []\n',
+                encoding="utf-8",
+            )
+            future = os.stat(path).st_mtime + 5
+            os.utime(path, (future, future))
+            app._sync_theme()
+            self.assertEqual(config.ui.language, "it")
+            self.assertTrue(state.messages.error("Other bad", "Test"))
+            self.assertEqual(state.messages.current.text, "Other bad")
+
     async def test_page_log_includes_active_theme(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
