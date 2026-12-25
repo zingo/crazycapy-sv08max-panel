@@ -311,30 +311,6 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(b'"Thermal"', sent)
             self.assertIn('theme = "dark"', path.read_text(encoding="utf-8"))
 
-    async def test_theme_loads_from_file_and_external_edit_is_applied(self):
-        with tempfile.TemporaryDirectory() as directory:
-            config = Config()
-            path = Path(directory) / "crazycapy-sv08max-panel.cfg"
-            path.write_text('[ui]\ntheme = "stock"\n', encoding="utf-8")
-            config.ui.theme = "dark"
-            config.ui.theme_file = str(path)
-            state = PrinterState()
-            app = App(config, state)
-            fake = FakePanel()
-            app.panel = fake
-            app.main.panel = fake
-            self.assertEqual(app.current_theme(), "stock")
-            app.show_page(Page.MAIN)
-            self.assertIn(b"page 10", b"".join(fake.sent))
-            path.write_text('[ui]\ntheme = "dark"\n', encoding="utf-8")
-            future = os.stat(path).st_mtime + 5
-            os.utime(path, (future, future))
-            fake.sent.clear()
-            app._sync_theme()
-            sent = b"".join(fake.sent)
-            self.assertIn(b"page 1", sent)
-            self.assertIn(b'"Thermal"', sent)
-
     async def test_language_and_ignored_errors_load_save_and_hot_reload(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
@@ -376,6 +352,133 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(state.messages.error("Other bad", "Test"))
             self.assertEqual(state.messages.current.text, "Other bad")
 
+    async def test_component_release_dispatches_to_stock_screen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme = "stock"
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            state = PrinterState()
+            app = App(config, state)
+            app.panel = FakePanel()
+            app.show_page(Page.MAIN)
+            app._handle_event(
+                ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, True)
+            )
+            self.assertEqual(app._current_page, Page.MAIN)
+            app._handle_event(
+                ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, False)
+            )
+            self.assertEqual(app._current_page, Page.CHAMBER_TIP)
+
+    async def test_refresh_auto_switches_main_and_printing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            state = PrinterState()
+            state.klippy_state = "ready"
+            state.print_state = "standby"
+            app = App(config, state)
+            app.panel = FakePanel()
+            app.show_page(Page.MAIN)
+
+            async def one_refresh():
+                calls = 0
+
+                async def stop_after(_seconds):
+                    nonlocal calls
+                    calls += 1
+                    if calls >= 2:
+                        raise asyncio.CancelledError
+
+                with patch(
+                    "crazycapy_sv08max_panel.ui.app.asyncio.sleep",
+                    side_effect=stop_after,
+                ):
+                    with self.assertRaises(asyncio.CancelledError):
+                        await app._refresh_loop()
+
+            state.print_state = "printing"
+            await one_refresh()
+            self.assertEqual(app._current_page, Page.PRINTING)
+            state.print_state = "standby"
+            await one_refresh()
+            self.assertEqual(app._current_page, Page.MAIN)
+
+    async def test_back_stack_from_main_and_printing_roots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            state = PrinterState()
+            app = App(config, state)
+            app.panel = FakePanel()
+            roots = (
+                (
+                    Page.MAIN,
+                    (
+                        Page.WIFI_DIALOG,
+                        Page.FAN_LED,
+                        Page.CHAMBER_TIP,
+                        Page.TEMP_SETUP,
+                        Page.TEMP_KEYPAD,
+                    ),
+                ),
+                (
+                    Page.PRINTING,
+                    (
+                        Page.WIFI_DIALOG,
+                        Page.FAN_LED,
+                        Page.CHAMBER_TIP,
+                        Page.TEMP_SETUP,
+                        Page.TEMP_KEYPAD,
+                        Page.OPERATE,
+                        Page.PAUSE_TIP,
+                        Page.PRINT_FILAMENT,
+                    ),
+                ),
+            )
+            state.print_state = "printing"
+            for root, pages in roots:
+                app.show_page(Page.MOVE)
+                app.show_page(root)
+                self.assertEqual(app._current_page, root)
+                for page in pages:
+                    app.show_page(page)
+                    self.assertEqual(app._current_page, page)
+                    app.return_page()
+                    self.assertEqual(app._current_page, root, (root, page))
+                    self.assertEqual(app._page_stack, [], (root, page))
+
+    async def test_back_stack_nested_and_clear_on_root_navigation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            state = PrinterState()
+            state.print_state = "printing"
+            app = App(config, state)
+            app.panel = FakePanel()
+            app.show_page(Page.PRINTING)
+            app.show_page(Page.OPERATE)
+            app.show_page(Page.IF_STOP)
+            app.return_page()
+            self.assertEqual(app._current_page, Page.OPERATE)
+            app.return_page()
+            self.assertEqual(app._current_page, Page.PRINTING)
+            app.show_page(Page.IF_STOP)
+            app.show_page(Page.STOPPING)
+            app.return_page()
+            self.assertEqual(app._current_page, Page.PRINTING)
+            app.show_page(Page.TEMP_SETUP)
+            app.show_page(Page.MOVE)
+            self.assertEqual(app._page_stack, [])
+
     async def test_chamber_display_saves_backup_and_reloads(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
@@ -412,25 +515,29 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(state.chamber_selection, "heater")
             self.assertIn('chamber_display = "heater"', path.read_text(encoding="utf-8"))
 
-    async def test_component_release_dispatches_to_stock_screen(self):
+    async def test_theme_loads_from_file_and_external_edit_is_applied(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
-            config.ui.theme = "stock"
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            path = Path(directory) / "crazycapy-sv08max-panel.cfg"
+            path.write_text('[ui]\ntheme = "stock"\n', encoding="utf-8")
+            config.ui.theme = "dark"
+            config.ui.theme_file = str(path)
             state = PrinterState()
             app = App(config, state)
-            app.panel = FakePanel()
+            fake = FakePanel()
+            app.panel = fake
+            app.main.panel = fake
+            self.assertEqual(app.current_theme(), "stock")
             app.show_page(Page.MAIN)
-            app._handle_event(
-                ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, True)
-            )
-            self.assertEqual(app._current_page, Page.MAIN)
-            app._handle_event(
-                ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, False)
-            )
-            self.assertEqual(app._current_page, Page.CHAMBER_TIP)
+            self.assertIn(b"page 10", b"".join(fake.sent))
+            path.write_text('[ui]\ntheme = "dark"\n', encoding="utf-8")
+            future = os.stat(path).st_mtime + 5
+            os.utime(path, (future, future))
+            fake.sent.clear()
+            app._sync_theme()
+            sent = b"".join(fake.sent)
+            self.assertIn(b"page 1", sent)
+            self.assertIn(b'"Thermal"', sent)
 
     async def test_page_log_includes_active_theme(self):
         with tempfile.TemporaryDirectory() as directory:

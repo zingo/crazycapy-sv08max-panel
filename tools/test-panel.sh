@@ -96,7 +96,17 @@ setsid bash -c '
   fi
   {
     echo "$(date "+%F %T") test-panel parent/app gone without cleanup; forcing restore"
-    pkill -KILL -f "[c]razycapy_sv08max_panel --config" 2>/dev/null || true
+    if pgrep -f "[c]razycapy_sv08max_panel --config" >/dev/null 2>&1; then
+      pkill -INT -f "[c]razycapy_sv08max_panel --config" 2>/dev/null || true
+      sleep 1
+    fi
+    if pgrep -f "[c]razycapy_sv08max_panel --config" >/dev/null 2>&1; then
+      pkill -TERM -f "[c]razycapy_sv08max_panel --config" 2>/dev/null || true
+      sleep 1
+    fi
+    if pgrep -f "[c]razycapy_sv08max_panel --config" >/dev/null 2>&1; then
+      pkill -KILL -f "[c]razycapy_sv08max_panel --config" 2>/dev/null || true
+    fi
     if [[ -n "$restore_service" ]]; then
       systemctl start "$restore_service" || true
     fi

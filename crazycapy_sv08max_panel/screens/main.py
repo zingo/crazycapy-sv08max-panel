@@ -56,12 +56,14 @@ class MainScreen:
         self.ui = ui
         self.display_page = Page.MAIN.value
         self.writer = TftWriter(panel)
+        self._graph: Dict[int, int] = {}
         self._chamber_press = LongPress(
             self._long_chamber, self._short_chamber
         )
 
     def reset(self) -> None:
         self.writer.reset()
+        self._graph.clear()
         self._chamber_press.cancel()
 
     def _long_chamber(self, ctx: ScreenContext) -> None:
@@ -146,8 +148,15 @@ class MainScreen:
             self.writer.color(CHAMBER_TEMP, OFF)
             self.writer.color(CHAMBER_TARGET, OFF)
 
-        self.panel.send(add(TEMP_GRAPH, 0, _graph_value(state.extruder.temperature)))
-        self.panel.send(add(TEMP_GRAPH, 1, _graph_value(state.bed.temperature)))
+        for channel, temperature in (
+            (0, state.extruder.temperature),
+            (1, state.bed.temperature),
+        ):
+            value = _graph_value(temperature)
+            if self._graph.get(channel) == value:
+                continue
+            if self.panel.send(add(TEMP_GRAPH, channel, value)):
+                self._graph[channel] = value
 
     def _set_sensors(
         self, temp_obj: str, target_obj: str, names: list[str]

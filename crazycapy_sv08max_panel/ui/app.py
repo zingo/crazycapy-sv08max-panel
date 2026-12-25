@@ -50,6 +50,11 @@ from .prompt_overlay import PromptOverlay
 log = logging.getLogger(__name__)
 _STOP = object()
 CANCEL_TIMEOUT = 600.0
+_RETURN_PAGES = {
+    Page.TEMP_KEYPAD, Page.WIFI, Page.FAN_LED, Page.CHAMBER_TIP,
+    Page.TEMP_SETUP, Page.WIFI_DIALOG, Page.IF_STOP, Page.OPERATE,
+    Page.STOPPING, Page.PAUSE_TIP, Page.PRINT_FILAMENT,
+}
 
 
 class App:
@@ -95,7 +100,7 @@ class App:
         self._current_page: Optional[Page] = None
         self._print_message_active = False
         self._last_print_state = state.print_state
-        self._return_pages: list[Page] = []
+        self._page_stack: list[Page] = []
         self._tasks: set[asyncio.Task] = set()
         self._calibration_task: Optional[asyncio.Task] = None
         self._stop_task: Optional[asyncio.Task] = None
@@ -562,8 +567,8 @@ class App:
             return None
 
     def return_page(self) -> None:
-        if self._return_pages:
-            target = self._return_pages.pop()
+        if self._page_stack:
+            target = self._page_stack.pop()
         else:
             target = (
                 Page.PRINTING
@@ -575,7 +580,7 @@ class App:
             "paused",
         ):
             target = Page.MAIN
-        self.show_page(target)
+        self.show_page(target, track=False)
 
     @staticmethod
     def _should_use_direct_cancel(error: str) -> bool:
@@ -677,7 +682,9 @@ class App:
         self._stop_task = None
         self.state.stop_status = ""
 
-    def show_page(self, target: Union[Page, int]) -> None:
+    def show_page(
+        self, target: Union[Page, int], *, track: bool = True
+    ) -> None:
         try:
             page = Page(target)
         except ValueError:
@@ -698,18 +705,15 @@ class App:
             Page.PID_CALIBRATING,
         ):
             self.calibration.clear()
-        track_return = page in (
-            Page.TEMP_KEYPAD,
-            Page.WIFI,
-            Page.FAN_LED,
-            Page.CHAMBER_TIP,
-            Page.TEMP_SETUP,
-        ) or (
-            page == Page.WIFI_DIALOG
-            and self._current_page in (Page.MAIN, Page.PRINTING)
-        )
-        if track_return and self._current_page is not None:
-            self._return_pages.append(self._current_page)
+        if track:
+            if page in _RETURN_PAGES:
+                if self._current_page is not None and not (
+                    page == Page.STOPPING
+                    and self._current_page == Page.IF_STOP
+                ):
+                    self._page_stack.append(self._current_page)
+            else:
+                self._page_stack.clear()
         screen = self._screens.get(page)
         display_page = (
             getattr(screen, "display_page", page.value)
