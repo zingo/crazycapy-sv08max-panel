@@ -52,6 +52,10 @@ crazycapy_sv08max_panel/
   `warning_modal` and `error_modal` with `OverlaySeverityStyle(accent, panel,
   border, body, border_width)` for distinct header/body tints and borders.
 
+- Prefer subclassing the stock screen class in theme overrides and reusing its
+  `handle_component`/`handle_slider`/action helpers; override only drawing and
+  touch handling so behavior stays shared and disk/code size stays small.
+
 ## Screen contract
 
 - Match the stock constructor:

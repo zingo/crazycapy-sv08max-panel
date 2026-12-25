@@ -12,13 +12,38 @@ from crazycapy_sv08max_panel.themes import (
     resolve_theme,
     resolve_theme_info,
 )
+from crazycapy_sv08max_panel.themes.dark.chamber_tip import (
+    ChamberTipScreen as DarkChamberTipScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.fan import FanScreen as DarkFanScreen
+from crazycapy_sv08max_panel.themes.dark.filament_error import (
+    FilamentErrorScreen as DarkFilamentErrorScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.finish import (
+    FinishScreen as DarkFinishScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.homing import (
+    HomingScreen as DarkHomingScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.keypad import (
+    KeypadScreen as DarkKeypadScreen,
+)
 from crazycapy_sv08max_panel.themes.dark.main import MainScreen as DarkMainScreen
 from crazycapy_sv08max_panel.themes.dark.move import MoveScreen as DarkMoveScreen
+from crazycapy_sv08max_panel.themes.dark.move_error import (
+    MoveErrorScreen as DarkMoveErrorScreen,
+)
 from crazycapy_sv08max_panel.themes.dark.operate import (
     OperateScreen as DarkOperateScreen,
 )
 from crazycapy_sv08max_panel.themes.dark.printing import (
     PrintingScreen as DarkPrintingScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.stop_confirm import (
+    StopConfirmScreen as DarkStopConfirmScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.stopping import (
+    StoppingScreen as DarkStoppingScreen,
 )
 
 
@@ -48,6 +73,20 @@ class ThemeTests(unittest.TestCase):
             load_screen_class("move", "MoveScreen", "dark", fallbacks),
             DarkMoveScreen,
         )
+        for module, name, cls in (
+            ("fan", "FanScreen", DarkFanScreen),
+            ("keypad", "KeypadScreen", DarkKeypadScreen),
+            ("stop_confirm", "StopConfirmScreen", DarkStopConfirmScreen),
+            ("stopping", "StoppingScreen", DarkStoppingScreen),
+            ("finish", "FinishScreen", DarkFinishScreen),
+            ("filament_error", "FilamentErrorScreen", DarkFilamentErrorScreen),
+            ("move_error", "MoveErrorScreen", DarkMoveErrorScreen),
+            ("homing", "HomingScreen", DarkHomingScreen),
+            ("chamber_tip", "ChamberTipScreen", DarkChamberTipScreen),
+        ):
+            self.assertIs(
+                load_screen_class(module, name, "dark", fallbacks), cls
+            )
         self.assertEqual(fallbacks, {})
         self.assertIs(
             load_screen_class("main", "MainScreen", "stock", fallbacks),
@@ -63,18 +102,15 @@ class ThemeTests(unittest.TestCase):
         )
         fallbacks.clear()
         self.assertIs(
-            load_screen_class("fan", "FanScreen", "dark", fallbacks),
+            load_screen_class("wifi", "WifiScreen", "dark", fallbacks),
             __import__(
-                "crazycapy_sv08max_panel.screens.fan",
-                fromlist=["FanScreen"],
-            ).FanScreen,
+                "crazycapy_sv08max_panel.screens.wifi",
+                fromlist=["WifiScreen"],
+            ).WifiScreen,
         )
         self.assertEqual(
-            fallbacks, {"FanScreen": 'no "dark" version'}
+            fallbacks, {"WifiScreen": 'no "dark" version'}
         )
-        self.assertIs(load_screen_class("fan", "FanScreen", "dark"), __import__(
-            "crazycapy_sv08max_panel.screens.fan", fromlist=["FanScreen"]
-        ).FanScreen)
 
     def test_dark_overlay_style_is_loaded(self):
         stock = load_overlay_style("stock")

@@ -9,9 +9,18 @@ from .base import BaseScreen, ScreenContext
 class StopConfirmScreen(BaseScreen):
     page = Page.IF_STOP
 
+    def __init__(
+        self, panel: object | None = None, display_page: int | None = None
+    ) -> None:
+        pass
+
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == 0:
-            ctx.run_gcode("CANCEL_PRINT")
+            cancel_print = getattr(ctx, "cancel_print", None)
+            if cancel_print is not None:
+                cancel_print()
+            else:
+                ctx.run_gcode("CANCEL_PRINT")
             ctx.show_page(Page.STOPPING)
             return True
         if widget == 1:

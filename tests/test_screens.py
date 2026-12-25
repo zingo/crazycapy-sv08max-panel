@@ -306,6 +306,35 @@ class ScreenTests(unittest.TestCase):
             ],
         )
 
+    def test_fan_toggles_all_detected_lights(self):
+        state = PrinterState()
+        state.light_objects = ["led Printer_Lights", "neopixel Case"]
+        state.lights_on = False
+        screen = FanScreen(self.panel, state)
+        self.assertTrue(screen.handle_component(FanWidget.SWITCH, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode,
+            [
+                "SET_LED LED=Printer_Lights WHITE=1 SYNC=0 TRANSMIT=1",
+                "SET_LED LED=Case WHITE=1 SYNC=0 TRANSMIT=1",
+            ],
+        )
+
+    def test_fan_hides_unused_stock_rows(self):
+        state = PrinterState()
+        state.fan_objects = ["fan", "fan_generic Chamber1"]
+        screen = FanScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"vis t2,0", sent)
+        self.assertIn(b"vis h2,0", sent)
+        self.assertIn(b"vis n2,0", sent)
+        self.assertIn(b"vis t6,0", sent)
+        self.assertNotIn(b"vis t1,0", sent)
+        self.panel.sent.clear()
+        screen.update()
+        self.assertNotIn(b"vis ", b"".join(self.panel.sent))
+
     def test_fan_bottom_navigation(self):
         screen = FanScreen(self.panel, PrinterState())
         self.assertTrue(screen.handle_component(FanWidget.MENU_MAIN, self.ctx))

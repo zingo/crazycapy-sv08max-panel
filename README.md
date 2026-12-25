@@ -23,16 +23,18 @@ macros. Demon macros are supported but never required.
 
 - **Stock** theme: original Sovol-style pages with live behaviour and fixes.
 - **Dark** theme: custom canvas Main dashboard with the live 30-minute thermal
-  graph, a dark canvas printing page (progress, temperatures, speed/time/layer,
-  messages and controls), dark Adjust and Move pages (Z-offset, flow/speed/fan,
-  position DRO, XY/Z jog, homing and motor unlock), and dark-styled Klipper/
-  Moonraker message and macro-prompt popups with the theme palette. Short
-  auto-dismissing messages (up to 6 wrapped lines; 6 s, or 10 s for messages
-  over 120 chars) show as an inline toast over the current page; persistent or
-  longer popups use the full-screen modal with severity-colored borders,
-  headers and body tints (info/warning/error). Stock uses the same behavior
-  with the stock palette, and a 300 ms guard prevents touch-through after
-  dismissal.
+  graph; dark canvas printing, Adjust and Move pages (progress, temperatures,
+  speed/flow/fan, Z-offset, position DRO, XY/Z jog, homing and motor unlock);
+  and dark canvas special pages — temperature keypad with quick presets,
+  stop confirm, stopping, print finished, filament/move errors, fan/light,
+  homing and chamber tip.
+- **Themed popups**: Klipper/Moonraker message and macro-prompt overlays use
+  the active theme palette with severity-colored borders, headers and body
+  tints (info/warning/error). Short auto-dismissing messages (up to 6 wrapped
+  lines; 6 s, or 10 s over 120 chars) appear as an inline toast without a
+  source prefix; persistent or longer popups use the full-screen modal with
+  the source in the title. Stock and dark share the same behavior, with a
+  300 ms guard against accidental touch-through after dismissal.
 - Switch themes directly on the panel from **Setup → Theme**; no config editing
   or restart needed. The choice is saved to
   `printer_data/config/crazycapy-sv08max-panel.cfg` beside `printer.cfg`,
@@ -46,7 +48,12 @@ macros. Demon macros are supported but never required.
 **Main / idle page**
 
 - Temperature keypad tailored per heater: **Nozzle**, **Bed**, and **Chamber**.
-- Temperature ranges come from **Klipper config**, and entered values are clamped.
+- Dark keypad adds quick presets: Demon-style load/unload nozzle temperatures
+  (`PLA 220`, `PETG 235`, `ABS/ASA 250`, `TPU 235`), **Cool plate 35°C** and
+  **Normal plate 60°C** bed presets, plus chamber presets from Demon’s
+  `_FILAMENT_VARIABLES` when available (safe built-in defaults otherwise).
+- Temperature ranges come from **Klipper config**, and entered values and
+  presets are clamped.
 - Heater **power percentage** plus subtle heat/pulse colours.
 - Missing chamber heater shows a clear `X/` `X` instead of misleading `0/0`.
 
@@ -54,9 +61,14 @@ macros. Demon macros are supported but never required.
 
 - The stock fan/light page could get stuck and show static values; this version
   stays navigable and refreshes live from Moonraker.
-- Automatic fan discovery: `fan` and every `fan_generic *` are found and labelled.
-- Fan sliders control the actual discovered fans.
-- LED toggle drives the first available real `led *` object, e.g. `Printer_Lights`.
+- Automatic fan discovery: `fan` and every `fan_generic *` are found and
+  labelled; unused stock slots are hidden and the dark page resizes to show
+  only detected fans.
+- Fan sliders control the actual discovered fans, with live percentages and
+  touch-drag support on the dark canvas page.
+- LED toggle drives all detected light objects (`led *`, `neopixel *`,
+  `dotstar *`), e.g. `Printer_Lights` or NeoPixel strips; stock and dark fan
+  pages share the same discovery and control helpers.
 
 **Klipper/Demon prompts**
 
@@ -85,8 +97,14 @@ macros. Demon macros are supported but never required.
 - Slicer `Layer n/total` messages are suppressed from the log, so the layer HUD
   remains the compact source for layer progress.
 - Its content survives popups, pause, stop, and returning to print page.
-- Shutdown/cancel shows the stopping page, then an automatic print-finished
-  summary with filename, duration, Done, and Reprint.
+- Shutdown/cancel shows the stopping page and queues one `CANCEL_PRINT`
+  request, waiting while Klipper is busy with a long macro/heat-soak sequence
+  (up to 10 min per attempt) instead of resending duplicates, with live
+  status. If the cancel macro fails (cold nozzle, missing Demon/macro, etc.),
+  it falls back to `CANCEL_PRINT_BASE` + `TURN_OFF_HEATERS`; it works with or
+  without Demon Tools. The dark stopping page has a **Back** button to return
+  and retry stop later. When the cancel completes it shows the automatic
+  print-finished summary with filename, duration, Done, and Reprint.
 - The print-finished page only appears after a real printing/paused transition.
 - **Filament sensors:** detects every Klipper `filament_switch_sensor *` and
   `filament_motion_sensor *`, not just the stock Sovol buffer switch. That
@@ -99,15 +117,18 @@ macros. Demon macros are supported but never required.
 
 - Shows `M117`/`SET_DISPLAY_TEXT` status text, `M118`/`RESPOND` info, and
   `RESPOND TYPE=error` failures from Demon and other macros.
-- Compact info, short warnings/errors, and buttonless prompts use the compact
-  message screen with the stock `Sure` button; tap anywhere also dismisses.
+- Short transient info messages draw as an inline toast over the current page
+  (no page flip, no source prefix); long or persistent messages use the
+  full-screen modal with paging, `OK` and severity styling.
+- Macro prompts use the same full-screen overlay with dark/stock themed
+  buttons, paging and `X` dismiss; action commands run unchanged.
+- A 300 ms touch guard after overlay dismissal prevents accidental button
+  presses on the page underneath.
 - The buffer-unavailable warning auto-dismisses after 5 seconds.
 - Demon `BED_CHECKER` / `BED CHECKER` progress messages are treated as
   5-second info and go to the printing-page log when printing.
-- Longer info/alerts and prompts with buttons use a full-screen overlay with
-  paging; dialogs have `OK`, and prompts have an `X`.
-- Normal page updates pause while a full-screen overlay is open, so live widgets
-  cannot paint over it.
+- Normal page updates pause while an overlay is open, so live widgets cannot
+  paint over it.
 - Print, webhook, connection, service, CPU-throttle, sudo, and update alerts use
   the same message path.
 - Live state clears itself: reconnecting removes the disconnect warning, a
@@ -180,11 +201,12 @@ version comes from the Update Manager component whose name contains `demon`.
 | Bed mesh | Detected but not exposed on the panel; use Mainsail/Fluidd | none |
 | Load / unload filament | Direct macros; stock multi-step flow is not implemented | `LOAD_FILAMENT`, `UNLOAD_FILAMENT` |
 | Long unload | Allowed only with `BUFFER_LONG_UNLOAD_FILAMENT` and `buffer_stepper filament_buffer`; otherwise warns and sends nothing | `BUFFER_LONG_UNLOAD_FILAMENT` |
-| Fan control | Discovers `fan` and each `fan_generic *` | `M106 S<0-255>` or `SET_FAN_SPEED FAN=<name> SPEED=<0.0-1.0>` |
-| LED toggle | Drives the first `led *` object | `SET_LED LED=<name> WHITE=<0-or-1> SYNC=0 TRANSMIT=1` |
+| Fan control | Discovers `fan` and each `fan_generic *`; hides unused slots | `M106 S<0-255>` or `SET_FAN_SPEED FAN=<name> SPEED=<0.0-1.0>` |
+| LED toggle | Drives all detected `led *`, `neopixel *` and `dotstar *` objects | `SET_LED LED=<name> WHITE=<0-or-1> SYNC=0 TRANSMIT=1` (one per light) |
 | Demon prompts | Generic `action:prompt_*` support; button command is returned unchanged | selected prompt button command |
 | Demon `BED_CHECKER` | `!!` messages containing `BED_CHECKER` / `BED CHECKER` become 5-second info | none |
 | G-code responses | `!!` classified as info/warning/error; `echo:` and `//` surfaced | none |
+| Print cancel / stop | Queues one cancel request and waits while Klipper is busy (up to 10 min, no duplicate spam) for the print state to change; if the macro fails (cold nozzle, missing Demon/macro, etc.), automatically falls back to the direct base cancel. Works with or without Demon Tools. | `CANCEL_PRINT`; fallback `CANCEL_PRINT_BASE` + `TURN_OFF_HEATERS` |
 | Move out of range | Opens the Move Error page with a restart button | `FIRMWARE_RESTART` |
 | Klipper state | Calibration requires Klipper `ready` and an idle print; shutdown/error is sticky until ready | none |
 
@@ -343,5 +365,6 @@ power display, move/jog/homing page, Wi-Fi/IP popup, fan/LED page, and safe
 switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
-overlays, and live Klipper/Moonraker messages. 200 unit tests. See
+overlays, live Klipper/Moonraker messages, dark special pages, preset keypad,
+and auto-detected fan/light controls. 227 unit tests. See
 `PLAN.md` for remaining milestones.

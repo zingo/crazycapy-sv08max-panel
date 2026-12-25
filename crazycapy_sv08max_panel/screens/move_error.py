@@ -12,7 +12,12 @@ from .widgets import TftWriter
 class MoveErrorScreen(BaseScreen):
     page = Page.MOVE_ERROR
 
-    def __init__(self, panel: Panel, state: PrinterState) -> None:
+    def __init__(
+        self,
+        panel: Panel,
+        state: PrinterState,
+        display_page: int | None = None,
+    ) -> None:
         self.panel = panel
         self.state = state
         self.writer = TftWriter(panel)

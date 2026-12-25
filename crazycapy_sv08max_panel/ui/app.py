@@ -41,6 +41,7 @@ from .prompt_overlay import PromptOverlay
 
 log = logging.getLogger(__name__)
 _STOP = object()
+CANCEL_TIMEOUT = 600.0
 
 
 class App:
@@ -77,6 +78,7 @@ class App:
         self._return_pages: list[Page] = []
         self._tasks: set[asyncio.Task] = set()
         self._calibration_task: Optional[asyncio.Task] = None
+        self._stop_task: Optional[asyncio.Task] = None
         self._switching_to_stock = False
         self._overlay_touch_guard_until = 0.0
 
@@ -142,7 +144,13 @@ class App:
         self.settings = make("settings", "SettingsScreen", self.panel, self.state)
         self.language = make("language", "LanguageScreen", self.panel, self.state)
         self.about = make("about", "AboutScreen", self.panel, self.state)
-        self.fan = make("fan", "FanScreen", self.panel, self.state)
+        self.fan = make(
+            "fan",
+            "FanScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
+        )
         self.printing = make(
             "printing",
             "PrintingScreen",
@@ -152,23 +160,64 @@ class App:
         )
         self.operate = make("operate", "OperateScreen", self.panel, self.state)
         self.move = make("move", "MoveScreen", self.panel, self.state)
-        self.move_error = make("move_error", "MoveErrorScreen",
-            self.panel, self.state
+        self.move_error = make(
+            "move_error",
+            "MoveErrorScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
         )
-        self.homing = make("homing", "HomingScreen", self.panel)
-        self.stopping = make("stopping", "StoppingScreen", self.panel)
-        self.finish = make("finish", "FinishScreen", self.panel, self.state)
+        self.homing = make(
+            "homing",
+            "HomingScreen",
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
+        self.stopping = make(
+            "stopping",
+            "StoppingScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
+        )
+        self.finish = make(
+            "finish",
+            "FinishScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
+        )
         self.filament = make("filament", "FilamentScreen", self.panel, self.state)
         self.filament_tools = make("filament", "FilamentToolsScreen",
             self.panel, self.state
         )
-        self.filament_error = make("filament_error", "FilamentErrorScreen",
-            self.panel, self.state
+        self.filament_error = make(
+            "filament_error",
+            "FilamentErrorScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
         )
         self.pause_tip = make("pause_tip", "PauseTipScreen", )
-        self.stop_confirm = make("stop_confirm", "StopConfirmScreen", )
-        self.keypad = make("keypad", "KeypadScreen", self.state)
-        self.chamber_tip = make("chamber_tip", "ChamberTipScreen", )
+        self.stop_confirm = make(
+            "stop_confirm",
+            "StopConfirmScreen",
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
+        self.keypad = make(
+            "keypad",
+            "KeypadScreen",
+            self.state,
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
+        self.chamber_tip = make(
+            "chamber_tip",
+            "ChamberTipScreen",
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
         self.theme_select = make(
             "theme_select",
             "ThemeSelectScreen",
@@ -393,6 +442,10 @@ class App:
             self.state, describe_component(event.page, event.component)
         )
 
+    @property
+    def keypad_uses_stock_objects(self) -> bool:
+        return bool(getattr(self.keypad, "uses_stock_objects", True))
+
     def set_keypad_target(
         self, heater: str, range_key: str, label: str
     ) -> None:
@@ -436,6 +489,106 @@ class App:
             target = Page.MAIN
         self.show_page(target)
 
+    @staticmethod
+    def _should_use_direct_cancel(error: str) -> bool:
+        lowered = error.lower()
+        if not lowered:
+            return False
+        if any(
+            marker in lowered
+            for marker in ("not connected", "timeout", "timed out")
+        ):
+            return False
+        return True
+
+    async def _gcode_cancel_request(
+        self, script: str, timeout: float
+    ) -> tuple[bool, str]:
+        task = asyncio.create_task(
+            self.moonraker.gcode_response(script, timeout=timeout)
+        )
+        try:
+            while not task.done():
+                if self.state.print_state not in ("printing", "paused"):
+                    task.cancel()
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
+                    return True, ""
+                await asyncio.wait({task}, timeout=0.5)
+            return task.result()
+        finally:
+            if not task.done():
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
+    async def _stop_print_loop(self) -> None:
+        attempt = 0
+        direct_cancel = False
+        try:
+            while self.state.print_state in ("printing", "paused"):
+                attempt += 1
+                if direct_cancel:
+                    self.state.stop_status = "Stopping - using direct cancel..."
+                    script = "CANCEL_PRINT_BASE\nTURN_OFF_HEATERS"
+                else:
+                    if attempt == 1:
+                        self.state.stop_status = "Stopping, please wait..."
+                    else:
+                        self.state.stop_status = (
+                            f"Still stopping - retrying (attempt {attempt})..."
+                        )
+                    script = "CANCEL_PRINT"
+                ok, error = await self._gcode_cancel_request(
+                    script, CANCEL_TIMEOUT
+                )
+                if self.state.print_state not in ("printing", "paused"):
+                    break
+                if not direct_cancel and self._should_use_direct_cancel(error):
+                    direct_cancel = True
+                    continue
+                if ok:
+                    self.state.stop_status = "Stopping, please wait..."
+                    await asyncio.sleep(1.0)
+                elif error == "timeout":
+                    self.state.stop_status = (
+                        "Still stopping - Klipper is busy, please wait..."
+                    )
+                    await asyncio.sleep(3.0)
+                elif direct_cancel:
+                    self.state.stop_status = (
+                        f"Direct stop pending - retrying (attempt {attempt + 1})..."
+                    )
+                    await asyncio.sleep(3.0)
+                else:
+                    self.state.stop_status = (
+                        f"Stop failed - retrying (attempt {attempt + 1})..."
+                    )
+                    await asyncio.sleep(3.0)
+        finally:
+            if self._stop_task is asyncio.current_task():
+                self._stop_task = None
+                self.state.stop_status = ""
+
+    def cancel_print(self) -> None:
+        self.state.stop_status = "Stopping, please wait..."
+        if self._stop_task is not None and not self._stop_task.done():
+            self._stop_task.cancel()
+        task = asyncio.create_task(self._stop_print_loop())
+        self._stop_task = task
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def _cancel_stop_task(self) -> None:
+        if self._stop_task is not None and not self._stop_task.done():
+            self._stop_task.cancel()
+        self._stop_task = None
+        self.state.stop_status = ""
+
     def show_page(self, target: Union[Page, int]) -> None:
         try:
             page = Page(target)
@@ -444,6 +597,8 @@ class App:
             return
         if self._current_page == page:
             return
+        if self._current_page == Page.STOPPING and page != Page.STOPPING:
+            self._cancel_stop_task()
         if page == Page.WIFI_DIALOG:
             if self._current_page == Page.WIFI_LIST:
                 self.network_ui.dialog_mode = "forget"

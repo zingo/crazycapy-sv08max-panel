@@ -476,6 +476,152 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(app._current_page, Page.MAIN)
 
+    async def test_cancel_print_retries_until_print_state_changes(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        app = App(Config(), state)
+        calls = []
+        statuses = []
+
+        async def gcode_response(
+            script: str, timeout: float = 10.0
+        ) -> tuple[bool, str]:
+            calls.append((script, timeout))
+            statuses.append(state.stop_status)
+            if len(calls) == 1:
+                return False, "timeout"
+            state.print_state = "cancelled"
+            return True, ""
+
+        async def no_sleep(_seconds: float) -> None:
+            pass
+
+        app.moonraker.gcode_response = gcode_response
+        with patch(
+            "crazycapy_sv08max_panel.ui.app.asyncio.sleep",
+            side_effect=no_sleep,
+        ):
+            app.cancel_print()
+            task = app._stop_task
+            self.assertIsNotNone(task)
+            await asyncio.wait_for(task, 1.0)
+        self.assertEqual(
+            calls,
+            [("CANCEL_PRINT", 600.0), ("CANCEL_PRINT", 600.0)],
+        )
+        self.assertIn("Stopping", statuses[0])
+        self.assertIn("retrying", statuses[1])
+        self.assertEqual(state.stop_status, "")
+
+    async def test_cancel_print_stops_waiting_when_print_state_changes(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        app = App(Config(), state)
+        calls = []
+        release = asyncio.Event()
+
+        async def gcode_response(
+            script: str, timeout: float = 10.0
+        ) -> tuple[bool, str]:
+            calls.append((script, timeout))
+            await release.wait()
+            return True, ""
+
+        app.moonraker.gcode_response = gcode_response
+        try:
+            app.cancel_print()
+            task = app._stop_task
+            self.assertIsNotNone(task)
+            for _ in range(20):
+                if calls:
+                    break
+                await asyncio.sleep(0.01)
+            self.assertEqual(calls, [("CANCEL_PRINT", 600.0)])
+            state.print_state = "cancelled"
+            await asyncio.wait_for(task, 2.0)
+            self.assertEqual(calls, [("CANCEL_PRINT", 600.0)])
+            self.assertEqual(state.stop_status, "")
+        finally:
+            release.set()
+
+    async def test_cancel_print_uses_direct_cancel_on_cold_extrude(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        app = App(Config(), state)
+        calls = []
+        statuses = []
+
+        async def gcode_response(
+            script: str, timeout: float = 10.0
+        ) -> tuple[bool, str]:
+            calls.append((script, timeout))
+            statuses.append(state.stop_status)
+            if script == "CANCEL_PRINT":
+                return False, "Extrude below minimum temp"
+            state.print_state = "cancelled"
+            return True, ""
+
+        app.moonraker.gcode_response = gcode_response
+        app.cancel_print()
+        task = app._stop_task
+        self.assertIsNotNone(task)
+        await asyncio.wait_for(task, 1.0)
+        self.assertEqual(
+            calls,
+            [
+                ("CANCEL_PRINT", 600.0),
+                ("CANCEL_PRINT_BASE\nTURN_OFF_HEATERS", 600.0),
+            ],
+        )
+        self.assertIn("direct cancel", statuses[1])
+        self.assertEqual(state.stop_status, "")
+
+    async def test_cancel_print_works_without_demon_macros(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        app = App(Config(), state)
+        calls = []
+
+        async def gcode_response(
+            script: str, timeout: float = 10.0
+        ) -> tuple[bool, str]:
+            calls.append(script)
+            state.print_state = "cancelled"
+            return True, ""
+
+        app.moonraker.gcode_response = gcode_response
+        app.cancel_print()
+        task = app._stop_task
+        self.assertIsNotNone(task)
+        await asyncio.wait_for(task, 1.0)
+        self.assertEqual(calls, ["CANCEL_PRINT"])
+        self.assertEqual(state.stop_status, "")
+
+    async def test_cancel_print_direct_fallback_on_missing_macro_error(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        app = App(Config(), state)
+        calls = []
+
+        async def gcode_response(
+            script: str, timeout: float = 10.0
+        ) -> tuple[bool, str]:
+            calls.append(script)
+            if script == "CANCEL_PRINT":
+                return False, 'Unknown command: "_DEMON_CANCEL"'
+            state.print_state = "cancelled"
+            return True, ""
+
+        app.moonraker.gcode_response = gcode_response
+        app.cancel_print()
+        task = app._stop_task
+        self.assertIsNotNone(task)
+        await asyncio.wait_for(task, 1.0)
+        self.assertEqual(
+            calls,
+            ["CANCEL_PRINT", "CANCEL_PRINT_BASE\nTURN_OFF_HEATERS"],
+        )
+
     async def test_app_inline_toast_then_modal_fallback(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()

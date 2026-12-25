@@ -9,6 +9,11 @@ from .base import BaseScreen, ScreenContext
 class ChamberTipScreen(BaseScreen):
     page = Page.CHAMBER_TIP
 
+    def __init__(
+        self, panel: object | None = None, display_page: int | None = None
+    ) -> None:
+        pass
+
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == ChamberTipWidget.YES:
             ctx.return_page()
