@@ -18,12 +18,13 @@ from ..compat.sv08max.objects import (
 from ..compat.sv08max.pages import Page
 from ..formatting import format_duration_compact
 from ..moonraker.state import PrinterState, clamp_temperature
-from ..panel.protocol import visibility
+from ..panel.protocol import TouchEvent, visibility
 from ..panel.serial import Panel
-from ..theme import heat_color, rgb565, target_color
+from ..theme import OFF, heat_color, rgb565, target_color
 from ..ui.draw import fill, text, wrap_lines
 from .base import BaseScreen, ScreenContext
-from .keypad import open_temperature_keypad
+from .keypad import open_chamber_action, open_temperature_keypad
+from .press import LongPress
 from .widgets import TftWriter
 
 _NOZZLE = 0
@@ -61,12 +62,34 @@ class PrintingScreen(BaseScreen):
         self._redraw_message = False
         self._layer_text = ""
         self._layer_bg = rgb565(57, 60, 65)
+        self._chamber_press = LongPress(
+            self._long_chamber, self._short_chamber
+        )
 
     def reset(self) -> None:
         self.writer.reset()
         self._message_key = ""
         self._redraw_message = bool(self._message_lines)
         self._layer_text = ""
+        self._chamber_press.cancel()
+
+    def _long_chamber(self, ctx: ScreenContext) -> None:
+        ctx.show_page(Page.TEMP_SETUP)
+
+    def _short_chamber(self, ctx: ScreenContext) -> None:
+        open_chamber_action(self.panel, self.state, ctx)
+
+    def handle_component_release(
+        self, widget: int, ctx: ScreenContext
+    ) -> bool:
+        if widget == _CHAMBER:
+            return self._chamber_press.release(ctx)
+        return False
+
+    def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
+        if event.pressed:
+            return False
+        return self._chamber_press.release(ctx)
 
     def append_message(self, value: str, source: str = "") -> None:
         key = f"{source}:{value}"
@@ -149,12 +172,8 @@ class PrintingScreen(BaseScreen):
             state.bed.target,
             "bed",
         )
-        if state.chamber is None:
-            for obj in (PRINT_CHAMBER_TEMP, "chamber_temp"):
-                self.writer.text(obj, "X/")
-            for obj in (PRINT_CHAMBER_TARGET, "chamber_target"):
-                self.writer.text(obj, "X")
-        else:
+        mode, names = state.chamber_display_mode()
+        if mode == "heater" and state.chamber is not None:
             self._set_heater_pair(
                 PRINT_CHAMBER_TEMP,
                 PRINT_CHAMBER_TARGET,
@@ -164,6 +183,15 @@ class PrintingScreen(BaseScreen):
                 state.chamber.target,
                 "chamber",
             )
+        elif mode == "sensors" and names:
+            self._set_sensor_pair(names)
+        else:
+            for obj in (PRINT_CHAMBER_TEMP, "chamber_temp"):
+                self.writer.text(obj, "X/")
+                self.writer.color(obj, OFF)
+            for obj in (PRINT_CHAMBER_TARGET, "chamber_target"):
+                self.writer.text(obj, "X")
+                self.writer.color(obj, OFF)
         percent = int(round(max(0.0, min(100.0, state.progress))))
         self.writer.text(PRINT_PERCENT, f"{percent}%")
         self.writer.value(PRINT_PROGRESS, percent)
@@ -189,6 +217,27 @@ class PrintingScreen(BaseScreen):
         if self._redraw_message:
             self._draw_message()
             self._redraw_message = False
+
+    def _set_sensor_pair(self, names: list[str]) -> None:
+        temp_range = self.state.temp_ranges.get("chamber", (0.0, 100.0))
+        values = [self.state.temp_sensors.get(name) for name in names]
+        groups = (
+            ((PRINT_CHAMBER_TEMP, "chamber_temp"), values[0] if values else None),
+            (
+                (PRINT_CHAMBER_TARGET, "chamber_target"),
+                values[1] if len(values) > 1 else None,
+            ),
+        )
+        for objs, value in groups:
+            if value is None:
+                text_value = ""
+                color = OFF
+            else:
+                text_value = str(int(round(value)))
+                color = heat_color(value, temp_range)
+            for obj in objs:
+                self.writer.text(obj, text_value)
+                self.writer.color(obj, color)
 
     def _set_heater_pair(
         self,
@@ -224,9 +273,7 @@ class PrintingScreen(BaseScreen):
             )
             return True
         if widget == _CHAMBER:
-            open_temperature_keypad(
-                self.panel, self.state, ctx, "chamber_temp", "chamber", "Chamber"
-            )
+            self._chamber_press.start(ctx)
             return True
         if widget == _FAN_LED:
             ctx.show_page(Page.FAN_LED)

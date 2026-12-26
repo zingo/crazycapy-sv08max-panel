@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from crazycapy_sv08max_panel import __version__
 from crazycapy_sv08max_panel.compat.sv08max.pages import (
@@ -27,6 +28,10 @@ from crazycapy_sv08max_panel.screens.printing import PrintingScreen
 from crazycapy_sv08max_panel.screens.settings import SettingsScreen
 from crazycapy_sv08max_panel.screens.stop_confirm import StopConfirmScreen
 from crazycapy_sv08max_panel.screens.stopping import StoppingScreen
+from crazycapy_sv08max_panel.screens.temp_setup import (
+    STOCK_PALETTE,
+    TempSetupScreen,
+)
 from crazycapy_sv08max_panel.screens.theme_select import ThemeSelectScreen
 from crazycapy_sv08max_panel.screens.widgets import TftWriter
 from crazycapy_sv08max_panel.screens.wifi import WifiScreen
@@ -37,6 +42,12 @@ from crazycapy_sv08max_panel.themes.dark.operate import (
 )
 from crazycapy_sv08max_panel.themes.dark.printing import (
     PrintingScreen as DarkPrintingScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.temp_setup import (
+    DARK_PALETTE,
+)
+from crazycapy_sv08max_panel.themes.dark.temp_setup import (
+    TempSetupScreen as DarkTempSetupScreen,
 )
 
 
@@ -58,6 +69,8 @@ class FakeContext:
         self.keypad_target: tuple[str, str, str] | None = None
         self.theme = "stock"
         self.calibrations: list[str] = []
+        self.chamber_display = None
+        self.state = None
 
     def show_page(self, page: Page) -> None:
         self.pages.append(page)
@@ -82,6 +95,13 @@ class FakeContext:
     def start_calibration(self, action: str) -> None:
         self.calibrations.append(action)
 
+    def set_chamber_display(self, selection: object) -> None:
+        self.chamber_display = selection
+        if self.state is not None:
+            from crazycapy_sv08max_panel.chamber import normalize_selection
+
+            self.state.chamber_selection = normalize_selection(selection)
+
 
 class ScreenTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -98,7 +118,79 @@ class ScreenTests(unittest.TestCase):
     def test_main_chamber_without_heater_opens_popup(self):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
         self.assertTrue(screen.handle_component(MainWidget.CHAMBER_TEMP, self.ctx))
+        self.assertEqual(self.ctx.pages, [])
+        self.assertTrue(screen.handle_touch(TouchEvent(0, 0, False), self.ctx))
         self.assertEqual(self.ctx.pages, [Page.CHAMBER_TIP])
+        self.ctx = FakeContext()
+        self.assertTrue(screen.handle_component(MainWidget.CHAMBER_TEMP, self.ctx))
+        self.assertTrue(
+            screen.handle_component_release(MainWidget.CHAMBER_TEMP, self.ctx)
+        )
+        self.assertEqual(self.ctx.pages, [Page.CHAMBER_TIP])
+
+    def test_stock_chamber_short_press_modes(self):
+        state = PrinterState()
+        state.chamber = Heater(35.0, 40.0, 0.2)
+        state.has_chamber_heater = True
+        screen = MainScreen(self.panel, state, UiConfig())
+        self.assertTrue(screen.handle_component(MainWidget.CHAMBER_TEMP, self.ctx))
+        self.assertEqual(self.ctx.pages, [])
+        self.assertTrue(
+            screen.handle_component_release(MainWidget.CHAMBER_TEMP, self.ctx)
+        )
+        self.assertEqual(self.ctx.pages, [Page.TEMP_KEYPAD])
+        self.assertEqual(
+            self.ctx.keypad_target, ("chamber_temp", "chamber", "Chamber")
+        )
+        self.ctx = FakeContext()
+        printing = PrintingScreen(self.panel, PrinterState())
+        self.assertTrue(printing.handle_component(8, self.ctx))
+        self.assertEqual(self.ctx.pages, [])
+        self.assertTrue(printing.handle_touch(TouchEvent(0, 0, False), self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.CHAMBER_TIP])
+
+    def test_stock_main_and_printing_chamber_long_press(self):
+        import asyncio
+
+        state = PrinterState()
+        for screen, press in (
+            (
+                MainScreen(self.panel, state, UiConfig()),
+                lambda ctx: screen.handle_component(
+                    MainWidget.CHAMBER_TEMP, ctx
+                ),
+            ),
+            (
+                PrintingScreen(self.panel, state),
+                lambda ctx: screen.handle_component(8, ctx),
+            ),
+        ):
+            ctx = FakeContext()
+
+            async def hold():
+                with patch(
+                    "crazycapy_sv08max_panel.screens.press.LONG_PRESS_SECONDS",
+                    0.02,
+                ):
+                    self.assertTrue(press(ctx))
+                    self.assertEqual(ctx.pages, [])
+                    await asyncio.sleep(0.05)
+                self.assertEqual(ctx.pages, [Page.TEMP_SETUP])
+
+            asyncio.run(hold())
+
+    def test_temp_setup_palette_stock_and_dark(self):
+        state = PrinterState()
+        stock = TempSetupScreen(self.panel, state)
+        stock.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(f"fill 0,0,480,272,{STOCK_PALETTE.bg}".encode(), sent)
+        self.panel.sent.clear()
+        dark = DarkTempSetupScreen(self.panel, state)
+        dark.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(f"fill 0,0,480,272,{DARK_PALETTE.bg}".encode(), sent)
+        self.assertNotEqual(STOCK_PALETTE, DARK_PALETTE)
 
     def test_keypad_ok_uses_pending_heater_and_clamps(self):
         state = PrinterState()
@@ -203,6 +295,8 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(b'show.txt="0"', b"".join(self.panel.sent))
         ctx = FakeContext()
         self.assertTrue(screen.handle_touch(TouchEvent(342, 54, True), ctx))
+        self.assertEqual(ctx.pages, [])
+        self.assertTrue(screen.handle_touch(TouchEvent(342, 54, False), ctx))
         self.assertEqual(ctx.pages, [Page.CHAMBER_TIP])
         self.assertFalse(screen.handle_touch(TouchEvent(342, 54, False), FakeContext()))
         self.assertFalse(screen.handle_touch(TouchEvent(250, 10, True), FakeContext()))
@@ -238,7 +332,7 @@ class ScreenTests(unittest.TestCase):
         state = PrinterState()
         state.extruder = Heater(215.0, 220.0, 0.72)
         screen = DarkMainScreen(self.panel, state, UiConfig())
-        clock = "crazycapy_sv08max_panel.themes.dark.main.time.monotonic"
+        clock = "crazycapy_sv08max_panel.screens.press.time.monotonic"
         with patch(clock, return_value=1000.0):
             screen.update()
         state.extruder = Heater(216.0, 220.0, 0.72)
@@ -262,7 +356,7 @@ class ScreenTests(unittest.TestCase):
         state = PrinterState()
         state.extruder = Heater(215.0, 220.0, 0.72)
         screen = DarkMainScreen(self.panel, state, UiConfig())
-        clock = "crazycapy_sv08max_panel.themes.dark.main.time.monotonic"
+        clock = "crazycapy_sv08max_panel.screens.press.time.monotonic"
         with patch(clock, return_value=1000.0):
             screen.update()
         state.extruder = Heater(228.0, 230.0, 0.7)
@@ -679,7 +773,6 @@ class ScreenTests(unittest.TestCase):
         cases = (
             ((430, 80), Page.TEMP_KEYPAD),
             ((430, 125), Page.TEMP_KEYPAD),
-            ((430, 170), Page.CHAMBER_TIP),
             ((40, 20), Page.WIFI_DIALOG),
             ((123, 20), Page.FAN_LED),
             ((200, 20), Page.OPERATE),
@@ -692,6 +785,11 @@ class ScreenTests(unittest.TestCase):
                 screen.handle_touch(TouchEvent(*point, True), ctx)
             )
             self.assertEqual(ctx.pages, [expected], point)
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(430, 170, True), ctx))
+        self.assertEqual(ctx.pages, [])
+        self.assertTrue(screen.handle_touch(TouchEvent(430, 170, False), ctx))
+        self.assertEqual(ctx.pages, [Page.CHAMBER_TIP])
         ctx = FakeContext()
         self.assertTrue(screen.handle_touch(TouchEvent(354, 20, True), ctx))
         self.assertEqual(ctx.gcode, ["PAUSE"])
@@ -956,6 +1054,228 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual(short_version("v3.2.2-25-g8b686181"), "3.2.2-25")
         self.assertEqual(short_version(""), "-")
         self.assertEqual(short_version("unknown"), "unknown")
+
+    def _sensor_state(self):
+        state = PrinterState()
+        state.temp_sensor_objects = [
+            "temperature_host Host_CPU",
+            "temperature_sensor Chamber_Base",
+            "temperature_sensor Chamber_Top",
+            "temperature_sensor Toolhead",
+        ]
+        state.temp_sensors = {
+            "temperature_host Host_CPU": 45.2,
+            "temperature_sensor Chamber_Base": 29.1,
+            "temperature_sensor Chamber_Top": 31.1,
+            "temperature_sensor Toolhead": 42.4,
+        }
+        return state
+
+    def test_dark_main_shows_chamber_sensors_and_long_press_setup(self):
+        state = self._sensor_state()
+        screen = DarkMainScreen(self.panel, state, UiConfig())
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"Chamber"', sent)
+        self.assertIn(b'"29"', sent)
+        self.assertIn(b'"31"', sent)
+        self.assertNotIn(b'"Chamber C"', sent)
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(342, 54, True), ctx))
+        self.assertEqual(ctx.pages, [])
+        self.assertTrue(screen.handle_touch(TouchEvent(342, 54, False), ctx))
+        self.assertEqual(ctx.pages, [Page.CHAMBER_TIP])
+        ctx = FakeContext()
+        with patch(
+            "crazycapy_sv08max_panel.screens.press.time.monotonic",
+            side_effect=[100.0, 100.8],
+        ):
+            self.assertTrue(screen.handle_touch(TouchEvent(342, 54, True), ctx))
+            self.assertEqual(ctx.pages, [])
+            self.assertTrue(screen.handle_touch(TouchEvent(342, 54, False), ctx))
+        self.assertEqual(ctx.pages, [Page.TEMP_SETUP])
+
+    def test_dark_main_long_press_opens_setup_without_release(self):
+        import asyncio
+
+        state = self._sensor_state()
+        screen = DarkMainScreen(self.panel, state, UiConfig())
+        ctx = FakeContext()
+
+        async def hold():
+            with patch(
+                "crazycapy_sv08max_panel.screens.press.LONG_PRESS_SECONDS",
+                0.02,
+            ):
+                self.assertTrue(
+                    screen.handle_touch(TouchEvent(342, 54, True), ctx)
+                )
+                self.assertEqual(ctx.pages, [])
+                await asyncio.sleep(0.05)
+            self.assertEqual(ctx.pages, [Page.TEMP_SETUP])
+
+        asyncio.run(hold())
+
+    def test_dark_printing_long_press_opens_setup_without_release(self):
+        import asyncio
+
+        state = self._sensor_state()
+        screen = DarkPrintingScreen(self.panel, state)
+        ctx = FakeContext()
+
+        async def hold():
+            with patch(
+                "crazycapy_sv08max_panel.screens.press.LONG_PRESS_SECONDS",
+                0.02,
+            ):
+                self.assertTrue(
+                    screen.handle_touch(TouchEvent(430, 170, True), ctx)
+                )
+                self.assertEqual(ctx.pages, [])
+                await asyncio.sleep(0.05)
+            self.assertEqual(ctx.pages, [Page.TEMP_SETUP])
+
+        asyncio.run(hold())
+
+    def test_dark_main_manual_sensor_pair_and_title(self):
+        state = self._sensor_state()
+        state.chamber_selection = [
+            "temperature_sensor Toolhead",
+            "temperature_host Host_CPU",
+        ]
+        screen = DarkMainScreen(self.panel, state, UiConfig())
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"Tool+Host"', sent)
+        self.assertIn(b'"42"', sent)
+        self.assertIn(b'"45"', sent)
+        self.assertEqual(screen._history[-1][1:], (0.0, 0.0, 42.4))
+
+    def test_dark_printing_shows_chamber_sensors_and_long_press_setup(self):
+        state = self._sensor_state()
+        screen = DarkPrintingScreen(self.panel, state)
+        screen.reset()
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"Chamber"', sent)
+        self.assertIn(b'"29"', sent)
+        self.assertIn(b'"31"', sent)
+        self.assertNotIn(b'"/ X"', sent)
+        ctx = FakeContext()
+        with patch(
+            "crazycapy_sv08max_panel.screens.press.time.monotonic",
+            side_effect=[100.0, 100.8],
+        ):
+            self.assertTrue(screen.handle_touch(TouchEvent(430, 170, True), ctx))
+            self.assertEqual(ctx.pages, [])
+            self.assertTrue(screen.handle_touch(TouchEvent(430, 170, False), ctx))
+        self.assertEqual(ctx.pages, [Page.TEMP_SETUP])
+
+    def _row_center(self, screen, kind, name=None):
+        for left, top, width, height, row_kind, row_name in screen._rows:
+            if row_kind == kind and (name is None or row_name == name):
+                return left + width // 2, top + height // 2
+        self.fail(f"row not found: {kind} {name}")
+
+    def _button_center(self, screen, action):
+        for (left, top, width, height), button_action in screen._buttons:
+            if button_action == action:
+                return left + width // 2, top + height // 2
+        self.fail(f"button not found: {action}")
+
+    def test_temp_setup_numbers_select_auto_and_back(self):
+        state = self._sensor_state()
+        screen = TempSetupScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"vis t0,0", sent)
+        self.assertIn(b'"CHAMBER DISPLAY"', sent)
+        self.assertIn(b'"Chamber Base"', sent)
+        self.assertIn(b'"29 C"', sent)
+        self.assertIn(b'"1"', sent)
+        self.assertIn(b'"2"', sent)
+        self.panel.sent.clear()
+        state.temp_sensors["temperature_sensor Camber_Base"] = 55.0
+        screen.update()
+        self.assertEqual(self.panel.sent, [])
+        ctx = FakeContext()
+        ctx.state = state
+        x, y = self._row_center(screen, "sensor", "temperature_sensor Chamber_Top")
+        self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+        self.assertEqual(
+            state.chamber_selection, ["temperature_sensor Chamber_Base"]
+        )
+        x, y = self._row_center(screen, "sensor", "temperature_sensor Toolhead")
+        self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+        self.assertEqual(
+            state.chamber_selection,
+            [
+                "temperature_sensor Chamber_Base",
+                "temperature_sensor Toolhead",
+            ],
+        )
+        x, y = self._row_center(screen, "sensor", "temperature_host Host_CPU")
+        self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+        self.assertEqual(
+            state.chamber_selection,
+            [
+                "temperature_sensor Chamber_Base",
+                "temperature_sensor Toolhead",
+            ],
+        )
+        x, y = self._button_center(screen, "auto")
+        self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+        self.assertEqual(state.chamber_selection, "auto")
+        x, y = self._button_center(screen, "back")
+        self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+        self.assertEqual(ctx.pages, [Page.MAIN])
+
+    def test_temp_setup_heater_row_and_empty_selection(self):
+        state = self._sensor_state()
+        state.has_chamber_heater = True
+        state.chamber = Heater(210.0, 215.0, 0.5)
+        screen = TempSetupScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"Chamber heater"', sent)
+        self.assertIn(b'"210 / 215"', sent)
+        ctx = FakeContext()
+        ctx.state = state
+        x, y = self._row_center(screen, "sensor", "temperature_sensor Toolhead")
+        self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+        self.assertEqual(
+            state.chamber_selection, ["temperature_sensor Toolhead"]
+        )
+        self.assertEqual(state.chamber_display_mode()[0], "sensors")
+        x, y = self._row_center(screen, "heater")
+        self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+        self.assertEqual(state.chamber_selection, "heater")
+        self.assertEqual(state.chamber_display_mode(), ("heater", []))
+        state.has_chamber_heater = False
+        state.chamber = None
+        state.chamber_selection = "auto"
+        screen = TempSetupScreen(self.panel, state)
+        screen.update()
+        x, y = self._row_center(screen, "sensor", "temperature_sensor Chamber_Top")
+        self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+        x, y = self._row_center(screen, "sensor", "temperature_sensor Chamber_Base")
+        self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+        self.assertEqual(state.chamber_selection, [])
+        self.assertEqual(state.chamber_display_mode(), ("sensors", []))
+
+    def test_stock_pages_show_selected_chamber_sensors(self):
+        state = self._sensor_state()
+        MainScreen(self.panel, state, UiConfig()).update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"29"', sent)
+        self.assertIn(b'"31"', sent)
+        self.assertNotIn(b'"X/"', sent)
+        self.panel.sent.clear()
+        PrintingScreen(self.panel, state).update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'"29"', sent)
+        self.assertIn(b'"31"', sent)
+        self.assertNotIn(b'"X/"', sent)
 
     def test_writer_caches_and_resets(self):
         writer = TftWriter(self.panel)

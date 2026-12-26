@@ -22,6 +22,8 @@ class ScreenContext(Protocol):
 
     def set_theme(self, theme: str) -> None: ...
 
+    def set_chamber_display(self, selection: object) -> None: ...
+
 
 class Screen(Protocol):
     page: Page

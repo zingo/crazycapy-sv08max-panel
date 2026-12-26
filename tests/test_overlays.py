@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from crazycapy_sv08max_panel.compat.sv08max.pages import Page
+from crazycapy_sv08max_panel.compat.sv08max.pages import MainWidget, Page
 from crazycapy_sv08max_panel.config import Config
 from crazycapy_sv08max_panel.messages import ERROR, INFO, WARNING, Message
 from crazycapy_sv08max_panel.moonraker.state import PrinterState
@@ -375,6 +375,62 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(config.ui.language, "it")
             self.assertTrue(state.messages.error("Other bad", "Test"))
             self.assertEqual(state.messages.current.text, "Other bad")
+
+    async def test_chamber_display_saves_backup_and_reloads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            path = Path(directory) / "crazycapy-sv08max-panel.cfg"
+            config.ui.theme_file = str(path)
+            state = PrinterState()
+            app = App(config, state)
+            self.assertEqual(state.chamber_selection, "auto")
+            app.set_chamber_display(
+                [
+                    "temperature_sensor Chamber_Top",
+                    "temperature_sensor Chamber_Base",
+                ]
+            )
+            self.assertEqual(
+                state.chamber_selection,
+                [
+                    "temperature_sensor Chamber_Top",
+                    "temperature_sensor Chamber_Base",
+                ],
+            )
+            text = path.read_text(encoding="utf-8")
+            self.assertIn(
+                'chamber_display = ["temperature_sensor Chamber_Top", '
+                '"temperature_sensor Chamber_Base"]',
+                text,
+            )
+            backup = path.parent / f"{path.name}.bak"
+            self.assertEqual(backup.read_text(encoding="utf-8"), text)
+            reloaded = PrinterState()
+            App(config, reloaded)
+            self.assertEqual(reloaded.chamber_selection, state.chamber_selection)
+            app.set_chamber_display("heater")
+            self.assertEqual(state.chamber_selection, "heater")
+            self.assertIn('chamber_display = "heater"', path.read_text(encoding="utf-8"))
+
+    async def test_component_release_dispatches_to_stock_screen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme = "stock"
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            state = PrinterState()
+            app = App(config, state)
+            app.panel = FakePanel()
+            app.show_page(Page.MAIN)
+            app._handle_event(
+                ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, True)
+            )
+            self.assertEqual(app._current_page, Page.MAIN)
+            app._handle_event(
+                ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, False)
+            )
+            self.assertEqual(app._current_page, Page.CHAMBER_TIP)
 
     async def test_page_log_includes_active_theme(self):
         with tempfile.TemporaryDirectory() as directory:

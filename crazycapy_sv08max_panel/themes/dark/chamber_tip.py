@@ -13,8 +13,8 @@ from .common.dialogs import (
 from .common.style import WARNING
 
 _MESSAGE = (
-    "Chamber heater is not configured. Add the chamber heating module and "
-    "configuration to enable this control."
+    "Chamber heater is not configured.\n"
+    "Long-press the Chamber card to config what to show."
 )
 
 

@@ -11,8 +11,9 @@ websocket = "ws://localhost:7125/websocket"
 [ui]
 # "dark" = custom canvas main page (themes/dark/main.py); "stock" = stock screens.
 # The UI settings file beside printer.cfg
-# (printer_data/config/crazycapy-sv08max-panel.cfg) stores commented UI settings
-# and overrides these defaults when present.
+# (printer_data/config/crazycapy-sv08max-panel.cfg) stores theme,
+# chamber_display, language, and ignored_errors with comments, and overrides
+# these defaults when present.
 theme = "dark"
 # Optional override of the UI settings file location (default below):
 # theme_file = "/home/sovol/printer_data/config/crazycapy-sv08max-panel.cfg"

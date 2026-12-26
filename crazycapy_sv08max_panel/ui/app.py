@@ -11,13 +11,16 @@ import time
 from typing import Dict, List, Optional, Union
 
 from .. import themes
+from ..chamber import normalize_selection
 from ..compat.sv08max.pages import Page, describe_component
 from ..config import (
     Config,
     ensure_ui_settings_file,
+    load_chamber_display,
     load_ignored_errors_file,
     load_language_file,
     load_theme_file,
+    save_chamber_display,
     save_ignored_errors_file,
     save_language_file,
     save_theme_file,
@@ -78,9 +81,11 @@ class App:
         source_theme = loaded_theme or self.config.ui.theme
         self._theme, self._theme_note = themes.resolve_theme_info(source_theme)
         state.ui_theme = self._theme
+        state.chamber_selection = load_chamber_display(theme_path)
         ensure_ui_settings_file(
             theme_path,
             theme=self._theme,
+            chamber_display=state.chamber_selection,
             language=self.config.ui.language,
             ignored_errors=self._ignored_errors,
         )
@@ -240,6 +245,13 @@ class App:
             self.state,
             display_page=self.config.panel.canvas_page,
         )
+        self.temp_setup = make(
+            "temp_setup",
+            "TempSetupScreen",
+            self.panel,
+            self.state,
+            display_page=self.config.panel.canvas_page,
+        )
         self._screens: Dict[Page, Screen] = {
             screen.page: screen
             for screen in (
@@ -272,6 +284,7 @@ class App:
                 self.keypad,
                 self.chamber_tip,
                 self.theme_select,
+                self.temp_setup,
             )
         }
 
@@ -289,6 +302,15 @@ class App:
             self._theme_file_mtime = theme_file_mtime(path)
         else:
             log.warning("panel: could not save theme to %s", path)
+
+    def set_chamber_display(self, selection: object) -> None:
+        normalized = normalize_selection(selection)
+        self.state.chamber_selection = normalized
+        path = self.config.ui.theme_file
+        if save_chamber_display(path, normalized):
+            self._theme_file_mtime = theme_file_mtime(path)
+        else:
+            log.warning("panel: could not save chamber display to %s", path)
 
     def _apply_file_settings(self, path: str) -> None:
         language = load_language_file(path)
@@ -347,6 +369,7 @@ class App:
             self.state.ui_theme = (
                 loaded if loaded is not None else self.config.ui.theme
             )
+            self.state.chamber_selection = load_chamber_display(path)
             self._apply_file_settings(path)
         requested = self.state.ui_theme or self.config.ui.theme
         if requested == self._theme:
@@ -461,6 +484,8 @@ class App:
             )
             if event.pressed:
                 self._handle_component(event)
+            else:
+                self._handle_component_release(event)
         elif isinstance(event, SliderEvent):
             log.debug(
                 "panel: slider %s page=%s widget=%s value=%s",
@@ -498,6 +523,12 @@ class App:
         not_implemented(
             self.state, describe_component(event.page, event.component)
         )
+
+    def _handle_component_release(self, event: ComponentEvent) -> None:
+        screen = self._screen_for(event.page)
+        handler = getattr(screen, "handle_component_release", None)
+        if handler is not None:
+            handler(event.component, self)
 
     @property
     def keypad_uses_stock_objects(self) -> bool:
@@ -672,6 +703,7 @@ class App:
             Page.WIFI,
             Page.FAN_LED,
             Page.CHAMBER_TIP,
+            Page.TEMP_SETUP,
         ) or (
             page == Page.WIFI_DIALOG
             and self._current_page in (Page.MAIN, Page.PRINTING)

@@ -5,6 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from ..chamber import (
+    TEMP_SENSOR_PREFIXES,
+    ChamberSelection,
+    resolve_chamber_display,
+    short_title,
+)
 from ..messages import MessageCenter
 from ..prompt import Prompt, apply_prompt_line
 
@@ -46,6 +52,10 @@ class PrinterState:
     has_resonance_tester: bool = False
     has_extruder: bool = False
     has_heater_bed: bool = False
+    has_chamber_heater: bool = False
+    temp_sensor_objects: List[str] = field(default_factory=list)
+    temp_sensors: Dict[str, float] = field(default_factory=dict)
+    chamber_selection: ChamberSelection = "auto"
     klipper_version: str = ""
     moonraker_version: str = ""
     demon_version: str = ""
@@ -128,6 +138,38 @@ class PrinterState:
     @property
     def display_name(self) -> str:
         return self.printer_name or self.hostname or "Printer"
+
+    def temp_sensor_names(self) -> List[str]:
+        names = list(self.temp_sensor_objects)
+        for name in sorted(self.temp_sensors):
+            if name not in names:
+                names.append(name)
+        return names
+
+    def has_chamber(self) -> bool:
+        return self.has_chamber_heater or self.chamber is not None
+
+    def chamber_display_mode(self) -> Tuple[str, List[str]]:
+        return resolve_chamber_display(
+            self.has_chamber(),
+            self.temp_sensor_names(),
+            self.chamber_selection,
+        )
+
+    def chamber_display_title(self, max_chars: int) -> str:
+        mode, names = self.chamber_display_mode()
+        if mode == "heater" or not names:
+            return "Chamber"
+        return short_title(names, max_chars)
+
+    def chamber_display_temperature(self) -> Optional[float]:
+        mode, names = self.chamber_display_mode()
+        if mode == "heater":
+            return self.chamber.temperature if self.chamber is not None else None
+        for name in names:
+            if name in self.temp_sensors:
+                return self.temp_sensors[name]
+        return None
 
     def apply_printer_info(self, info: dict) -> None:
         version = str(info.get("software_version") or "").strip()
@@ -313,6 +355,8 @@ class PrinterState:
             if name == "fan" or name.startswith("fan_generic "):
                 if "speed" in value:
                     self.fans[name] = _number(value["speed"])
+            if name.startswith(TEMP_SENSOR_PREFIXES) and "temperature" in value:
+                self.temp_sensors[name] = _number(value["temperature"])
             if name.startswith(("led ", "neopixel ", "dotstar ")) and "color_data" in value:
                 targets = self.light_targets()
                 if not targets or name in targets:

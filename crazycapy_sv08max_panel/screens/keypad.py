@@ -81,6 +81,22 @@ def open_temperature_keypad(
         panel.send(text(KEYPAD_RANGE, f"{int(round(low))}-{int(round(high))}"))
 
 
+def open_chamber_action(
+    panel: Panel,
+    state: PrinterState,
+    ctx: ScreenContext,
+) -> None:
+    mode, _names = state.chamber_display_mode()
+    if mode == "heater":
+        open_temperature_keypad(
+            panel, state, ctx, "chamber_temp", "chamber", "Chamber"
+        )
+    elif state.has_chamber():
+        ctx.show_page(Page.TEMP_SETUP)
+    else:
+        ctx.show_page(Page.CHAMBER_TIP)
+
+
 class KeypadScreen(BaseScreen):
     page = Page.TEMP_KEYPAD
 
