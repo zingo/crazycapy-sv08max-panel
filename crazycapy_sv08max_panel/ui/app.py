@@ -743,7 +743,7 @@ class App:
         if screen is None:
             return
         screen.reset()
-        screen.update()
+        self._update_screen(screen)
 
     def _show_start_screen(self) -> bool:
         show = getattr(self.panel, "show_startup_screen", None)
@@ -961,9 +961,7 @@ class App:
                 if self._current_page != Page.PRINT_FINISH:
                     self.show_page(Page.PRINT_FINISH)
                 self._last_print_state = self.state.print_state
-                screen = self._current_screen()
-                if screen is not None:
-                    screen.update()
+                self._update_screen(self._current_screen())
                 continue
             self._last_print_state = self.state.print_state
             if self._current_page == Page.HOMING:
@@ -992,9 +990,7 @@ class App:
                         else Page.MAIN
                     )
                     self.show_page(target)
-                screen = self._current_screen()
-                if screen is not None:
-                    screen.update()
+                self._update_screen(self._current_screen())
             else:
                 if self._current_page in (None, Page.MAIN, Page.STARTING):
                     self.show_page(Page.STARTING)
@@ -1036,10 +1032,7 @@ class App:
         if self._print_message_active and self._current_page != Page.PRINTING:
             self._print_message_active = False
         if message is not None:
-            inline = (
-                self._current_page is not None
-                and self.message_overlay.can_inline(message)
-            )
+            inline = self.message_overlay.can_inline(message)
             if (
                 not self.message_overlay.active
                 or self.message_overlay.revision != message.revision
@@ -1056,8 +1049,22 @@ class App:
             self._redraw_current()
             self._overlay_touch_guard_until = time.monotonic() + 0.3
 
+    def _update_screen(self, screen: Optional[Screen]) -> None:
+        if screen is None:
+            return
+        screen.update()
+        message = self.state.messages.current
+        if (
+            self.message_overlay.active
+            and self.message_overlay.inline
+            and message is not None
+        ):
+            self.message_overlay.draw(message, inline=True)
+
     def _overlay_active(self) -> bool:
-        return self.prompt_overlay.active or self.message_overlay.active
+        return self.prompt_overlay.active or (
+            self.message_overlay.active and not self.message_overlay.inline
+        )
 
     def _redraw_current(self) -> None:
         if self._current_page is not None:

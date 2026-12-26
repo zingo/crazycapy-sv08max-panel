@@ -429,6 +429,45 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertGreaterEqual(panel.updates, 1)
             self.assertFalse(panel.splash_active)
 
+    async def test_startup_shows_main_despite_inline_info_toast(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            state = PrinterState()
+            state.klippy_state = "ready"
+            state.print_state = "standby"
+            state.messages.info("DEMONWARE Online", "Display", timeout=6.0)
+            app = App(config, state)
+            fake = FakePanel()
+            app.panel = fake
+            app.main.panel = fake
+            app.message_overlay.panel = fake
+            self.assertIsNone(app._current_page)
+
+            async def one_refresh():
+                calls = 0
+
+                async def stop_after(_seconds):
+                    nonlocal calls
+                    calls += 1
+                    if calls >= 2:
+                        raise asyncio.CancelledError
+
+                with patch(
+                    "crazycapy_sv08max_panel.ui.app.asyncio.sleep",
+                    side_effect=stop_after,
+                ):
+                    with self.assertRaises(asyncio.CancelledError):
+                        await app._refresh_loop()
+
+            await one_refresh()
+            self.assertEqual(app._current_page, Page.MAIN)
+            self.assertTrue(app.message_overlay.active)
+            self.assertTrue(app.message_overlay.inline)
+            self.assertIn(b"DEMONWARE Online", b"".join(fake.sent))
+
     async def test_refresh_auto_switches_main_and_printing(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
