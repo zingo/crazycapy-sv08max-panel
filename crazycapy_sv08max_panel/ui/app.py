@@ -8,13 +8,18 @@ import os
 import signal
 import subprocess
 import time
-from typing import Dict, Optional, Union
+from typing import Dict, List, Optional, Union
 
 from .. import themes
 from ..compat.sv08max.pages import Page, describe_component
 from ..config import (
     Config,
+    ensure_ui_settings_file,
+    load_ignored_errors_file,
+    load_language_file,
     load_theme_file,
+    save_ignored_errors_file,
+    save_language_file,
     save_theme_file,
     theme_file_mtime,
 )
@@ -54,6 +59,9 @@ class App:
         self.config = config
         self.start_page = start_page
         self.state = state
+        self._default_language = config.ui.language
+        self._default_ignored_errors = list(config.ui.ignored_errors)
+        self._ignored_errors = list(self._default_ignored_errors)
         self.events: asyncio.Queue = asyncio.Queue()
         self.panel = Panel(
             config.panel.port,
@@ -65,11 +73,18 @@ class App:
             config.moonraker.websocket, state, config.moonraker.url
         )
         theme_path = self.config.ui.theme_file
+        self._apply_file_settings(theme_path)
         loaded_theme = load_theme_file(theme_path)
         source_theme = loaded_theme or self.config.ui.theme
         self._theme, self._theme_note = themes.resolve_theme_info(source_theme)
-        self._theme_file_mtime = theme_file_mtime(theme_path)
         state.ui_theme = self._theme
+        ensure_ui_settings_file(
+            theme_path,
+            theme=self._theme,
+            language=self.config.ui.language,
+            ignored_errors=self._ignored_errors,
+        )
+        self._theme_file_mtime = theme_file_mtime(theme_path)
         self._theme_fallbacks: Dict[str, str] = {}
         self._build_screens()
         self._current_page: Optional[Page] = None
@@ -275,6 +290,48 @@ class App:
         else:
             log.warning("panel: could not save theme to %s", path)
 
+    def _apply_file_settings(self, path: str) -> None:
+        language = load_language_file(path)
+        self.config.ui.language = (
+            language if language is not None else self._default_language
+        )
+        ignored = load_ignored_errors_file(path)
+        self._ignored_errors = (
+            list(ignored)
+            if ignored is not None
+            else list(self._default_ignored_errors)
+        )
+        self.state.messages.configure(
+            self._ignored_errors, self.config.ui.error_auto_dismiss_sec
+        )
+
+    def set_language(self, language: str) -> None:
+        value = str(language).strip()
+        if not value:
+            return
+        self.config.ui.language = value
+        path = self.config.ui.theme_file
+        if save_language_file(path, value):
+            self._theme_file_mtime = theme_file_mtime(path)
+        else:
+            log.warning("panel: could not save language to %s", path)
+
+    def set_ignored_errors(self, errors: List[str]) -> None:
+        normalized = [
+            str(item).strip()
+            for item in errors
+            if isinstance(item, str) and item.strip()
+        ]
+        self._ignored_errors = normalized
+        self.state.messages.configure(
+            normalized, self.config.ui.error_auto_dismiss_sec
+        )
+        path = self.config.ui.theme_file
+        if save_ignored_errors_file(path, normalized):
+            self._theme_file_mtime = theme_file_mtime(path)
+        else:
+            log.warning("panel: could not save ignored errors to %s", path)
+
     def _apply_theme(self, theme: str) -> None:
         self._theme = theme
         self._build_screens()
@@ -290,6 +347,7 @@ class App:
             self.state.ui_theme = (
                 loaded if loaded is not None else self.config.ui.theme
             )
+            self._apply_file_settings(path)
         requested = self.state.ui_theme or self.config.ui.theme
         if requested == self._theme:
             return
@@ -327,7 +385,6 @@ class App:
         tasks = [
             asyncio.create_task(self.moonraker.run()),
             asyncio.create_task(self._refresh_loop()),
-            asyncio.create_task(self._animation_loop()),
         ]
         try:
             self.show_page(self.start_page if self.start_page is not None else Page.STARTING)
@@ -646,8 +703,6 @@ class App:
             return
         screen.reset()
         screen.update()
-        if page == Page.MAIN:
-            self.main.animate(time.monotonic())
 
     def run_gcode(self, script: str) -> None:
         if self.state.dry_run and apply_dry_gcode(self.state, script):
@@ -957,21 +1012,6 @@ class App:
                 self.panel.send(visibility("t0", 1))
             self._current_page = None
             self.show_page(current)
-
-    async def _animation_loop(self) -> None:
-        while True:
-            active = (
-                not self._overlay_active()
-                and self._current_page == Page.MAIN
-                and getattr(self.main, "animated", True)
-            )
-            await asyncio.sleep(0.15 if active else 0.5)
-            if (
-                not self._overlay_active()
-                and self._current_page == Page.MAIN
-                and getattr(self.main, "animated", True)
-            ):
-                self.main.animate(time.monotonic())
 
     def _current_screen(self) -> Optional[Screen]:
         if self._current_page is None:

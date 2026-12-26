@@ -39,6 +39,10 @@ macros. Demon macros are supported but never required.
   or restart needed. The choice is saved to
   `printer_data/config/crazycapy-sv08max-panel.cfg` beside `printer.cfg`,
   editable in Mainsail, and reloads automatically if edited externally.
+- The UI settings file stores commented `theme`, `language`, and
+  `ignored_errors` settings; changes are written atomically, mirrored to
+  `crazycapy-sv08max-panel.cfg.bak`, synced to disk, and external edits apply
+  live. The TOML file still supplies defaults/fallbacks.
 - Theme folders live at `crazycapy_sv08max_panel/themes/<theme>/`; add an
   `__init__.py` and only the page files that differ (e.g. `dark/main.py`).
   Missing pages fall back to stock, so new themes can be added incrementally
@@ -54,7 +58,7 @@ macros. Demon macros are supported but never required.
   `_FILAMENT_VARIABLES` when available (safe built-in defaults otherwise).
 - Temperature ranges come from **Klipper config**, and entered values and
   presets are clamped.
-- Heater **power percentage** plus subtle heat/pulse colours.
+- Heater **power percentage** plus heat colours.
 - Missing chamber heater shows a clear `X/` `X` instead of misleading `0/0`.
 
 **Fan and LED page**
@@ -270,7 +274,7 @@ sudo tools/install-service.sh
 ```
 
 - `install.sh` creates the Python venv and the editable config; it does not touch systemd.
-- No config edits are normally needed. The defaults use `/dev/ttyS4` at `115200` (fast link `512000`), canvas page `1`, and `localhost:7125`. Edit only for a non-standard serial port/remote Moonraker, or to change UI defaults such as language, theme, pulse, or ignored errors.
+- No config edits are normally needed. The defaults use `/dev/ttyS4` at `115200` (fast link `512000`), canvas page `1`, and `localhost:7125`. Edit only for a non-standard serial port/remote Moonraker, or to change fallback UI defaults such as language or ignored errors.
   The app-selected theme is stored in the UI config file next to `printer.cfg`
   and takes precedence over the config default.
 - `install-service.sh` installs `crazycapy-sv08max-panel.service`, disables the stock service's autostart, and enables this panel.
@@ -366,5 +370,5 @@ switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
 overlays, live Klipper/Moonraker messages, dark special pages, preset keypad,
-and auto-detected fan/light controls. 227 unit tests. See
+and auto-detected fan/light controls. 229 unit tests. See
 `PLAN.md` for remaining milestones.

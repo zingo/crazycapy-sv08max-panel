@@ -111,10 +111,13 @@
 - Demon-specific BED_CHECKER messages as short info; Demon version detection.
 - **Jump to Stock screen code** exits the panel and starts `makerbase-client`
   for the current boot without changing systemd enable state.
-- Editable config defaults match a stock SV08 Max; UI theme/language/pulse/
+- Editable config defaults match a stock SV08 Max; UI theme/language/
   ignored-error options; no config edits normally needed. Per-page theme
   overrides use `themes/<theme>/<page>.py` with `screens/<page>.py` fallback;
-  `theme = "stock"` forces stock screens. In-app selection is available from
+  `theme = "stock"` forces stock screens. The UI settings file beside
+  `printer.cfg` stores commented theme, language, and ignored_errors values
+  with atomic writes, a `.bak` mirror, and sync; in-app selection is available
+  from
   Setup → Theme and persisted in
   `printer_data/config/crazycapy-sv08max-panel.cfg` beside `printer.cfg`, editable in
   Mainsail and reloaded when changed. Fallback details ride on the existing
@@ -150,7 +153,7 @@
 
 ### Tests and CI
 
-- 227 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 229 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 

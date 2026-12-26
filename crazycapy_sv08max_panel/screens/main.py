@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Tuple
+from typing import Dict
 
 from ..compat.sv08max.objects import (
     BED_TARGET,
@@ -19,7 +19,7 @@ from ..config import UiConfig
 from ..moonraker.state import Heater, PrinterState, clamp_temperature
 from ..panel.protocol import add
 from ..panel.serial import Panel
-from ..theme import heat_color, pulse_color, target_color
+from ..theme import target_color
 from .base import ScreenContext
 from .keypad import open_temperature_keypad
 from .placeholders import not_implemented
@@ -117,55 +117,6 @@ class MainScreen:
 
         self.panel.send(add(TEMP_GRAPH, 0, _graph_value(state.extruder.temperature)))
         self.panel.send(add(TEMP_GRAPH, 1, _graph_value(state.bed.temperature)))
-
-    def animate(self, now: float) -> None:
-        self._animate_current(
-            NOZZLE_TEMP,
-            self.state.extruder,
-            "extruder",
-            self.ui.pulse_min_nozzle,
-            (0.0, 300.0),
-            now,
-        )
-        self._animate_current(
-            BED_TEMP,
-            self.state.bed,
-            "bed",
-            self.ui.pulse_min_bed,
-            (0.0, 100.0),
-            now,
-        )
-        if self.state.chamber is not None:
-            self._animate_current(
-                CHAMBER_TEMP,
-                self.state.chamber,
-                "chamber",
-                self.ui.pulse_min_chamber,
-                (0.0, 100.0),
-                now,
-            )
-
-    def _animate_current(
-        self,
-        obj: str,
-        heater: Heater,
-        range_key: str,
-        threshold: float,
-        default_range: Tuple[float, float],
-        now: float,
-    ) -> None:
-        temp_range = self.state.temp_ranges.get(range_key, default_range)
-        if self.ui.pulse and heater.temperature >= threshold:
-            phase = (now * self.ui.pulse_rate_hz) % 1.0
-            color = pulse_color(
-                heater.temperature,
-                temp_range,
-                phase,
-                self.ui.pulse_amount,
-            )
-        else:
-            color = heat_color(heater.temperature, temp_range)
-        self.writer.color(obj, color)
 
     def _set_heater(
         self,

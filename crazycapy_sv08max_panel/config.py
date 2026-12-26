@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 try:
     import tomllib
@@ -17,6 +19,8 @@ except ModuleNotFoundError:  # Python < 3.11
         raise RuntimeError(
             "Python 3.9/3.10 need 'tomli' installed (see requirements.txt)"
         ) from exc
+
+log = logging.getLogger(__name__)
 
 
 def default_theme_file() -> str:
@@ -32,7 +36,6 @@ def default_theme_file() -> str:
     return str(home / "printer_data" / "config" / "crazycapy-sv08max-panel.cfg")
 
 
-_THEME_LINE = re.compile(r"^\s*theme\s*=")
 _THEME_FILE_HEADER = (
     "# CrazyCapy SV08 Max Panel settings",
     "# The panel app also updates this file when settings or the theme are changed in the app.",
@@ -61,12 +64,6 @@ class UiConfig:
     language: str = "en"
     error_auto_dismiss_sec: int = 8
     ignored_errors: List[str] = field(default_factory=list)
-    pulse: bool = True
-    pulse_rate_hz: float = 0.15
-    pulse_amount: float = 0.07
-    pulse_min_nozzle: float = 150.0
-    pulse_min_bed: float = 50.0
-    pulse_min_chamber: float = 40.0
 
 
 @dataclass
@@ -112,16 +109,6 @@ def load_config(path: Optional[str] = None) -> Config:
             ui.get("error_auto_dismiss_sec", config.ui.error_auto_dismiss_sec)
         ),
         ignored_errors=list(ui.get("ignored_errors", [])),
-        pulse=bool(ui.get("pulse", config.ui.pulse)),
-        pulse_rate_hz=float(ui.get("pulse_rate_hz", config.ui.pulse_rate_hz)),
-        pulse_amount=float(ui.get("pulse_amount", config.ui.pulse_amount)),
-        pulse_min_nozzle=float(
-            ui.get("pulse_min_nozzle", config.ui.pulse_min_nozzle)
-        ),
-        pulse_min_bed=float(ui.get("pulse_min_bed", config.ui.pulse_min_bed)),
-        pulse_min_chamber=float(
-            ui.get("pulse_min_chamber", config.ui.pulse_min_chamber)
-        ),
     )
     return config
 
@@ -133,35 +120,111 @@ def theme_file_mtime(path: str | Path) -> Optional[int]:
         return None
 
 
-def load_theme_file(path: str | Path) -> Optional[str]:
-    try:
-        text = Path(path).read_text(encoding="utf-8")
-    except OSError:
-        return None
-    try:
-        data = tomllib.loads(text)
-    except Exception:
-        return None
-    ui = data.get("ui")
-    if not isinstance(ui, dict):
-        return None
-    theme = ui.get("theme")
-    if isinstance(theme, str) and theme.strip():
-        return theme.strip()
+def _backup_path(path: str | Path) -> Path:
+    target = Path(path)
+    return target.with_name(f"{target.name}.bak")
+
+
+def _load_ui_dict(path: str | Path) -> Optional[dict]:
+    for candidate in (Path(path), _backup_path(path)):
+        try:
+            content = candidate.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        try:
+            data = tomllib.loads(content)
+        except Exception:
+            continue
+        ui = data.get("ui")
+        if isinstance(ui, dict):
+            return ui
     return None
 
 
-def save_theme_file(path: str | Path, theme: str) -> bool:
-    from .themes import available_themes
+def _existing_settings_text(path: str | Path) -> str:
+    for candidate in (Path(path), _backup_path(path)):
+        try:
+            content = candidate.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        try:
+            tomllib.loads(content)
+        except Exception:
+            continue
+        return content
+    return ""
 
-    names = ["stock", *[name for name in available_themes() if name != "stock"]]
-    available = ", ".join(names)
-    theme_comment = f"# Available themes: {available}"
-    target = Path(path)
+
+def _atomic_write(target: Path, content: str) -> bool:
+    temp = target.with_name(f".{target.name}.tmp")
     try:
-        existing = target.read_text(encoding="utf-8")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with temp.open("w", encoding="utf-8") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp, target)
+        os.sync()
     except OSError:
-        existing = ""
+        try:
+            temp.unlink()
+        except OSError:
+            pass
+        return False
+    return True
+
+
+def _write_settings_file(path: str | Path, content: str) -> bool:
+    target = Path(path)
+    if not _atomic_write(target, content):
+        return False
+    backup = _backup_path(target)
+    if not _atomic_write(backup, content):
+        log.warning("config: could not write backup %s", backup)
+    return True
+
+
+_SETTING_COMMENT_PREFIXES: Dict[str, tuple[str, ...]] = {
+    "theme": ("# Available themes:", "# UI theme"),
+    "language": ("# UI language",),
+    "ignored_errors": ("# Error messages containing",),
+}
+
+
+def _setting_comments(key: str) -> List[str]:
+    if key == "theme":
+        from .themes import available_themes
+
+        names = [
+            "stock",
+            *[name for name in available_themes() if name != "stock"],
+        ]
+        return [
+            f"# Available themes: {', '.join(names)}",
+            "# UI theme used by the panel (also selectable in Setup -> Theme).",
+        ]
+    if key == "language":
+        return ['# UI language code, for example "en".']
+    if key == "ignored_errors":
+        return [
+            "# Error messages containing any of these strings are ignored."
+        ]
+    return []
+
+
+def _is_managed_comment(line: str) -> bool:
+    return any(
+        line.startswith(prefix)
+        for prefixes in _SETTING_COMMENT_PREFIXES.values()
+        for prefix in prefixes
+    )
+
+
+def _update_ui_settings(
+    path: str | Path,
+    updates: Dict[str, str],
+) -> bool:
+    existing = _existing_settings_text(path)
     lines = existing.splitlines()
     if lines and lines[0] == _THEME_FILE_HEADER[0]:
         header_end = 1
@@ -173,42 +236,152 @@ def save_theme_file(path: str | Path, theme: str) -> bool:
             header_end += 1
         if header_end == len(_THEME_FILE_HEADER):
             lines = lines[header_end:]
-    updated: List[str] = []
-    in_ui = False
+            while lines and not lines[0].strip():
+                lines = lines[1:]
+    known = set(updates) | set(_SETTING_COMMENT_PREFIXES)
+    out: List[str] = []
+    section = ""
     has_ui = False
-    found = False
+    ui_start = 0
+    ui_end: Optional[int] = None
+    seen: Dict[str, bool] = {key: False for key in known}
     for line in lines:
         stripped = line.strip()
         if stripped.startswith("[") and stripped.endswith("]"):
-            in_ui = stripped == "[ui]"
-            if in_ui:
+            if section == "ui" and ui_end is None:
+                ui_end = len(out)
+            section = stripped[1:-1].strip()
+            if section == "ui":
                 has_ui = True
-        if in_ui and stripped.startswith("# Available themes:"):
+                ui_start = len(out)
+            out.append(line)
             continue
-        if in_ui and _THEME_LINE.match(line):
-            if not found:
-                updated.append(theme_comment)
-                updated.append(f'theme = "{theme}"')
-                found = True
-            continue
-        updated.append(line)
-    if not found:
+        if section == "ui":
+            if _is_managed_comment(stripped):
+                continue
+            matched: Optional[str] = None
+            for key in known:
+                if re.match(rf"^\s*{re.escape(key)}\s*=", line):
+                    matched = key
+                    break
+            if matched is not None:
+                if seen[matched]:
+                    continue
+                seen[matched] = True
+                out.extend(_setting_comments(matched))
+                if matched in updates:
+                    out.append(f"{matched} = {updates[matched]}")
+                else:
+                    out.append(line)
+                continue
+        out.append(line)
+    if section == "ui" and ui_end is None:
+        ui_end = len(out)
+    missing = [(key, value) for key, value in updates.items() if not seen[key]]
+    if missing:
+        insert_lines: List[str] = []
+        for key, value in missing:
+            insert_lines.extend(_setting_comments(key))
+            insert_lines.append(f"{key} = {value}")
         if not has_ui:
-            if updated and updated[-1].strip():
-                updated.append("")
-            updated.append("[ui]")
-        updated.append(theme_comment)
-        updated.append(f'theme = "{theme}"')
-    content = "\n".join([*_THEME_FILE_HEADER, "", *updated]) + "\n"
-    temp = target.with_name(f".{target.name}.tmp")
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        temp.write_text(content, encoding="utf-8")
-        os.replace(temp, target)
-    except OSError:
-        try:
-            temp.unlink()
-        except OSError:
-            pass
+            if out and out[-1].strip():
+                out.append("")
+            out.append("[ui]")
+            out.extend(insert_lines)
+        else:
+            insert_at = ui_end if ui_end is not None else len(out)
+            while insert_at > ui_start + 1 and not out[insert_at - 1].strip():
+                insert_at -= 1
+            out[insert_at:insert_at] = insert_lines
+    content = "\n".join([*_THEME_FILE_HEADER, "", *out]) + "\n"
+    return _write_settings_file(path, content)
+
+
+def ensure_ui_settings_file(
+    path: str | Path,
+    *,
+    theme: str,
+    language: str,
+    ignored_errors: List[str],
+) -> bool:
+    existing = _load_ui_dict(path) or {}
+    updates: Dict[str, str] = {}
+    if "theme" not in existing:
+        updates["theme"] = json.dumps(str(theme))
+    if "language" not in existing:
+        updates["language"] = json.dumps(str(language))
+    if "ignored_errors" not in existing:
+        updates["ignored_errors"] = json.dumps(
+            [
+                str(item).strip()
+                for item in ignored_errors
+                if isinstance(item, str) and item.strip()
+            ]
+        )
+    if not updates:
+        return True
+    return _update_ui_settings(path, updates)
+
+
+def load_theme_file(path: str | Path) -> Optional[str]:
+    ui = _load_ui_dict(path)
+    if ui is None:
+        return None
+    theme = ui.get("theme")
+    if isinstance(theme, str) and theme.strip():
+        return theme.strip()
+    return None
+
+
+def save_theme_file(path: str | Path, theme: str) -> bool:
+    return _update_ui_settings(path, {"theme": json.dumps(theme)})
+
+
+def load_language_file(path: str | Path) -> Optional[str]:
+    ui = _load_ui_dict(path)
+    if ui is None:
+        return None
+    language = ui.get("language")
+    if isinstance(language, str) and language.strip():
+        return language.strip()
+    return None
+
+
+def save_language_file(path: str | Path, language: str) -> bool:
+    value = str(language).strip()
+    if not value:
         return False
-    return True
+    ui = _load_ui_dict(path)
+    if ui is not None and ui.get("language") == value:
+        return True
+    return _update_ui_settings(path, {"language": json.dumps(value)})
+
+
+def load_ignored_errors_file(path: str | Path) -> Optional[List[str]]:
+    ui = _load_ui_dict(path)
+    if ui is None or "ignored_errors" not in ui:
+        return None
+    value = ui.get("ignored_errors")
+    if isinstance(value, list):
+        return [
+            str(item)
+            for item in value
+            if isinstance(item, str) and item.strip()
+        ]
+    return None
+
+
+def save_ignored_errors_file(
+    path: str | Path, errors: List[str]
+) -> bool:
+    normalized = [
+        str(item).strip()
+        for item in errors
+        if isinstance(item, str) and item.strip()
+    ]
+    ui = _load_ui_dict(path)
+    if ui is not None and ui.get("ignored_errors") == normalized:
+        return True
+    return _update_ui_settings(
+        path, {"ignored_errors": json.dumps(normalized)}
+    )

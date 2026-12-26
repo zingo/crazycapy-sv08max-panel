@@ -24,9 +24,6 @@ async def _run(
     # Build the app inside the running loop: Python 3.9 binds asyncio
     # primitives (Queue/Lock) to the loop that exists at creation time.
     state = PrinterState()
-    state.messages.configure(
-        config.ui.ignored_errors, config.ui.error_auto_dismiss_sec
-    )
     state.fake_print = fake_print
     state.dry_run = dry_run
     state.real_gcode = real_gcode

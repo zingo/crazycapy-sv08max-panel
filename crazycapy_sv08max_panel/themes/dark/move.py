@@ -112,9 +112,6 @@ class MoveScreen:
             self._drawn = True
         self._sync_values()
 
-    def animate(self, now: float) -> None:
-        pass
-
     def _sync_values(self) -> None:
         state = self.state
         x, y, z = state.position
