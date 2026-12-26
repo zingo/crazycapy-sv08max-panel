@@ -74,6 +74,9 @@ macros. Demon macros are supported but never required.
   are written atomically, mirrored to `crazycapy-sv08max-panel.cfg.bak`, synced
   to disk, and external edits are picked up live. The TOML file still supplies
   defaults/fallbacks.
+- Main and Printing switch automatically with the print state: Main jumps to
+  Printing when a print starts/pauses, Printing returns to Main when idle, and
+  finished/cancelled prints open the Print Finished summary first.
 
 **Fan and LED page**
 
@@ -386,5 +389,5 @@ switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
 overlays, live Klipper/Moonraker messages, dark special pages, preset keypad,
-and auto-detected fan/light controls. 249 unit tests. See
+and auto-detected fan/light controls. 253 unit tests. See
 `PLAN.md` for remaining milestones.
