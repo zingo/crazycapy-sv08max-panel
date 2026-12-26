@@ -41,6 +41,11 @@ IDENTIFY = {
 
 FAN_PREFIXES = ("fan_generic ",)
 LIGHT_PREFIXES = ("led ", "neopixel ", "dotstar ")
+PLR_OBJECTS = {
+    "gcode_macro RESUME_INTERRUPTED",
+    "gcode_macro save_last_file",
+    "gcode_macro clear_last_file",
+}
 
 
 def discover_devices(available: set[str]) -> tuple[list[str], list[str]]:
@@ -233,6 +238,7 @@ class MoonrakerClient:
         self.state.has_chamber_heater = (
             "heater_generic chamber_temp" in available
         )
+        self.state.has_plr = PLR_OBJECTS.issubset(available)
         if not self.state.has_chamber_heater:
             self.state.chamber = None
         sensor_objects = discover_temp_sensors(available)
@@ -244,6 +250,7 @@ class MoonrakerClient:
         }
         log.info("moonraker: demon macros=%s", self.state.has_demon)
         log.info("moonraker: long unload=%s", self.state.has_long_unload)
+        log.info("moonraker: plr macros=%s", self.state.has_plr)
         log.info(
             "moonraker: fans %s, lights %s",
             self.state.fan_objects,

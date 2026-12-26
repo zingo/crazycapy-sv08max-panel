@@ -236,13 +236,33 @@ Klipper) are sent as-is and Klipper's error is shown in the message log.
 
 ## Power-loss recovery (PLR)
 
-**PLR is not implemented in this panel.** The stock Sovol client has a
-vendor-specific PLR flow (it can detect a saved power-loss state and prompt to
-resume), but this replacement does not currently reproduce it.
+Stock-compatible PLR is supported when the original Sovol patched Klipper and
+the stock `plr.cfg`/`plr.sh` macros are installed and enabled. The panel
+autodetects the required macros and patched `gcode_move.py`; if either is
+missing it does not write PLR state, prompt, or send PLR commands.
 
-Do not rely on this panel to recover or resume an interrupted print. If PLR is
-enabled on your printer, use Mainsail/Fluidd or the stock UI for recovery, and
-verify the bed, nozzle, and part before resuming.
+When enabled, the panel keeps a tiny runtime state file
+`printer_data/config/crazycapy-plr.state` (interrupted flag, Z, E,
+absolute-extrusion mode), prompts on startup, and uses the existing
+`sovol_plr_height`, `save_last_file`, `RESUME_INTERRUPTED`, `clear_last_file`
+and `clear_plr` flow. State is saved only on print start/end and Z changes,
+not every refresh tick.
+
+Missing, zero-sized or corrupt PLR files are handled defensively: broken
+state data falls back to no pending prompt, missing/zero/invalid PLR scripts
+or patch disable PLR, and Resume is refused with a panel warning if
+`sovol_plr_height` is missing/zero/malformed. The display still starts and
+Cancel remains available to clear state to a safe idle page.
+
+Mainline/unpatched Klipper PLR is not implemented. For those setups use a
+third-party Klipper PLR project instead. Verify the bed, nozzle, and part
+before resuming any interrupted print.
+
+**Not fully tested:** Zingo does not run stock Klipper, so this stock-PLR
+integration has not yet been tested end-to-end on real stock firmware. If you
+run stock Sovol Klipper with PLR enabled, please try a few tests with a small
+print and report back how it went (including the panel log and printer state
+before/after resume).
 
 ## Supported hardware
 
@@ -389,5 +409,5 @@ switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
 overlays, live Klipper/Moonraker messages, dark special pages, preset keypad,
-and auto-detected fan/light controls. 259 unit tests. See
+and auto-detected fan/light controls. 286 unit tests. See
 `PLAN.md` for remaining milestones.

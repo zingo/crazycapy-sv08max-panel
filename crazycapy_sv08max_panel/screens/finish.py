@@ -6,6 +6,7 @@ from ..compat.sv08max.pages import FinishWidget, Page
 from ..formatting import format_duration_compact
 from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
+from ..plr import strip_plr_prefix
 from .base import BaseScreen, ScreenContext
 from .widgets import TftWriter
 
@@ -36,10 +37,11 @@ class FinishScreen(BaseScreen):
             ctx.show_page(Page.MAIN)
             return True
         if widget == FinishWidget.REPRINT:
-            if not self.state.filename:
+            filename = strip_plr_prefix(self.state.filename)
+            if not filename:
                 self.state.messages.warning("No file available to reprint", "Print")
                 return True
-            filename = self.state.filename.replace('"', "'")
+            filename = filename.replace('"', "'")
             ctx.run_gcode(f'SDCARD_PRINT_FILE FILENAME="{filename}"')
             ctx.show_page(Page.PRINTING)
             return True

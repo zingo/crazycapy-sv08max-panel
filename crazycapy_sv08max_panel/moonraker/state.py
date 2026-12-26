@@ -41,6 +41,8 @@ class PrinterState:
     flow_factor: float = 1.0
     z_offset: float = 0.0
     position: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    gcode_position: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    absolute_extrude: bool = True
     homed_axes: str = ""
     move_error: str = ""
     stop_status: str = ""
@@ -53,6 +55,7 @@ class PrinterState:
     has_extruder: bool = False
     has_heater_bed: bool = False
     has_chamber_heater: bool = False
+    has_plr: bool = False
     temp_sensor_objects: List[str] = field(default_factory=list)
     temp_sensors: Dict[str, float] = field(default_factory=dict)
     chamber_selection: ChamberSelection = "auto"
@@ -395,6 +398,16 @@ class PrinterState:
                     _number(position[1]),
                     _number(position[2]),
                 )
+            gcode_position = gcode_move.get("gcode_position")
+            if isinstance(gcode_position, list) and len(gcode_position) >= 4:
+                self.gcode_position = (
+                    _number(gcode_position[0]),
+                    _number(gcode_position[1]),
+                    _number(gcode_position[2]),
+                    _number(gcode_position[3]),
+                )
+            if "absolute_extrude" in gcode_move:
+                self.absolute_extrude = bool(gcode_move["absolute_extrude"])
             if "speed" in gcode_move:
                 self.print_speed = _number(gcode_move["speed"])
             if "speed_factor" in gcode_move:
