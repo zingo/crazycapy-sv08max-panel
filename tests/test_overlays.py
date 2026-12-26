@@ -372,6 +372,63 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(app._current_page, Page.CHAMBER_TIP)
 
+    async def test_startup_splash_then_shows_main_without_waiting(self):
+        class SplashPanel(FakePanel):
+            def __init__(self):
+                super().__init__()
+                self.splash_active = False
+                self.updates = 0
+
+            def show_startup_screen(self):
+                self.splash_active = True
+                return True
+
+            def update_splash(self):
+                self.updates += 1
+
+            def send(self, data):
+                self.splash_active = False
+                return super().send(data)
+
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            state = PrinterState()
+            state.klippy_state = "ready"
+            state.print_state = "standby"
+            state.klipper_version = "v0.14.0-18-gf80637c2"
+            state.demon_version = "v3.2.2-29-gb96a85a8"
+            state.has_demon = True
+            app = App(config, state)
+            panel = SplashPanel()
+            app.panel = panel
+
+            async def one_refresh():
+                calls = 0
+
+                async def stop_after(_seconds):
+                    nonlocal calls
+                    calls += 1
+                    if calls >= 2:
+                        raise asyncio.CancelledError
+
+                with patch(
+                    "crazycapy_sv08max_panel.ui.app.asyncio.sleep",
+                    side_effect=stop_after,
+                ):
+                    with self.assertRaises(asyncio.CancelledError):
+                        await app._refresh_loop()
+
+            app.show_page(Page.STARTING)
+            self.assertEqual(app._current_page, Page.STARTING)
+            self.assertTrue(panel.splash_active)
+            await one_refresh()
+            self.assertEqual(app._current_page, Page.MAIN)
+            self.assertGreaterEqual(panel.updates, 1)
+            self.assertFalse(panel.splash_active)
+
     async def test_refresh_auto_switches_main_and_printing(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import subprocess
 from pathlib import Path
+from typing import Tuple
 
 
 def primary_ipv4() -> str:
@@ -122,3 +124,60 @@ def wifi_ssid() -> str:
             continue
         return output
     return "unknown"
+
+
+def _git_describe(path: Path) -> str:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(path), "describe", "--tags", "--always", "--dirty"],
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if result.returncode != 0:
+        return ""
+    return result.stdout.strip()
+
+
+def local_klipper_info(home: Path | None = None) -> Tuple[str, str]:
+    base = home or Path.home()
+    for name, path in (
+        ("Klipper", base / "klipper"),
+        ("Kalico", base / "kalico"),
+        ("Klipper", Path("/home/sovol/klipper")),
+        ("Kalico", Path("/home/sovol/kalico")),
+    ):
+        if not (path / ".git").exists():
+            continue
+        version = _git_describe(path)
+        if version:
+            return name, version
+    return "Klipper", ""
+
+
+def local_demon_info(home: Path | None = None) -> Tuple[bool, str]:
+    base = home or Path.home()
+    config = base / "printer_data" / "config"
+    demon = config / "Demon_Klipper_Essentials_Unified"
+    settings = sorted(
+        (config / "Demon_User_Files").glob("demon_user_settings_v*.cfg")
+    )
+    if not demon.exists() and not settings:
+        return False, ""
+    if (demon / ".git").exists():
+        version = _git_describe(demon)
+        if version:
+            return True, version
+    for path in reversed(settings):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        match = re.search(
+            r'variable_demon_version:\s*"([^"]+)"', text
+        )
+        if match:
+            return True, match.group(1)
+    return True, ""

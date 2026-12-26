@@ -76,6 +76,7 @@ class App:
             config.panel.baud,
             self.events,
             fast_baud=config.panel.fast_baud,
+            state=state,
         )
         self.moonraker = MoonrakerClient(
             config.moonraker.websocket, state, config.moonraker.url
@@ -692,6 +693,12 @@ class App:
             return
         if self._current_page == page:
             return
+        if page == Page.STARTING:
+            self._page_stack.clear()
+            if not self._show_start_screen():
+                return
+            self._current_page = page
+            return
         if self._current_page == Page.STOPPING and page != Page.STOPPING:
             self._cancel_stop_task()
         if page == Page.WIFI_DIALOG:
@@ -722,8 +729,6 @@ class App:
         )
         if not self.panel.send(page_command(display_page)):
             return
-        if page == Page.STARTING:
-            self.panel.send(visibility("t0", 1))
         screen_theme, note = self._page_log_info(screen)
         if note:
             log.info(
@@ -739,6 +744,15 @@ class App:
             return
         screen.reset()
         screen.update()
+
+    def _show_start_screen(self) -> bool:
+        show = getattr(self.panel, "show_startup_screen", None)
+        if show is not None:
+            return bool(show())
+        if not self.panel.send(page_command(Page.STARTING.value)):
+            return False
+        self.panel.send(visibility("t0", 1))
+        return True
 
     def run_gcode(self, script: str) -> None:
         if self.state.dry_run and apply_dry_gcode(self.state, script):
@@ -921,6 +935,10 @@ class App:
             record_sample = getattr(self.main, "record_sample", None)
             if record_sample is not None:
                 record_sample()
+            if getattr(self.panel, "splash_active", False):
+                update = getattr(self.panel, "update_splash", None)
+                if update is not None:
+                    update()
             self.state.messages.tick(time.monotonic())
             self._sync_overlays()
             if self._overlay_active():
@@ -1044,8 +1062,6 @@ class App:
     def _redraw_current(self) -> None:
         if self._current_page is not None:
             current = self._current_page
-            if current == Page.STARTING:
-                self.panel.send(visibility("t0", 1))
             self._current_page = None
             self.show_page(current)
 
