@@ -14,6 +14,7 @@ class Page(IntEnum):
     STARTING = 1
     WIFI_DIALOG = 3
     WIFI = 8
+    IF_REPRINT = 9
     MAIN = 10
     PRINTING = 21
     OPERATE = 22
@@ -60,6 +61,11 @@ class MainWidget(IntEnum):
     MENU_TOOLS = 101
     MENU_FILES = 102
     MENU_SETTINGS = 103
+
+
+class ReprintWidget(IntEnum):
+    YES = 0
+    NO = 1
 
 
 class WifiWidget(IntEnum):
@@ -213,6 +219,7 @@ class MoveErrorWidget(IntEnum):
 
 _WIDGETS = {
     Page.MAIN: MainWidget,
+    Page.IF_REPRINT: ReprintWidget,
     Page.WIFI: WifiWidget,
     Page.TEMP_KEYPAD: KeypadWidget,
     Page.FAN_LED: FanWidget,

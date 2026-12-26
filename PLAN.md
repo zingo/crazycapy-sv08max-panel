@@ -61,6 +61,7 @@
 | `ui/app.py` | Main event loop, navigation, processing/calibration tasks, stock switch |
 | `ui/message_overlay.py`, `ui/prompt_overlay.py` | Full-screen paged overlays and info-banner handling |
 | `system_info.py`, `formatting.py`, `theme.py` | Version/diagnostic strings, duration/distance formatting, colours |
+| `plr.py` | Autodetected stock-PLR controller, tiny runtime state, resume/cancel commands and prefix handling |
 | `systemd/crazycapy-sv08max-panel.service` | Installed boot service |
 | `tools/install-service.sh` | Install/restart/rollback systemd service |
 | `tools/enable-moonraker-update.sh` | Configure Moonraker Update Manager and `moonraker.asvc` |
@@ -101,6 +102,14 @@
   `BUFFER_LONG_UNLOAD_FILAMENT` and `buffer_stepper filament_buffer` exist.
 - Filament runout/motion sensor discovery and error overlay for switch vs
   encoder/no-movement sensors.
+- Stock-compatible power-loss recovery (PLR): autodetects the Sovol patched
+  `gcode_move.py` and PLR macros, keeps a tiny runtime state file with
+  interrupted flag/Z/E/absolute-E, shows the recovery prompt at boot, resumes
+  via `G92 E`/`M83`/`RESUME_INTERRUPTED`, and clears via `clear_last_file` +
+  `clear_plr` on completion/cancel. No writes or prompt when PLR is absent.
+  Missing, zero-sized or corrupt state/height/script files are rejected
+  safely; the display still starts, Resume refuses bad height data, and
+  Cancel clears to a safe idle state.
 
 ### System, network, and messages
 
@@ -156,7 +165,7 @@
 
 ### Tests and CI
 
-- 259 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 288 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 
@@ -196,7 +205,9 @@
 ### P3 — extras / later
 
 - Canvas mode/custom screens or custom TFT for new UI beyond stock pages.
-- Camera snapshots, timelapse UI, Obico, PLR, i18n expansion, graphs.
+- Camera snapshots, timelapse UI, Obico, i18n expansion, graphs.
+- Mainline/unpatched-Klipper PLR: if needed later, integrate a maintained
+  third-party Klipper PLR project rather than implementing/tuning PLR here.
 - Chamber display follow-ups: optional custom short title (reuse the existing Wi-Fi keyboard, no new keyboard UI) and additional display/palette overrides in the `[ui]` config file.
 - Screenshots/troubleshooting docs and broader hardware validation.
 - Fake-print testing idea (not implemented): let `FAKE_PRINT=1` emulate Adjust

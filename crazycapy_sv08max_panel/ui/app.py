@@ -41,6 +41,7 @@ from ..panel.protocol import (
     page as page_command,
 )
 from ..panel.serial import Panel
+from ..plr import PlrController
 from ..screens.base import Screen
 from ..screens.placeholders import not_implemented
 from .message_overlay import MessageOverlay
@@ -107,6 +108,9 @@ class App:
         self._stop_task: Optional[asyncio.Task] = None
         self._switching_to_stock = False
         self._overlay_touch_guard_until = 0.0
+        self.plr = PlrController()
+        self._plr_resume_pending = False
+        self._plr_resume_until = 0.0
 
     def _build_screens(self) -> None:
         self._theme_fallbacks = {}
@@ -231,6 +235,12 @@ class App:
             self.panel,
             display_page=self.config.panel.canvas_page,
         )
+        self.plr_prompt = make(
+            "plr_prompt",
+            "PlrPromptScreen",
+            self.panel,
+            display_page=self.config.panel.canvas_page,
+        )
         self.keypad = make(
             "keypad",
             "KeypadScreen",
@@ -287,6 +297,7 @@ class App:
                 self.filament_error,
                 self.pause_tip,
                 self.stop_confirm,
+                self.plr_prompt,
                 self.keypad,
                 self.chamber_tip,
                 self.theme_select,
@@ -668,7 +679,32 @@ class App:
                 self._stop_task = None
                 self.state.stop_status = ""
 
+    def resume_plr(self) -> None:
+        self.plr.detect(self.state)
+        if not self.plr.enabled:
+            self.show_page(Page.MAIN)
+            return
+        problem = self.plr.resume_error()
+        if problem is not None:
+            log.warning("plr: refusing resume: %s", problem)
+            self.state.messages.warning(
+                f"PLR resume data is {problem}", "PLR"
+            )
+            return
+        self.run_gcode(self.plr.resume_script())
+        self._plr_resume_pending = True
+        self._plr_resume_until = time.monotonic() + 30.0
+        self.show_page(Page.PRINTING)
+
+    def cancel_plr_prompt(self) -> None:
+        self.plr.detect(self.state)
+        for script in self.plr.clear_prompt():
+            self.run_gcode(script)
+        self.show_page(Page.MAIN)
+
     def cancel_print(self) -> None:
+        for script in self.plr.request_cancel(self.state):
+            self.run_gcode(script)
         self.state.stop_status = "Stopping, please wait..."
         if self._stop_task is not None and not self._stop_task.done():
             self._stop_task.cancel()
@@ -940,6 +976,7 @@ class App:
                 if update is not None:
                     update()
             self.state.messages.tick(time.monotonic())
+            self._sync_plr()
             self._sync_overlays()
             if self._overlay_active():
                 continue
@@ -977,23 +1014,39 @@ class App:
                     Page.STARTING,
                     Page.MAIN,
                 ):
+                    self._plr_resume_pending = False
                     self.show_page(Page.PRINTING)
                 elif (
                     self.state.print_state not in ("printing", "paused")
                     and self._current_page == Page.PRINTING
                 ):
-                    self.show_page(Page.MAIN)
+                    if not (
+                        self._plr_resume_pending
+                        and time.monotonic() < self._plr_resume_until
+                    ):
+                        self._plr_resume_pending = False
+                        self.show_page(Page.MAIN)
                 if self._current_page in (None, Page.STARTING):
-                    target = (
-                        Page(self.start_page)
-                        if self.start_page is not None
-                        else Page.MAIN
-                    )
+                    if self.plr.pending_prompt(self.state):
+                        target = Page.IF_REPRINT
+                    else:
+                        target = (
+                            Page(self.start_page)
+                            if self.start_page is not None
+                            else Page.MAIN
+                        )
                     self.show_page(target)
                 self._update_screen(self._current_screen())
             else:
                 if self._current_page in (None, Page.MAIN, Page.STARTING):
                     self.show_page(Page.STARTING)
+
+    def _sync_plr(self) -> None:
+        if self.state.fake_print or self.state.dry_run:
+            self.plr.detect(self.state)
+            return
+        for script in self.plr.sync(self.state):
+            self.run_gcode(script)
 
     def _sync_overlays(self) -> None:
         prompt = self.state.prompt
