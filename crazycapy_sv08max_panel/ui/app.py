@@ -76,6 +76,7 @@ class App:
             config.panel.baud,
             self.events,
             fast_baud=config.panel.fast_baud,
+            state=state,
         )
         self.moonraker = MoonrakerClient(
             config.moonraker.websocket, state, config.moonraker.url
@@ -692,6 +693,12 @@ class App:
             return
         if self._current_page == page:
             return
+        if page == Page.STARTING:
+            self._page_stack.clear()
+            if not self._show_start_screen():
+                return
+            self._current_page = page
+            return
         if self._current_page == Page.STOPPING and page != Page.STOPPING:
             self._cancel_stop_task()
         if page == Page.WIFI_DIALOG:
@@ -722,8 +729,6 @@ class App:
         )
         if not self.panel.send(page_command(display_page)):
             return
-        if page == Page.STARTING:
-            self.panel.send(visibility("t0", 1))
         screen_theme, note = self._page_log_info(screen)
         if note:
             log.info(
@@ -738,7 +743,16 @@ class App:
         if screen is None:
             return
         screen.reset()
-        screen.update()
+        self._update_screen(screen)
+
+    def _show_start_screen(self) -> bool:
+        show = getattr(self.panel, "show_startup_screen", None)
+        if show is not None:
+            return bool(show())
+        if not self.panel.send(page_command(Page.STARTING.value)):
+            return False
+        self.panel.send(visibility("t0", 1))
+        return True
 
     def run_gcode(self, script: str) -> None:
         if self.state.dry_run and apply_dry_gcode(self.state, script):
@@ -921,6 +935,10 @@ class App:
             record_sample = getattr(self.main, "record_sample", None)
             if record_sample is not None:
                 record_sample()
+            if getattr(self.panel, "splash_active", False):
+                update = getattr(self.panel, "update_splash", None)
+                if update is not None:
+                    update()
             self.state.messages.tick(time.monotonic())
             self._sync_overlays()
             if self._overlay_active():
@@ -943,9 +961,7 @@ class App:
                 if self._current_page != Page.PRINT_FINISH:
                     self.show_page(Page.PRINT_FINISH)
                 self._last_print_state = self.state.print_state
-                screen = self._current_screen()
-                if screen is not None:
-                    screen.update()
+                self._update_screen(self._current_screen())
                 continue
             self._last_print_state = self.state.print_state
             if self._current_page == Page.HOMING:
@@ -974,9 +990,7 @@ class App:
                         else Page.MAIN
                     )
                     self.show_page(target)
-                screen = self._current_screen()
-                if screen is not None:
-                    screen.update()
+                self._update_screen(self._current_screen())
             else:
                 if self._current_page in (None, Page.MAIN, Page.STARTING):
                     self.show_page(Page.STARTING)
@@ -1018,10 +1032,7 @@ class App:
         if self._print_message_active and self._current_page != Page.PRINTING:
             self._print_message_active = False
         if message is not None:
-            inline = (
-                self._current_page is not None
-                and self.message_overlay.can_inline(message)
-            )
+            inline = self.message_overlay.can_inline(message)
             if (
                 not self.message_overlay.active
                 or self.message_overlay.revision != message.revision
@@ -1038,14 +1049,26 @@ class App:
             self._redraw_current()
             self._overlay_touch_guard_until = time.monotonic() + 0.3
 
+    def _update_screen(self, screen: Optional[Screen]) -> None:
+        if screen is None:
+            return
+        screen.update()
+        message = self.state.messages.current
+        if (
+            self.message_overlay.active
+            and self.message_overlay.inline
+            and message is not None
+        ):
+            self.message_overlay.draw(message, inline=True)
+
     def _overlay_active(self) -> bool:
-        return self.prompt_overlay.active or self.message_overlay.active
+        return self.prompt_overlay.active or (
+            self.message_overlay.active and not self.message_overlay.inline
+        )
 
     def _redraw_current(self) -> None:
         if self._current_page is not None:
             current = self._current_page
-            if current == Page.STARTING:
-                self.panel.send(visibility("t0", 1))
             self._current_page = None
             self.show_page(current)
 

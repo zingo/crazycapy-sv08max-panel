@@ -6,15 +6,26 @@ import asyncio
 import logging
 import threading
 import time
-from typing import Optional
+from typing import Optional, Tuple
 
 import serial
 
-from .protocol import TERM, PanelEvent, parse_packets, raw
+from .. import __version__
+from ..moonraker.state import PrinterState
+from ..system_info import local_demon_info, local_klipper_info
+from ..theme import rgb565
+from .protocol import TERM, PanelEvent, parse_packets, raw, visibility
+from .protocol import page as page_command
 
 log = logging.getLogger(__name__)
 
 JUNK = b"DRAKJHSUYDGBNCJHGJKSHBDN" + TERM
+_BG = rgb565(12, 24, 29)
+_PANEL = rgb565(24, 41, 47)
+_BORDER = rgb565(64, 112, 126)
+_ACCENT = rgb565(80, 205, 230)
+_TEXT = rgb565(238, 245, 248)
+_MUTED = rgb565(146, 175, 185)
 
 
 class Panel:
@@ -24,11 +35,19 @@ class Panel:
         baud: int,
         events: "asyncio.Queue[PanelEvent]",
         fast_baud: Optional[int] = None,
+        state: Optional[PrinterState] = None,
     ) -> None:
         self.port = port
         self.baud = baud
         self.fast_baud = fast_baud or 0
         self._events = events
+        self.state = state
+        self._splash_active = False
+        self._splash_shown = False
+        self._splash_info: Optional[Tuple[str, str, str]] = None
+        self._local_versions: Optional[Tuple[str, str, bool, str]] = None
+        self._local_ready = threading.Event()
+        self._local_started = False
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._ser: Optional[serial.Serial] = None
         self._current_baud = baud
@@ -40,8 +59,48 @@ class Panel:
         if self._thread is not None:
             return
         self._loop = loop
+        self._start_local_detection()
         self._thread = threading.Thread(target=self._reader, daemon=True)
         self._thread.start()
+
+    def _start_local_detection(self) -> None:
+        if self._local_started:
+            return
+        self._local_started = True
+
+        klipper_name = "Klipper"
+        klipper_version = ""
+        demon_installed = False
+        demon_version = ""
+
+        def detect_klipper() -> None:
+            nonlocal klipper_name, klipper_version
+            klipper_name, klipper_version = local_klipper_info()
+
+        def detect_demon() -> None:
+            nonlocal demon_installed, demon_version
+            demon_installed, demon_version = local_demon_info()
+
+        def detect() -> None:
+            try:
+                threads = [
+                    threading.Thread(target=detect_klipper, daemon=True),
+                    threading.Thread(target=detect_demon, daemon=True),
+                ]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join()
+                self._local_versions = (
+                    klipper_name,
+                    klipper_version,
+                    demon_installed,
+                    demon_version,
+                )
+            finally:
+                self._local_ready.set()
+
+        threading.Thread(target=detect, daemon=True).start()
 
     def _wait(self, seconds: float) -> bool:
         return not self._stop.wait(seconds)
@@ -78,6 +137,149 @@ class Panel:
             log.warning("panel: connect at %d failed: %s", rate, exc)
         return False
 
+    @staticmethod
+    def _splash_safe(value: str) -> str:
+        return (
+            value.replace("\\", "/")
+            .replace('"', "'")
+            .encode("ascii", "replace")
+            .decode("ascii")
+        )
+
+    def _local_info(self) -> Tuple[str, str, bool, str]:
+        self._start_local_detection()
+        self._local_ready.wait(0.3)
+        return self._local_versions or ("Klipper", "", False, "")
+
+    def _splash_lines(self) -> Tuple[str, str, str]:
+        state = self.state
+        theme = (state.ui_theme if state is not None else "") or "dark"
+        klipper_name, klipper_version, demon_installed, demon_version = (
+            self._local_info()
+        )
+        if state is not None:
+            if state.klipper_version.strip():
+                klipper_version = state.klipper_version.strip()
+                klipper_name = (
+                    "Kalico"
+                    if "kalico" in klipper_version.lower()
+                    else "Klipper"
+                )
+            if state.demon_version.strip():
+                demon_version = state.demon_version.strip()
+            if state.has_demon:
+                demon_installed = True
+        if not klipper_version:
+            klipper_text = f"{klipper_name}: ..."
+        else:
+            klipper_text = f"{klipper_name}: {klipper_version}"
+        if demon_version:
+            demon_text = f"Demon Tools: {demon_version}"
+        elif demon_installed:
+            demon_text = "Demon Tools: installed"
+        else:
+            demon_text = "Demon Tools: not installed"
+        return (
+            f"Panel v{__version__} | Theme: {theme}",
+            klipper_text,
+            demon_text,
+        )
+
+    def _splash_info_commands(self) -> bytes:
+        version_text, klipper_text, demon_text = self._splash_lines()
+        return b"".join(
+            (
+                raw(
+                    f'xstr 20,130,440,18,2,{_TEXT},{_BG},1,1,1,'
+                    f'"{self._splash_safe(version_text)}"'
+                ),
+                raw(
+                    f'xstr 20,164,440,16,1,{_MUTED},{_BG},1,1,1,'
+                    f'"{self._splash_safe(klipper_text)}"'
+                ),
+                raw(
+                    f'xstr 20,190,440,16,1,{_MUTED},{_BG},1,1,1,'
+                    f'"{self._splash_safe(demon_text)}"'
+                ),
+            )
+        )
+
+    def _splash_full_commands(self) -> bytes:
+        return b"".join(
+            (
+                raw("bkcmd=0"),
+                raw("sendxy=0"),
+                page_command(1),
+                visibility("t0", 0),
+                raw(f"fill 0,0,480,272,{_BG}"),
+                raw(f"fill 8,8,464,40,{_PANEL}"),
+                raw(f"fill 8,8,464,1,{_BORDER}"),
+                raw(f"fill 8,47,464,1,{_BORDER}"),
+                raw(f"fill 8,8,1,40,{_BORDER}"),
+                raw(f"fill 471,8,1,40,{_BORDER}"),
+                raw(
+                    f'xstr 12,15,456,24,2,{_ACCENT},{_PANEL},1,1,1,'
+                    '"Crazy Capy SV08Max Panel"'
+                ),
+                raw(
+                    f'xstr 20,92,440,24,2,{_ACCENT},{_BG},1,1,1,'
+                    '"Starting..."'
+                ),
+                self._splash_info_commands(),
+            )
+        )
+
+    def _show_startup_screen(self, ser: serial.Serial) -> None:
+        commands = self._splash_full_commands()
+        try:
+            ser.write(commands)
+            ser.flush()
+        except Exception as exc:
+            log.debug("panel: startup screen failed: %s", exc)
+            return
+        self._splash_info = self._splash_lines()
+        self._splash_active = True
+
+    def show_startup_screen(self) -> bool:
+        if not self._splash_shown:
+            return False
+        commands = self._splash_full_commands()
+        with self._lock:
+            ser = self._ser
+            if ser is None:
+                return False
+            try:
+                ser.write(commands)
+                ser.flush()
+            except Exception as exc:
+                log.debug("panel: startup screen failed: %s", exc)
+                return False
+            self._splash_info = self._splash_lines()
+            self._splash_active = True
+            return True
+
+    def update_splash(self) -> None:
+        if not self._splash_active:
+            return
+        info = self._splash_lines()
+        if info == self._splash_info:
+            return
+        with self._lock:
+            ser = self._ser
+            if ser is None or not self._splash_active:
+                return
+            try:
+                ser.write(self._splash_info_commands())
+                ser.flush()
+            except Exception as exc:
+                log.debug("panel: splash update failed: %s", exc)
+                return
+            self._splash_info = info
+
+    @property
+    def splash_active(self) -> bool:
+        return self._splash_active
+
     def _handshake(self, ser: serial.Serial) -> int:
         base = self.baud
         fast = self.fast_baud
@@ -90,6 +292,9 @@ class Panel:
         else:
             raise RuntimeError("panel did not answer connect handshake")
 
+        if not self._splash_shown:
+            self._show_startup_screen(ser)
+            self._splash_shown = True
         if fast <= 0 or fast == base:
             log.info("panel: connected at %d baud", base)
             return base
@@ -183,6 +388,7 @@ class Panel:
 
     def send(self, data: bytes) -> bool:
         with self._lock:
+            self._splash_active = False
             ser = self._ser
             if ser is None:
                 return False
