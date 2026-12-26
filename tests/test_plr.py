@@ -229,6 +229,15 @@ class PlrControllerTests(unittest.TestCase):
         self.assertFalse(load_state(self.state_file).interrupted)
         self.assertFalse(controller.pending_prompt(self.state))
 
+    def test_pending_prompt_only_when_idle(self):
+        save_state(PlrState(True, 14.6, 12.345, True), self.state_file)
+        controller = self.controller()
+        for print_state in ("complete", "cancelled", "error"):
+            self.state.print_state = print_state
+            self.assertFalse(controller.pending_prompt(self.state))
+        self.state.print_state = "standby"
+        self.assertTrue(controller.pending_prompt(self.state))
+
     def test_print_start_saves_flag_and_file(self):
         controller = self.controller()
         self.state.print_state = "printing"
@@ -308,6 +317,16 @@ class PlrControllerTests(unittest.TestCase):
         self.assertEqual(controller.resume_error(), "invalid JSON")
         self.height_file.write_text("[]", encoding="utf-8")
         self.assertEqual(controller.resume_error(), "invalid data")
+
+    def test_resume_refuses_scripts_missing_after_detection(self):
+        save_state(PlrState(True, 14.6, 12.345, True), self.state_file)
+        controller = self.controller()
+        self.assertTrue(controller.pending_prompt(self.state))
+        self.plr_script.unlink()
+        self.assertEqual(controller.resume_error(), "PLR scripts unavailable")
+        self.plr_script.write_text("#!/bin/sh\n", encoding="utf-8")
+        self.clear_script.write_text("if then\n", encoding="utf-8")
+        self.assertEqual(controller.resume_error(), "PLR scripts unavailable")
 
     def test_resume_script_uses_saved_e_and_extrusion_mode(self):
         controller = self.controller()

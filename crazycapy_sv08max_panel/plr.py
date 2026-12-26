@@ -262,7 +262,7 @@ class PlrController:
             self.enabled
             and self.params.interrupted
             and state.klippy_state == "ready"
-            and state.print_state not in ("printing", "paused")
+            and state.print_state == "standby"
         )
 
     def _save(self) -> None:
@@ -341,6 +341,10 @@ class PlrController:
     def resume_error(self) -> Optional[str]:
         if not self.enabled:
             return "PLR is not enabled"
+        if not patch_available(self.gcode_move_path):
+            return "PLR support missing"
+        if not scripts_available(self.plr_script_path, self.clear_script_path):
+            return "PLR scripts unavailable"
         if not (
             math.isfinite(self.params.z)
             and math.isfinite(self.params.e)
