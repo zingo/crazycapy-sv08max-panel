@@ -23,30 +23,14 @@ macros. Demon macros are supported but never required.
 
 - **Stock** theme: original Sovol-style pages with live behaviour and fixes.
 - **Dark** theme: custom canvas Main dashboard with the live 30-minute thermal
-  graph; dark canvas printing, Adjust and Move pages (progress, temperatures,
-  speed/flow/fan, Z-offset, position DRO, XY/Z jog, homing and motor unlock);
-  and dark canvas special pages — temperature keypad with quick presets,
-  stop confirm, stopping, print finished, filament/move errors, filament
-  load/tools and pause prompt, fan/light, homing, chamber tip, shared chamber
-  temperature setup, the full Settings/System set (Settings with Chamber/3D-box
-  display entry, About, Language, Theme selection, Calibration + progress/save,
-  and Wi-Fi list/dialog/keyboard/status pages), plus the legacy Wi-Fi/IP popup.
+  graph.
 - **Themed popups**: Klipper/Moonraker message and macro-prompt overlays use
   the active theme palette with severity-colored borders, headers and body
-  tints (info/warning/error). Short auto-dismissing messages (up to 6 wrapped
-  lines; 6 s, or 10 s over 120 chars) appear as an inline toast without a
-  source prefix; persistent or longer popups use the full-screen modal with
-  the source in the title. Stock and dark share the same behavior, with a
-  300 ms guard against accidental touch-through after dismissal.
+  tints (info/warning/error).
 - Switch themes directly on the panel from **Setup → Theme**; no config editing
   or restart needed. The choice is saved to
   `printer_data/config/crazycapy-sv08max-panel.cfg` beside `printer.cfg`,
   editable in Mainsail, and reloads automatically if edited externally.
-- Theme folders live at `crazycapy_sv08max_panel/themes/<theme>/`; add an
-  `__init__.py` and only the page files that differ (e.g. `dark/main.py`).
-  Missing pages fall back to stock, so new themes can be added incrementally
-  and broken/missing overrides never break the UI. `theme = "stock"` forces
-  stock pages everywhere.
 
 **Main / idle page**
 
