@@ -87,6 +87,12 @@ def draw_button(
     )
 
 
+def draw_back_button(
+    panel: Panel, rect: Tuple[int, int, int, int], pressed: bool = False
+) -> None:
+    draw_button(panel, rect, "BACK", BUTTON_BG, BORDER, TEXT, pressed=pressed)
+
+
 class CachedText:
     def __init__(self) -> None:
         self._cache: Dict[str, Tuple[object, int, int]] = {}

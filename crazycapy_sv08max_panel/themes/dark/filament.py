@@ -15,7 +15,7 @@ from ...screens.filament import (
 from ...screens.filament import (
     FilamentToolsScreen as StockFilamentToolsScreen,
 )
-from ...ui.draw import fill, text_font
+from ...ui.draw import BACK_RECT, SIDEBAR_BACK_RECT, fill, text_font
 from .common.nav import SidebarController
 from .common.style import (
     ACCENT,
@@ -28,6 +28,7 @@ from .common.style import (
     SCREEN_W,
     TEXT,
     contains,
+    draw_back_button,
     draw_button,
     outline,
 )
@@ -39,13 +40,11 @@ _ACTION_LABELS = {
 }
 _ACTION_WIDGETS = {"load": 5, "unload": 6, "long": 7}
 
-_BACK_RECT = (8, 10, 70, 28)
 _TITLE_RECT = (88, 15, 200, 18)
 _LOAD_RECT = (24, 100, 136, 58)
 _UNLOAD_RECT = (172, 100, 136, 58)
 _LONG_RECT = (320, 100, 136, 58)
 
-_TOOLS_BACK_RECT = (64, 8, 66, 26)
 _TOOLS_LOAD_RECT = (64, 100, 196, 60)
 _TOOLS_UNLOAD_RECT = (276, 100, 196, 60)
 _TOOLS_LONG_RECT = (64, 174, 408, 48)
@@ -110,16 +109,8 @@ class FilamentScreen(StockFilamentScreen):
         self._drawn = True
         self._panel.send(visibility("t0", 0))
         fill(self._panel, 0, 0, SCREEN_W, SCREEN_H, BG)
-        draw_button(
-            self._panel,
-            _BACK_RECT,
-            "BACK",
-            BUTTON_BG,
-            BORDER,
-            TEXT,
-            font=1,
-            height=12,
-            pressed=self._pressed == "back",
+        draw_back_button(
+            self._panel, BACK_RECT, pressed=self._pressed == "back"
         )
         text_font(
             self._panel, *_TITLE_RECT, "FILAMENT", ACCENT, BG, 2, 0
@@ -153,17 +144,7 @@ class FilamentScreen(StockFilamentScreen):
 
     def _redraw_action(self, action: str, pressed: bool) -> None:
         if action == "back":
-            draw_button(
-                self._panel,
-                _BACK_RECT,
-                "BACK",
-                BUTTON_BG,
-                BORDER,
-                TEXT,
-                font=1,
-                height=12,
-                pressed=pressed,
-            )
+            draw_back_button(self._panel, BACK_RECT, pressed=pressed)
             return
         rects = {
             "load": _LOAD_RECT,
@@ -196,7 +177,7 @@ class FilamentScreen(StockFilamentScreen):
                 self._redraw_action(pressed_action, False)
             return False
         items: List[Tuple[Tuple[int, int, int, int], str]] = [
-            (_BACK_RECT, "back"),
+            (BACK_RECT, "back"),
             (_LOAD_RECT, "load"),
             (_UNLOAD_RECT, "unload"),
             (_LONG_RECT, "long"),
@@ -248,14 +229,8 @@ class FilamentToolsScreen(StockFilamentToolsScreen):
         self._panel.send(visibility("t0", 0))
         fill(self._panel, 0, 0, SCREEN_W, SCREEN_H, BG)
         self._sidebar.draw()
-        draw_button(
-            self._panel,
-            _TOOLS_BACK_RECT,
-            "BACK",
-            BUTTON_BG,
-            BORDER,
-            TEXT,
-            pressed=self._pressed == "back",
+        draw_back_button(
+            self._panel, SIDEBAR_BACK_RECT, pressed=self._pressed == "back"
         )
         text_font(
             self._panel, *_TOOLS_TITLE_RECT, "FILAMENT", ACCENT, BG, 2, 0
@@ -299,14 +274,8 @@ class FilamentToolsScreen(StockFilamentToolsScreen):
 
     def _redraw_action(self, action: str, pressed: bool) -> None:
         if action == "back":
-            draw_button(
-                self._panel,
-                _TOOLS_BACK_RECT,
-                "BACK",
-                BUTTON_BG,
-                BORDER,
-                TEXT,
-                pressed=pressed,
+            draw_back_button(
+                self._panel, SIDEBAR_BACK_RECT, pressed=pressed
             )
             return
         rects: Dict[str, Tuple[int, int, int, int]] = {
@@ -342,7 +311,7 @@ class FilamentToolsScreen(StockFilamentToolsScreen):
                 self._redraw_action(pressed_action, False)
             return False
         items: List[Tuple[Tuple[int, int, int, int], str]] = [
-            (_TOOLS_BACK_RECT, "back"),
+            (SIDEBAR_BACK_RECT, "back"),
             (_TOOLS_LOAD_RECT, "load"),
             (_TOOLS_UNLOAD_RECT, "unload"),
             (_TOOLS_LONG_RECT, "long"),

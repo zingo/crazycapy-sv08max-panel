@@ -57,6 +57,7 @@ _RETURN_PAGES = {
     Page.TEMP_KEYPAD, Page.WIFI, Page.FAN_LED, Page.CHAMBER_TIP,
     Page.TEMP_SETUP, Page.WIFI_DIALOG, Page.IF_STOP, Page.OPERATE,
     Page.STOPPING, Page.PAUSE_TIP, Page.PRINT_FILAMENT, Page.FILES,
+    Page.THEME_SELECT,
 }
 
 
@@ -900,12 +901,6 @@ class App:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    def _cancel_stop_task(self) -> None:
-        if self._stop_task is not None and not self._stop_task.done():
-            self._stop_task.cancel()
-        self._stop_task = None
-        self.state.stop_status = ""
-
     def show_page(
         self, target: Union[Page, int], *, track: bool = True
     ) -> None:
@@ -923,8 +918,6 @@ class App:
             self._display_page = Page.STARTING.value
             self._current_page = page
             return
-        if self._current_page == Page.STOPPING and page != Page.STOPPING:
-            self._cancel_stop_task()
         if page == Page.WIFI_DIALOG:
             if self._current_page == Page.WIFI_LIST:
                 self.network_ui.dialog_mode = "forget"

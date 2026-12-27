@@ -9,7 +9,7 @@ from ...moonraker.state import PrinterState
 from ...panel.protocol import TouchEvent, visibility
 from ...panel.serial import Panel
 from ...screens.base import ScreenContext
-from ...ui.draw import fill, text_font
+from ...ui.draw import BACK_RECT, fill, text_font
 from .common.style import (
     ACCENT,
     BED_COLOR,
@@ -25,12 +25,12 @@ from .common.style import (
     TEXT,
     WARNING,
     CachedText,
+    draw_back_button,
     draw_button,
     draw_button_frame,
     outline,
 )
 
-_BACK_RECT = (10, 6, 86, 28)
 _PAUSE_RECT = (318, 6, 73, 28)
 _STOP_RECT = (395, 6, 73, 28)
 _SPEED_CARD = (10, 42, 360, 70)
@@ -213,7 +213,7 @@ class OperateScreen:
 
     def _redraw_button(self, action: str, pressed: bool) -> None:
         if action == "back":
-            draw_button(self.panel, _BACK_RECT, "BACK", pressed=pressed)
+            draw_back_button(self.panel, BACK_RECT, pressed=pressed)
             return
         if action == "pause":
             label = "RESUME" if self.state.print_state == "paused" else "PAUSE"
@@ -318,7 +318,7 @@ class OperateScreen:
 
     def _draw_chrome(self) -> None:
         fill(self.panel, 0, 0, SCREEN_W, SCREEN_H, BG)
-        draw_button(self.panel, _BACK_RECT, "BACK")
+        draw_back_button(self.panel, BACK_RECT)
         text_font(self.panel, 104, 7, 80, 14, "ADJUST", ACCENT, BG, 2, 0)
         text_font(self.panel, 186, 6, 62, 9, "SPEED", MUTED, BG, 1, 0)
         draw_button_frame(self.panel, _PAUSE_RECT)
@@ -416,7 +416,7 @@ class OperateScreen:
                 self._pressed = None
             return False
         items: List[Tuple[Tuple[int, int, int, int], str]] = [
-            (_BACK_RECT, "back"),
+            (BACK_RECT, "back"),
             (_PAUSE_RECT, "pause"),
             (_STOP_RECT, "stop"),
         ]

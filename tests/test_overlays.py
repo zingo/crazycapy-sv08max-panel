@@ -57,8 +57,9 @@ class OverlayTests(unittest.TestCase):
                 visible=True,
             )
         )
-        self.assertEqual(overlay.handle_touch(440, 20), "__dismiss__")
-        self.assertTrue(panel.sent)
+        self.assertEqual(overlay.handle_touch(40, 24), "__dismiss__")
+        self.assertIn(b"fill 8,10,70,28,", b"".join(panel.sent))
+        self.assertIn(b'"BACK"', b"".join(panel.sent))
 
     def test_short_warning_uses_canvas_modal(self):
         panel = FakePanel()
@@ -1007,6 +1008,45 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         app.cancel_print()
         task = app._stop_task
         self.assertIsNotNone(task)
+        await asyncio.wait_for(task, 1.0)
+        self.assertEqual(calls, ["CANCEL_PRINT"])
+        self.assertEqual(state.stop_status, "")
+
+    async def test_leaving_stopping_page_keeps_cancel_task_running(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        app = App(Config(), state)
+        fake = FakePanel()
+        app.panel = fake
+        app.main.panel = fake
+        app.printing.panel = fake
+        app.stopping.panel = fake
+        app.show_page(Page.PRINTING)
+
+        release = asyncio.Event()
+        calls = []
+
+        async def gcode_response(
+            script: str, timeout: float = 10.0
+        ) -> tuple[bool, str]:
+            calls.append(script)
+            await release.wait()
+            state.print_state = "cancelled"
+            return True, ""
+
+        app.moonraker.gcode_response = gcode_response
+        app.cancel_print()
+        task = app._stop_task
+        self.assertIsNotNone(task)
+        app.show_page(Page.STOPPING)
+        self.assertTrue(
+            app.stopping.handle_touch(TouchEvent(240, 236, True), app)
+        )
+        self.assertEqual(app._current_page, Page.PRINTING)
+        self.assertFalse(task.cancelled())
+        self.assertIs(app._stop_task, task)
+        self.assertNotEqual(state.stop_status, "")
+        release.set()
         await asyncio.wait_for(task, 1.0)
         self.assertEqual(calls, ["CANCEL_PRINT"])
         self.assertEqual(state.stop_status, "")

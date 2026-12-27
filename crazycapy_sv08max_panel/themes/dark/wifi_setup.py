@@ -36,7 +36,7 @@ from ...screens.wifi_setup import (
 from ...screens.wifi_setup import (
     WifiSucceedScreen as StockWifiSucceedScreen,
 )
-from ...ui.draw import fill, text_font
+from ...ui.draw import SIDEBAR_BACK_RECT, fill, text_font
 from .common.dialogs import (
     BUTTON_LEFT,
     BUTTON_ONE,
@@ -63,11 +63,11 @@ from .common.style import (
     STOP_BORDER,
     TEXT,
     contains,
+    draw_back_button,
     draw_button,
     outline,
 )
 
-_BACK_RECT = (64, 8, 66, 26)
 _TITLE_RECT = (138, 12, 220, 18)
 _TOGGLE_RECT = (370, 8, 102, 24)
 _INFO_RECT = (64, 36, 408, 52)
@@ -239,14 +239,8 @@ class WifiListScreen(StockWifiListScreen):
         self.panel.send(visibility("t0", 0))
         fill(self.panel, 0, 0, SCREEN_W, SCREEN_H, BG)
         self._sidebar.draw()
-        draw_button(
-            self.panel,
-            _BACK_RECT,
-            "BACK",
-            BUTTON_BG,
-            BORDER,
-            TEXT,
-            pressed=self._pressed == "back",
+        draw_back_button(
+            self.panel, SIDEBAR_BACK_RECT, pressed=self._pressed == "back"
         )
         text_font(self.panel, *_TITLE_RECT, "NETWORK", ACCENT, BG, 2, 0)
         self._draw_toggle(enabled, self._pressed == "toggle")
@@ -306,14 +300,8 @@ class WifiListScreen(StockWifiListScreen):
 
     def _redraw_action(self, action: str, pressed: bool) -> None:
         if action == "back":
-            draw_button(
-                self.panel,
-                _BACK_RECT,
-                "BACK",
-                BUTTON_BG,
-                BORDER,
-                TEXT,
-                pressed=pressed,
+            draw_back_button(
+                self.panel, SIDEBAR_BACK_RECT, pressed=pressed
             )
         elif action == "toggle":
             self._draw_toggle(self.enabled is not False, pressed)
@@ -387,7 +375,7 @@ class WifiListScreen(StockWifiListScreen):
                         self._select(row, ctx)
             return True
         for action, rect in (
-            ("back", _BACK_RECT),
+            ("back", SIDEBAR_BACK_RECT),
             ("toggle", _TOGGLE_RECT),
             ("prev", _PREV_RECT),
             ("next", _NEXT_RECT),

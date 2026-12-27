@@ -8,7 +8,7 @@ from ..panel.protocol import page as page_command
 from ..panel.protocol import raw, text_lines, visibility
 from ..panel.serial import Panel
 from ..prompt import Prompt
-from .draw import fill, text, wrap_lines
+from .draw import BACK_RECT, draw_back_button, fill, text, wrap_lines
 from .overlay_style import (
     DEFAULT_OVERLAY_STYLE,
     OverlayStyle,
@@ -62,9 +62,14 @@ class PromptOverlay:
         self._t0_mode = False
         fill(self.panel, 0, 0, 480, 272, self.style.bg)
         fill(self.panel, 8, 8, 464, 34, self.style.panel)
-        text(self.panel, 16, 12, 400, 26, prompt.title, self.style.accent, self.style.panel)
-        fill(self.panel, 432, 8, 40, 34, self.style.panel)
-        text(self.panel, 444, 12, 20, 26, "X", self.style.accent, self.style.panel)
+        draw_back_button(
+            self.panel,
+            BACK_RECT,
+            button=self.style.button,
+            border=self.style.button,
+            color=self.style.text,
+        )
+        text(self.panel, 88, 12, 376, 26, prompt.title, self.style.accent, self.style.panel)
 
         buttons = prompt.buttons[:8]
         columns = 2 if len(buttons) > 4 else 1
@@ -104,7 +109,7 @@ class PromptOverlay:
                 pad_x=4,
             )
             self._buttons.append((x, by, width, button_height, button.command))
-        self._buttons.append((432, 8, 40, 34, "__dismiss__"))
+        self._buttons.append((*BACK_RECT, "__dismiss__"))
 
         self.active = True
         self.revision = prompt.revision

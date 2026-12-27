@@ -26,14 +26,13 @@ from ..panel.protocol import TouchEvent, raw, visibility
 from ..panel.serial import Panel
 from ..plr import strip_plr_prefix
 from ..theme import rgb565
-from ..ui.draw import fill, text_font, wrap_lines
+from ..ui.draw import BACK_RECT, draw_back_button, fill, text_font, wrap_lines
 from .base import BaseScreen, ScreenContext
 
 SCREEN_W = 480
 SCREEN_H = 272
 HEADER_Y = 10
 HEADER_H = 28
-BACK_RECT = (8, HEADER_Y, 70, HEADER_H)
 FILES_RECT = (82, HEADER_Y, 66, HEADER_H)
 USB_RECT = (152, HEADER_Y, 58, HEADER_H)
 RECENT_RECT = (214, HEADER_Y, 84, HEADER_H)
@@ -183,7 +182,13 @@ class FilesScreen(BaseScreen):
 
     def _draw_header(self, page_count: int) -> None:
         p = self.palette
-        self._palette_button(BACK_RECT, "BACK")
+        draw_back_button(
+            self.panel,
+            BACK_RECT,
+            button=p.button,
+            border=p.border,
+            color=p.text,
+        )
         self._palette_button(FILES_RECT, "FILES", active=self.tab == 0)
         self._palette_button(USB_RECT, "USB", active=self.tab == 2)
         self._palette_button(RECENT_RECT, "RECENT", active=self.tab == 1)
@@ -421,7 +426,13 @@ class FilesScreen(BaseScreen):
         p = self.palette
         self.panel.send(visibility("t0", 0))
         fill(self.panel, 0, 0, SCREEN_W, SCREEN_H, p.bg)
-        self._palette_button(BACK_RECT, "BACK")
+        draw_back_button(
+            self.panel,
+            BACK_RECT,
+            button=p.button,
+            border=p.border,
+            color=p.text,
+        )
         text_font(
             self.panel, 110, 16, 260, 18, "FILE DETAILS",
             p.accent, p.bg, 2, 1,

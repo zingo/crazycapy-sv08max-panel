@@ -11,8 +11,7 @@ from ...panel.serial import Panel
 from ...screens.base import ScreenContext
 from ...screens.fan import FanScreen as StockFanScreen
 from ...screens.fan import fan_label
-from ...ui.draw import fill
-from .common.dialogs import draw_dialog_chrome
+from ...ui.draw import BACK_RECT, fill, text_font
 from .common.style import (
     ACCENT,
     BG,
@@ -26,12 +25,13 @@ from .common.style import (
     CachedText,
     DeltaBars,
     contains,
+    draw_back_button,
     draw_button,
     outline,
 )
 
+_TITLE_RECT = (88, 15, 220, 18)
 _LIGHT_RECT = (270, 12, 132, 28)
-_CLOSE_RECT = (410, 12, 52, 28)
 _ROW_X = 8
 _ROW_W = 464
 _ROW_GAP = 4
@@ -89,21 +89,18 @@ class FanScreen(StockFanScreen):
         self._sync_fans()
 
     def _draw_chrome(self) -> None:
-        draw_dialog_chrome(
-            self.panel,
-            "FANS / LIGHT",
-            accent=ACCENT,
-            border=ACCENT,
+        fill(self.panel, 0, 0, 480, 272, BG)
+        outline(self.panel, 0, 0, 480, 272, ACCENT)
+        fill(self.panel, 8, 8, 464, 38, PANEL)
+        outline(self.panel, 8, 8, 464, 38, BORDER)
+        fill(self.panel, 8, 46, 464, 2, ACCENT)
+        draw_back_button(
+            self.panel, BACK_RECT, pressed=self._pressed == "back"
+        )
+        text_font(
+            self.panel, *_TITLE_RECT, "FANS / LIGHT", ACCENT, PANEL, 2, 0
         )
         self._draw_light_button(False)
-        draw_button(
-            self.panel,
-            _CLOSE_RECT,
-            "X",
-            font=2,
-            height=18,
-            pressed=self._pressed == "close",
-        )
         count = min(4, len(self.state.fan_objects))
         self._fan_count = count
         self._row_ys = []
@@ -237,15 +234,8 @@ class FanScreen(StockFanScreen):
     def _redraw_button(self, action: str, pressed: bool) -> None:
         if action == "light":
             self._draw_light_button(pressed)
-        elif action == "close":
-            draw_button(
-                self.panel,
-                _CLOSE_RECT,
-                "X",
-                font=2,
-                height=18,
-                pressed=pressed,
-            )
+        elif action == "back":
+            draw_back_button(self.panel, BACK_RECT, pressed=pressed)
 
     def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
         if not event.valid():
@@ -270,7 +260,7 @@ class FanScreen(StockFanScreen):
             return False
         for rect, action in (
             (_LIGHT_RECT, "light"),
-            (_CLOSE_RECT, "close"),
+            (BACK_RECT, "back"),
         ):
             if contains(rect, event.x, event.y):
                 if self._pressed is not None:
