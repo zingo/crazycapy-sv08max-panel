@@ -208,7 +208,7 @@ class Panel:
         return b"".join(
             (
                 raw("bkcmd=0"),
-                raw("sendxy=0"),
+                raw("sendxy=1"),
                 page_command(1),
                 visibility("t0", 0),
                 raw(f"fill 0,0,480,272,{_BG}"),
