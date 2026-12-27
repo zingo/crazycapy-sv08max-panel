@@ -245,6 +245,14 @@ class ScreenTests(unittest.TestCase):
             asyncio.run(hold())
 
     def test_temp_setup_palette_stock_and_dark(self):
+        from crazycapy_sv08max_panel.theme import rgb565
+
+        self.assertEqual(STOCK_PALETTE.bg, rgb565(57, 60, 65))
+        self.assertEqual(STOCK_PALETTE.panel, rgb565(49, 48, 49))
+        self.assertEqual(STOCK_PALETTE.border, rgb565(123, 121, 131))
+        self.assertEqual(STOCK_PALETTE.accent, rgb565(0, 246, 255))
+        self.assertEqual(STOCK_PALETTE.button, rgb565(98, 101, 106))
+        self.assertEqual(STOCK_PALETTE.row, rgb565(49, 48, 49))
         state = PrinterState()
         stock = TempSetupScreen(self.panel, state)
         stock.update()
@@ -591,11 +599,15 @@ class ScreenTests(unittest.TestCase):
         sent = b"".join(self.panel.sent)
         self.assertIn(b"vis t0,0", sent)
         self.assertIn(b"fill 0,0,480,272,", sent)
+        self.assertNotIn(b'"Z OFFSET (mm)"', sent)
+        self.assertIn(b"xstr 386,40,80,10,1,", sent)
+        self.assertIn(b"xstr 386,51,80,10,1,", sent)
         for value in (
             b'"BACK"',
             b'"ADJUST"',
             b'"RESET 100%"',
-            b'"Z OFFSET (mm)"',
+            b'"Z OFFSET"',
+            b'"(mm)"',
             b'"FLOW 80-120%"',
             b'"SPEED 10-500%"',
             b'"SPEED"',
@@ -1146,23 +1158,37 @@ class ScreenTests(unittest.TestCase):
         state.moonraker_version = "v0.11.0-11-g73e8d79"
         state.demon_version = "v3.2.2-25-g8b686181"
         screen = AboutScreen(self.panel, state)
+        self.assertEqual(screen.page.value, 5)
         screen.update()
         sent = b"".join(self.panel.sent)
-        self.assertIn(b'b1.txt="TBD Update"', sent)
-        self.assertIn(b't0.txt="Current Klipper:"', sent)
-        self.assertIn(b't5.txt="Latest Klipper:"', sent)
-        self.assertIn(b't2.txt="0.14.0-8"', sent)
-        self.assertIn(f't3.txt="{__version__}"'.encode(), sent)
-        self.assertIn(b't6.txt="0.14.0-8"', sent)
-        self.assertIn(b't4.txt="Demon 3.2.2-25"', sent)
-        self.assertIn(b"t4.aph=127", sent)
+        self.assertIn(b'b0.txt="OK"', sent)
+        expected = (
+            f"Panel: {__version__}\\r"
+            "Current Klipper: 0.14.0-8\\r"
+            "Latest Klipper: 0.14.0-8\\r"
+            "Demon 3.2.2-25\\r\\r"
+            "Update via Mainsail/Fluidd"
+        )
+        self.assertIn(f't0.txt="{expected}"'.encode(), sent)
+        self.assertNotIn(b"TBD", sent)
         self.assertTrue(screen.handle_component(AboutWidget.OK, self.ctx))
         self.assertTrue(screen.handle_component(AboutWidget.UPDATE, self.ctx))
-        self.assertEqual(
-            state.messages.current.text, "TBD Update is not implemented yet"
-        )
+        self.assertIsNone(state.messages.current)
         self.assertEqual(self.ctx.pages, [Page.SYSTEM])
         self.assertEqual(self.ctx.gcode, [])
+
+    def test_about_update_note_without_secondary_version(self):
+        state = PrinterState()
+        screen = AboutScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        expected = (
+            f"Panel: {__version__}\\r"
+            "Current Klipper: -\\r"
+            "Latest Klipper: -\\r\\r"
+            "Update via Mainsail/Fluidd"
+        )
+        self.assertIn(f't0.txt="{expected}"'.encode(), sent)
 
     def test_theme_select_lists_themes_and_switches_or_goes_back(self):
         from crazycapy_sv08max_panel.screens.theme_select import STOCK_PALETTE

@@ -15,7 +15,6 @@ from ..panel.protocol import TouchEvent, visibility
 from ..panel.serial import Panel
 from ..theme import CHAMBER_RANGE, heat_color, rgb565
 from ..ui.draw import fill, text_font
-from ..ui.overlay_style import STOCK_OVERLAY_STYLE
 from .base import BaseScreen, ScreenContext
 
 
@@ -34,16 +33,16 @@ class TempSetupPalette:
 
 
 STOCK_PALETTE = TempSetupPalette(
-    bg=STOCK_OVERLAY_STYLE.bg,
-    panel=STOCK_OVERLAY_STYLE.panel,
-    border=rgb565(96, 108, 128),
-    text=STOCK_OVERLAY_STYLE.text,
-    muted=rgb565(155, 165, 182),
-    accent=STOCK_OVERLAY_STYLE.accent,
-    button=STOCK_OVERLAY_STYLE.button,
-    row=STOCK_OVERLAY_STYLE.panel,
-    row_selected=STOCK_OVERLAY_STYLE.button,
-    badge=STOCK_OVERLAY_STYLE.bg,
+    bg=rgb565(57, 60, 65),
+    panel=rgb565(49, 48, 49),
+    border=rgb565(123, 121, 131),
+    text=rgb565(255, 255, 255),
+    muted=rgb565(179, 189, 204),
+    accent=rgb565(0, 246, 255),
+    button=rgb565(98, 101, 106),
+    row=rgb565(49, 48, 49),
+    row_selected=rgb565(70, 74, 82),
+    badge=rgb565(49, 48, 49),
 )
 
 _SCREEN_W = 480

@@ -112,6 +112,7 @@ class App:
         self._stop_task: Optional[asyncio.Task] = None
         self._wifi_task: Optional[asyncio.Task] = None
         self._display_page: Optional[int] = None
+        self._panel_session = getattr(self.panel, "session", 0)
         self._switching_to_stock = False
         self._overlay_touch_guard_until = 0.0
         self.plr = PlrController()
@@ -414,6 +415,20 @@ class App:
         self._theme = theme
         self._build_screens()
         if self._current_page is not None:
+            self._redraw_current()
+
+    def _sync_panel_session(self) -> None:
+        session = getattr(self.panel, "session", 0)
+        previous = self._panel_session
+        if session == previous:
+            return
+        self._panel_session = session
+        if previous == 0 and session <= 1:
+            return
+        self._display_page = None
+        self.prompt_overlay.revision = -1
+        self.message_overlay.revision = -1
+        if not self._overlay_active():
             self._redraw_current()
 
     def _sync_theme(self) -> None:
@@ -1189,6 +1204,7 @@ class App:
     async def _refresh_loop(self) -> None:
         while True:
             await asyncio.sleep(0.5)
+            self._sync_panel_session()
             self._sync_theme()
             record_sample = getattr(self.main, "record_sample", None)
             if record_sample is not None:
@@ -1281,18 +1297,21 @@ class App:
                 or self.prompt_overlay.revision != prompt.revision
             ):
                 self.prompt_overlay.draw(prompt)
+            self._display_page = None
             return
         if self.prompt_overlay.active:
             self.prompt_overlay.clear()
             if self.message_overlay.active:
                 self.message_overlay.clear()
-            if message is None:
-                self._redraw_current()
+            self._redraw_current()
         if (
             message is not None
             and message.severity == "info"
             and is_layer_message(message.text)
         ):
+            if self.message_overlay.active:
+                self.message_overlay.clear()
+                self._redraw_current()
             return
         if (
             self._current_page == Page.PRINTING
@@ -1301,6 +1320,7 @@ class App:
         ):
             if self.message_overlay.active:
                 self.message_overlay.clear()
+                self._redraw_current()
             self.printing.show_message(message.text, message.source)
             self._print_message_active = True
             return
@@ -1319,6 +1339,8 @@ class App:
                 ):
                     self._redraw_current()
                 self.message_overlay.draw(message, inline=inline)
+                if not inline:
+                    self._display_page = None
         elif self.message_overlay.active:
             self.message_overlay.clear()
             self._redraw_current()
@@ -1343,6 +1365,7 @@ class App:
 
     def _redraw_current(self) -> None:
         if self._current_page is not None:
+            self._display_page = None
             current = self._current_page
             self._current_page = None
             self.show_page(current)

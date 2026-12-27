@@ -9,7 +9,6 @@ from ..compat.sv08max.pages import AboutWidget, Page
 from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
-from .placeholders import not_implemented
 from .widgets import TftWriter
 
 _VERSION = re.compile(r"v?(\d+(?:\.\d+){1,2}(?:-\d+)?)")
@@ -37,26 +36,25 @@ class AboutScreen(BaseScreen):
 
     def update(self) -> None:
         state = self.state
-        self.writer.text("b1", "TBD Update")
-        self.writer.text("t0", "Current Klipper:")
-        self.writer.text("t5", "Latest Klipper:")
-        self.writer.text("t2", short_version(state.klipper_version))
-        self.writer.text("t3", __version__)
-        self.writer.text("t6", short_version(state.latest_klipper_version))
-
-        secondary = ""
+        lines = [
+            f"Panel: {__version__}",
+            f"Current Klipper: {short_version(state.klipper_version)}",
+            f"Latest Klipper: {short_version(state.latest_klipper_version)}",
+        ]
         if state.demon_version:
-            secondary = f"Demon {short_version(state.demon_version)}"
+            lines.append(f"Demon {short_version(state.demon_version)}")
         elif state.moonraker_version:
-            secondary = f"Moonraker {short_version(state.moonraker_version)}"
-        self.writer.text("t4", secondary)
-        self.writer.alpha("t4", 127 if secondary else 0)
+            lines.append(
+                f"Moonraker {short_version(state.moonraker_version)}"
+            )
+        lines.extend(["", "Update via Mainsail/Fluidd"])
+        self.writer.lines("t0", lines)
+        self.writer.text("b0", "OK")
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == AboutWidget.OK:
             ctx.show_page(Page.SYSTEM)
             return True
         if widget == AboutWidget.UPDATE:
-            not_implemented(self.state, "TBD Update")
             return True
         return False

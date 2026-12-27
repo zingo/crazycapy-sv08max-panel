@@ -12,7 +12,6 @@ from ...panel.serial import Panel
 from ...screens.about import AboutScreen as StockAboutScreen
 from ...screens.about import short_version
 from ...screens.base import ScreenContext
-from ...screens.placeholders import not_implemented
 from ...ui.draw import fill, text_font
 from .common.nav import SidebarController
 from .common.style import (
@@ -37,8 +36,8 @@ _ROW_W = 408
 _ROW_Y0 = 48
 _ROW_H = 27
 _ROW_STEP = 32
-_UPDATE_RECT = (316, 192, 156, 32)
-_HINT_RECT = (64, 242, 408, 14)
+_NOTE_TITLE_RECT = (64, 188, 408, 18)
+_NOTE_RECT = (64, 214, 408, 14)
 
 
 class AboutScreen(StockAboutScreen):
@@ -101,13 +100,14 @@ class AboutScreen(StockAboutScreen):
                 self.panel, _ROW_X + 160, y + 6, _ROW_W - 168, 15, value,
                 TEXT, PANEL, 2, 2,
             )
-        draw_button(
-            self.panel, _UPDATE_RECT, "UPDATE TBD",
-            BUTTON_BG, BORDER, MUTED, pressed=self._pressed == "update",
+        text_font(
+            self.panel, *_NOTE_TITLE_RECT,
+            "UPDATE VIA MAINSAIL / FLUIDD", ACCENT, BG, 2, 0,
         )
         text_font(
-            self.panel, *_HINT_RECT,
-            "VERSIONS / UPDATE STATUS", MUTED, BG, 1, 0,
+            self.panel, *_NOTE_RECT,
+            "Open the WebUI to update Klipper and this panel.",
+            MUTED, BG, 1, 0,
         )
 
     def update(self) -> None:
@@ -130,24 +130,16 @@ class AboutScreen(StockAboutScreen):
                 self.panel, _BACK_RECT, "BACK", BUTTON_BG, BORDER, TEXT,
                 pressed=pressed,
             )
-        elif action == "update":
-            draw_button(
-                self.panel, _UPDATE_RECT, "UPDATE TBD",
-                BUTTON_BG, BORDER, MUTED, pressed=pressed,
-            )
 
     def _activate(self, action: str, ctx: ScreenContext) -> None:
         if action == "back":
             ctx.show_page(Page.SYSTEM)
-        elif action == "update":
-            not_implemented(self.state, "TBD Update")
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == AboutWidget.OK:
             self._activate("back", ctx)
             return True
         if widget == AboutWidget.UPDATE:
-            self._activate("update", ctx)
             return True
         return False
 
@@ -165,10 +157,7 @@ class AboutScreen(StockAboutScreen):
         action = next(
             (
                 candidate
-                for rect, candidate in (
-                    (_BACK_RECT, "back"),
-                    (_UPDATE_RECT, "update"),
-                )
+                for rect, candidate in ((_BACK_RECT, "back"),)
                 if contains(rect, event.x, event.y)
             ),
             None,

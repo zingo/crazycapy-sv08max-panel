@@ -52,6 +52,7 @@ class Panel:
         self._ser: Optional[serial.Serial] = None
         self._current_baud = baud
         self._lock = threading.Lock()
+        self._session = 0
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -357,6 +358,7 @@ class Panel:
                 ser.flush()
                 with self._lock:
                     self._ser = ser
+                    self._session += 1
                 log.info("panel: opened %s at %d baud", self.port, current)
                 buffer = b""
                 while not self._stop.is_set():
@@ -385,6 +387,11 @@ class Panel:
 
             if not self._stop.is_set():
                 self._stop.wait(1.0)
+
+    @property
+    def session(self) -> int:
+        with self._lock:
+            return self._session
 
     def send(self, data: bytes) -> bool:
         with self._lock:

@@ -43,7 +43,7 @@ class Page(IntEnum):
     WIFI_CONNECTING = 57
     WIFI_SUCCEED = 58
     WIFI_FAILED = 59
-    ABOUT = 53
+    ABOUT = 5
     # Legacy 2-row page; the app uses FAN_LED with blank slots instead.
     FAN_LED_NO_CHAMBER = 77
     CHAMBER_TIP = 90
