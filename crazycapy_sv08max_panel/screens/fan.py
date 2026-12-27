@@ -13,7 +13,6 @@ from ..moonraker.state import PrinterState
 from ..panel.protocol import visibility
 from ..panel.serial import Panel
 from .base import ScreenContext
-from .placeholders import not_implemented
 from .widgets import TftWriter
 
 
@@ -71,7 +70,7 @@ class FanScreen:
             ctx.show_page(Page.MOVE)
             return True
         if widget == FanWidget.MENU_FILES:
-            not_implemented(self.state, "File selection")
+            ctx.show_page(Page.FILES)
             return True
         if widget == FanWidget.MENU_SETTINGS:
             ctx.show_page(Page.SYSTEM)

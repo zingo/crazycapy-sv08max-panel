@@ -6,7 +6,6 @@ from ..compat.sv08max.pages import CalibrationWidget, Page
 from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
-from .placeholders import not_implemented
 from .widgets import TftWriter
 
 _CHECKED = 96
@@ -88,7 +87,7 @@ class CalibrationScreen(BaseScreen):
             ctx.show_page(Page.MOVE)
             return True
         if widget == CalibrationWidget.MENU_FILES:
-            not_implemented(self.state, "File selection")
+            ctx.show_page(Page.FILES)
             return True
         if widget in (
             CalibrationWidget.MENU_SETTINGS,

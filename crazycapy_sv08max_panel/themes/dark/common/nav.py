@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
+from ....compat.sv08max.pages import Page
 from ....panel.serial import Panel
+from ....screens.base import ScreenContext
 from ....ui.draw import fill, filled_circle, line, text_font
 from .style import (
     ACCENT,
@@ -28,6 +30,12 @@ NAV_BUTTONS = (
     ("Files", "files", "files"),
     ("Setup", "settings", "settings"),
 )
+NAV_PAGES = {
+    "home": Page.MAIN,
+    "move": Page.MOVE,
+    "files": Page.FILES,
+    "settings": Page.SYSTEM,
+}
 
 
 def nav_hotspots() -> List[Tuple[int, int, int, int, str]]:
@@ -120,6 +128,27 @@ def nav_index(action: str) -> int | None:
         if candidate == action:
             return index
     return None
+
+
+def activate_nav(action: str, ctx: ScreenContext) -> bool:
+    page = NAV_PAGES.get(action)
+    if page is None:
+        return False
+    ctx.show_page(page)
+    return True
+
+
+def redraw_nav_button(
+    panel: Panel,
+    action: str,
+    active_action: str,
+    pressed: bool = False,
+) -> bool:
+    index = nav_index(action)
+    if index is None:
+        return False
+    draw_nav_button(panel, index, active_action, pressed)
+    return True
 
 
 def draw_sidebar(

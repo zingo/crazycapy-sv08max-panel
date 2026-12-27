@@ -7,7 +7,6 @@ from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
 from ..themes import normalize_theme
 from .base import BaseScreen, ScreenContext
-from .placeholders import not_implemented
 from .widgets import TftWriter
 
 
@@ -52,7 +51,7 @@ class SettingsScreen(BaseScreen):
             ctx.show_page(Page.SYSTEM)
             return True
         if widget == SystemWidget.MENU_FILES:
-            not_implemented(self.state, "File selection")
+            ctx.show_page(Page.FILES)
             return True
         if widget == SystemWidget.LANGUAGE:
             ctx.show_page(Page.LANGUAGE)

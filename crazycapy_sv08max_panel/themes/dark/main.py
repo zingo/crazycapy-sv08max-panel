@@ -24,10 +24,10 @@ from .common.heaters import (
     set_heater_target,
 )
 from .common.nav import (
-    draw_nav_button,
+    activate_nav,
     draw_sidebar,
     nav_hotspots,
-    nav_index,
+    redraw_nav_button,
 )
 from .common.style import (
     ACCENT,
@@ -92,6 +92,13 @@ _TEMP_CONTROLS: Dict[int, str] = {
     MainWidget.CHAMBER_TEMP: "chamber",
 }
 
+_NAV_WIDGETS: dict[int, str] = {
+    MainWidget.MENU_MAIN: "home",
+    MainWidget.MENU_TOOLS: "move",
+    MainWidget.MENU_FILES: "files",
+    MainWidget.MENU_SETTINGS: "settings",
+}
+
 _HOTSPOTS: List[Tuple[int, int, int, int, str]] = []
 _HOTSPOTS.append((*_FAN_RECT, "fan"))
 _HOTSPOTS.append((*_WIFI_RECT, "wifi"))
@@ -151,17 +158,9 @@ class MainScreen:
             else:
                 open_heater_keypad(self.panel, self.state, ctx, key)
             return True
-        if widget == MainWidget.MENU_MAIN:
-            ctx.show_page(Page.MAIN)
-            return True
-        if widget == MainWidget.MENU_TOOLS:
-            ctx.show_page(Page.MOVE)
-            return True
-        if widget == MainWidget.MENU_FILES:
-            ctx.show_page(Page.FILES)
-            return True
-        if widget == MainWidget.MENU_SETTINGS:
-            ctx.show_page(Page.SYSTEM)
+        nav_action = _NAV_WIDGETS.get(widget)
+        if nav_action is not None:
+            self._activate(nav_action, ctx)
             return True
         if widget == MainWidget.LED:
             ctx.show_page(Page.FAN_LED)
@@ -222,9 +221,7 @@ class MainScreen:
         return False
 
     def _redraw_action(self, action: str, pressed: bool) -> None:
-        nav = nav_index(action)
-        if nav is not None:
-            draw_nav_button(self.panel, nav, "home", pressed)
+        if redraw_nav_button(self.panel, action, "home", pressed):
             return
         if action in ("fan", "wifi"):
             self._draw_top_button(action, pressed)
@@ -252,21 +249,15 @@ class MainScreen:
         self._sync_graph()
 
     def _activate(self, action: str, ctx: ScreenContext) -> None:
+        if activate_nav(action, ctx):
+            return
         if action == "chamber":
             open_chamber_action(self.panel, self.state, ctx)
             return
         if action in ("nozzle", "bed"):
             open_heater_keypad(self.panel, self.state, ctx, action)
             return
-        if action == "home":
-            ctx.show_page(Page.MAIN)
-        elif action == "move":
-            ctx.show_page(Page.MOVE)
-        elif action == "files":
-            ctx.show_page(Page.FILES)
-        elif action == "settings":
-            ctx.show_page(Page.SYSTEM)
-        elif action == "wifi":
+        if action == "wifi":
             ctx.show_page(Page.WIFI_DIALOG)
         elif action == "fan":
             ctx.show_page(Page.FAN_LED)

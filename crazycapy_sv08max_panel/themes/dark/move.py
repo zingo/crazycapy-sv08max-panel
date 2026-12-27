@@ -10,13 +10,12 @@ from ...moonraker.state import PrinterState
 from ...panel.protocol import TouchEvent, visibility
 from ...panel.serial import Panel
 from ...screens.base import ScreenContext
-from ...screens.placeholders import not_implemented
 from ...ui.draw import fill, filled_circle, text_font
 from .common.nav import (
-    draw_nav_button,
+    activate_nav,
     draw_sidebar,
     nav_hotspots,
-    nav_index,
+    redraw_nav_button,
 )
 from .common.style import (
     ACCENT,
@@ -74,6 +73,12 @@ _STATIC_BUTTONS = (
     ("unlock", _UNLOCK_RECT, "UNLOCK MOTORS", BUTTON_BG, WARNING, WARNING),
 )
 _STATIC_BY_ACTION = {entry[0]: entry[1:] for entry in _STATIC_BUTTONS}
+_NAV_WIDGETS: dict[int, str] = {
+    MoveWidget.MENU_MAIN: "home",
+    MoveWidget.MENU_TOOLS: "move",
+    MoveWidget.MENU_FILES: "files",
+    MoveWidget.MENU_SETTINGS: "settings",
+}
 
 
 class MoveScreen:
@@ -186,9 +191,7 @@ class MoveScreen:
             draw_button(self.panel, rect, label, bg, border, color)
 
     def _redraw_action(self, action: str, pressed: bool) -> None:
-        index = nav_index(action)
-        if index is not None:
-            draw_nav_button(self.panel, index, "move", pressed)
+        if redraw_nav_button(self.panel, action, "move", pressed):
             return
         if action.startswith("step:"):
             index = int(action.split(":", 1)[1])
@@ -247,15 +250,9 @@ class MoveScreen:
         ctx.show_page(Page.HOMING)
 
     def _activate(self, action: str, ctx: ScreenContext) -> None:
-        if action == "home":
-            ctx.show_page(Page.MAIN)
-        elif action == "move":
+        if activate_nav(action, ctx):
             return
-        elif action == "files":
-            not_implemented(self.state, "File selection")
-        elif action == "settings":
-            ctx.show_page(Page.SYSTEM)
-        elif action == "extruder":
+        if action == "extruder":
             ctx.show_page(Page.FILAMENT)
         elif action.startswith("step:"):
             self._select_step(int(action.split(":", 1)[1]))
@@ -326,16 +323,9 @@ class MoveScreen:
         return False
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
-        if widget == MoveWidget.MENU_MAIN:
-            self._activate("home", ctx)
-            return True
-        if widget == MoveWidget.MENU_TOOLS:
-            return True
-        if widget == MoveWidget.MENU_FILES:
-            self._activate("files", ctx)
-            return True
-        if widget == MoveWidget.MENU_SETTINGS:
-            self._activate("settings", ctx)
+        nav_action = _NAV_WIDGETS.get(widget)
+        if nav_action is not None:
+            self._activate(nav_action, ctx)
             return True
         if widget == 121:
             self._activate("extruder", ctx)
