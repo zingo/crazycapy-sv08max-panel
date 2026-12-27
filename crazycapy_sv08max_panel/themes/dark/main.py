@@ -14,7 +14,6 @@ from ...panel.protocol import TouchEvent, visibility
 from ...panel.serial import Panel
 from ...screens.base import ScreenContext
 from ...screens.keypad import open_chamber_action
-from ...screens.placeholders import not_implemented
 from ...screens.press import LongPress
 from ...theme import heat_color, target_color
 from ...ui.draw import fill, line, text_font
@@ -159,7 +158,7 @@ class MainScreen:
             ctx.show_page(Page.MOVE)
             return True
         if widget == MainWidget.MENU_FILES:
-            not_implemented(self.state, "File selection")
+            ctx.show_page(Page.FILES)
             return True
         if widget == MainWidget.MENU_SETTINGS:
             ctx.show_page(Page.SYSTEM)
@@ -264,7 +263,7 @@ class MainScreen:
         elif action == "move":
             ctx.show_page(Page.MOVE)
         elif action == "files":
-            not_implemented(self.state, "File selection")
+            ctx.show_page(Page.FILES)
         elif action == "settings":
             ctx.show_page(Page.SYSTEM)
         elif action == "wifi":

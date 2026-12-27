@@ -49,6 +49,7 @@ class Page(IntEnum):
     CHAMBER_TIP = 90
     THEME_SELECT = 91
     TEMP_SETUP = 92
+    FILES = 93
 
 
 class MainWidget(IntEnum):

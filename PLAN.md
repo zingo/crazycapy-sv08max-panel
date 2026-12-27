@@ -62,6 +62,8 @@
 | `ui/message_overlay.py`, `ui/prompt_overlay.py` | Full-screen paged overlays and info-banner handling |
 | `system_info.py`, `formatting.py`, `theme.py` | Version/diagnostic strings, duration/distance formatting, colours |
 | `plr.py` | Autodetected stock-PLR controller, tiny runtime state, resume/cancel commands and prefix handling |
+| `file_browser.py` | Moonraker file/history/USB fetch cache, pure-Python PNG thumbnail decoder, compact rectangle rendering |
+| `screens/files.py` | Custom canvas Files/USB/Recent selector with 64×64 thumbnails, metadata, copy/print, delete and disk footer |
 | `systemd/crazycapy-sv08max-panel.service` | Installed boot service |
 | `tools/install-service.sh` | Install/restart/rollback systemd service |
 | `tools/enable-moonraker-update.sh` | Configure Moonraker Update Manager and `moonraker.asvc` |
@@ -102,6 +104,19 @@
   `BUFFER_LONG_UNLOAD_FILAMENT` and `buffer_stepper filament_buffer` exist.
 - Filament runout/motion sensor discovery and error overlay for switch vs
   encoder/no-movement sensors.
+- Files / USB / Recent canvas page (stock + dark palettes): Moonraker gcode
+  list and history, auto-mounted USB browsing (`gcodes/sda1`, recursive
+  directory scan of USB only with mounted/removed states and refresh on tab
+  open, background Moonraker metadata scan for embedded USB thumbnails),
+  64×64 `.thumbs` PNGs drawn as compact fill rectangles,
+  per-file metadata, pagination, footer free/total space for internal `gcodes`
+  or the active USB tab,
+  per-file details with larger thumbnail, explicit Print/Back buttons, safe
+  print gating, confirmed Delete (`server.files.delete_file`) with list/disk
+  refresh, and USB Copy + Print (`server.files.copy` to internal `gcodes`,
+  then print from the internal copy). Detail/copy/delete return to the same
+  tab/page; Files reset preserves the last tab/page.
+  Rename/move and copy-only without printing remain pending.
 - Stock-compatible power-loss recovery (PLR): autodetects the Sovol patched
   `gcode_move.py` and PLR macros, keeps a tiny runtime state file with
   interrupted flag/Z/E/absolute-E, shows the recovery prompt at boot, resumes
@@ -165,19 +180,36 @@
 
 ### Tests and CI
 
-- 288 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 314 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 
 ## Remaining work
 
-### P1 — Files and print selection
+### Next — UI navigation/control consistency pass
 
-- Port stock file list/preview/job flow using Moonraker file APIs.
-- Show file metadata and print-file thumbnail on the printing page `exp0`.
-- Start print, delete/rename/move/copy with confirmations.
-- Optional timelapse listing/metadata.
-- This is the largest missing user-facing stock feature.
+- Define one shared canvas button/header style for stock and dark palettes:
+  same button face, typography, height, pressed/active states and touch padding.
+- Standardize full-screen page navigation around top-left `BACK` (matching
+  Adjust/Operate and the Files/USB/Recent page): review whether Fan/Light
+  should replace its top-right `X` with top-left `BACK` while keeping the
+  light toggle on the right.
+- Review other full-screen canvas pages (Chamber Setup, Theme Select) and decide
+  whether bottom `BACK` buttons should also move to the shared top-left header.
+- Keep modal dialogs (PLR, stop confirm, errors) with bottom `CANCEL`/action
+  buttons; reserve `CANCEL` for modal abort and `X`/`CLOSE` for popups.
+- Standardize page navigation as `< 1/3 >`, with at least ~9 px vertical
+  separation between header controls and item rows to avoid accidental taps.
+- Files/USB/Recent 64×64 page now follows the standard header/button geometry;
+  keep stock/dark geometry identical, differing only in palette.
+
+### P1 — Files and print selection follow-ups
+
+- Basic Files/USB/Recent selector, 64×64 canvas thumbnails, pagination,
+  metadata, footer disk space, confirmed print start, confirmed delete, USB
+  browsing, and USB Copy + Print to internal storage are implemented.
+- Remaining: stock preview/job flow, rename/move/copy-only with confirmations,
+  and optional timelapse listing/metadata.
 
 ### P1 — Eddy calibration
 

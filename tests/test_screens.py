@@ -311,7 +311,7 @@ class ScreenTests(unittest.TestCase):
             self.assertEqual(ctx.pages, [expected])
         ctx = FakeContext()
         self.assertTrue(screen.handle_touch(TouchEvent(30, 165, True), ctx))
-        self.assertEqual(state.messages.current.text, "File selection is not implemented yet")
+        self.assertEqual(ctx.pages, [Page.FILES])
         ctx = FakeContext()
         self.assertTrue(screen.handle_touch(TouchEvent(120, 54, True), ctx))
         self.assertEqual(ctx.pages, [Page.TEMP_KEYPAD])

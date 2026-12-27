@@ -370,6 +370,143 @@ class MoonrakerClient:
         ok, _error = await self.gcode_response(script, timeout)
         return ok
 
+    async def _http_get_bytes(
+        self,
+        path: str,
+        params: Optional[dict] = None,
+        timeout: float = 10.0,
+        max_bytes: int = 1024 * 1024,
+    ) -> bytes:
+        if not self.http_url:
+            raise ConnectionError("Moonraker HTTP URL is not configured")
+        url = f"{self.http_url}{path}"
+        if params:
+            url += "?" + urllib.parse.urlencode(params)
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None, _read_bytes, url, timeout, max_bytes
+        )
+
+    async def _http_json(
+        self, path: str, params: Optional[dict] = None, timeout: float = 10.0
+    ) -> dict:
+        data = await self._http_get_bytes(path, params, timeout)
+        try:
+            value = json.loads(data.decode("utf-8"))
+        except (UnicodeError, ValueError) as exc:
+            raise ValueError(f"invalid JSON from {path}") from exc
+        return value if isinstance(value, dict) else {}
+
+    async def fetch_gcode_files(self) -> list:
+        payload = await self._http_json(
+            "/server/files/list", {"root": "gcodes"}
+        )
+        result = payload.get("result")
+        return result if isinstance(result, list) else []
+
+    async def fetch_file_metadata(self, filename: str) -> dict:
+        payload = await self._http_json(
+            "/server/files/metadata", {"filename": filename}
+        )
+        result = payload.get("result")
+        return result if isinstance(result, dict) else {}
+
+    async def fetch_directory(
+        self, path: str, timeout: float = 5.0
+    ) -> dict:
+        payload = await self._http_json(
+            "/server/files/directory", {"path": path}, timeout=timeout
+        )
+        result = payload.get("result")
+        return result if isinstance(result, dict) else {}
+
+    async def fetch_disk_usage(self, path: str = "gcodes") -> dict:
+        result = await self.fetch_directory(path)
+        usage = result.get("disk_usage")
+        return usage if isinstance(usage, dict) else {}
+
+    async def delete_gcode_file(self, filename: str) -> None:
+        relative = filename.lstrip("/")
+        if not relative or ".." in relative.split("/"):
+            raise ValueError("Invalid file path")
+        response = await self._request(
+            "server.files.delete_file",
+            {"path": f"gcodes/{relative}"},
+            timeout=10.0,
+        )
+        error = response.get("error")
+        if error:
+            if isinstance(error, dict):
+                message = str(error.get("message") or error)
+            else:
+                message = str(error)
+            raise RuntimeError(message)
+
+    async def scan_file_metadata(
+        self, filename: str, timeout: float = 60.0
+    ) -> dict:
+        response = await self._request(
+            "server.files.metascan", {"filename": filename}, timeout=timeout
+        )
+        error = response.get("error")
+        if error:
+            if isinstance(error, dict):
+                message = str(error.get("message") or error)
+            else:
+                message = str(error)
+            raise RuntimeError(message)
+        result = response.get("result")
+        return result if isinstance(result, dict) else {}
+
+    async def copy_gcode_file(
+        self, source: str, destination: str, timeout: float = 120.0
+    ) -> None:
+        src = source.lstrip("/")
+        dst = destination.lstrip("/")
+        for relative in (src, dst):
+            if not relative or any(
+                part in ("", ".", "..") for part in relative.split("/")
+            ):
+                raise ValueError("Invalid file path")
+        response = await self._request(
+            "server.files.copy",
+            {"source": f"gcodes/{src}", "dest": f"gcodes/{dst}"},
+            timeout=timeout,
+        )
+        error = response.get("error")
+        if error:
+            if isinstance(error, dict):
+                message = str(error.get("message") or error)
+            else:
+                message = str(error)
+            raise RuntimeError(message)
+
+    async def fetch_history(self, limit: int = 10) -> list:
+        payload = await self._http_json(
+            "/server/history/list", {"limit": max(1, int(limit))}
+        )
+        result = payload.get("result")
+        jobs = result.get("jobs") if isinstance(result, dict) else None
+        return jobs if isinstance(jobs, list) else []
+
+    async def fetch_gcode_asset(self, relative_path: str) -> bytes:
+        quoted = urllib.parse.quote(relative_path.lstrip("/"))
+        return await self._http_get_bytes(
+            f"/server/files/gcodes/{quoted}",
+            timeout=5.0,
+            max_bytes=256 * 1024,
+        )
+
+
+def _read_bytes(
+    url: str, timeout: float = 5.0, max_bytes: int = 1024 * 1024
+) -> bytes:
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        data = response.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"response too large from {url}")
+    return data
+
 
 def _read_json(url: str) -> dict:
     with urllib.request.urlopen(url, timeout=5) as response:
