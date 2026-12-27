@@ -42,7 +42,8 @@ class CalibrationTests(unittest.TestCase):
     def test_page_labels_and_unchecked_rows(self):
         self.screen.update()
         sent = b"".join(self.panel.sent)
-        self.assertIn(b't0.txt="TBD Eddy current Calibration"', sent)
+        self.assertIn(b't0.txt="Eddy: use Mainsail/Fluidd"', sent)
+        self.assertNotIn(b"TBD", sent)
         self.assertIn(b'b0.txt="Back"', sent)
         self.assertIn(b'b1.txt="Save"', sent)
         self.assertIn(b't1.txt="Gantry Level"', sent)

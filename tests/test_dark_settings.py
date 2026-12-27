@@ -263,14 +263,15 @@ class DarkSettingsScreenTests(unittest.TestCase):
         for value in (
             b'"ABOUT"', b'"Current Klipper"', b'"0.14.0-8"',
             b'"Latest Klipper"', b'"0.14.1"', b'"Panel"',
-            b'"Demon Tools"', b'"3.2.2-25"', b'"UPDATE TBD"',
+            b'"Demon Tools"', b'"3.2.2-25"',
+            b'"UPDATE VIA MAINSAIL / FLUIDD"',
+            b'"Open the WebUI to update Klipper and this panel."',
         ):
             self.assertIn(value, sent)
+        self.assertNotIn(b'"UPDATE TBD"', sent)
         ctx = FakeContext()
-        self.assertTrue(_tap(screen, 394, 208, ctx))
-        self.assertEqual(
-            state.messages.current.text, "TBD Update is not implemented yet"
-        )
+        self.assertFalse(_tap(screen, 394, 208, ctx))
+        self.assertIsNone(state.messages.current)
         ctx = FakeContext()
         self.assertTrue(_tap(screen, 97, 21, ctx))
         self.assertEqual(ctx.pages, [Page.SYSTEM])
@@ -278,6 +279,7 @@ class DarkSettingsScreenTests(unittest.TestCase):
         self.assertTrue(screen.handle_component(AboutWidget.UPDATE, ctx))
         self.assertTrue(screen.handle_component(AboutWidget.OK, ctx))
         self.assertEqual(ctx.pages, [Page.SYSTEM])
+        self.assertIsNone(state.messages.current)
 
     def test_dark_calibration_screen_actions_and_completion(self) -> None:
         panel = FakePanel()
@@ -288,10 +290,11 @@ class DarkSettingsScreenTests(unittest.TestCase):
         sent = panel.text()
         for value in (
             b'"CALIBRATION"', b'"Gantry Level"', b'"Vibration"',
-            b'"Temp PID"', b'"Eddy Calibration"', b'"TBD"',
+            b'"Temp PID"', b'"Eddy Calibration"', b'"MAINSAIL/FLUIDD"',
             b'"SAVE"',
         ):
             self.assertIn(value, sent)
+        self.assertNotIn(b'"TBD"', sent)
         ctx = FakeContext()
         for point in ((150, 61), (150, 95), (150, 129)):
             self.assertTrue(_tap(screen, *point, ctx))

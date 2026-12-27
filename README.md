@@ -84,7 +84,10 @@ Stock and Dark themes on the same 480×272 panel.
   pause/resume, stop confirmation and a scrolling message log.
 - Print-finished summary with duration, **Print again** and **Done**.
 - Calibration page runs **Gantry Level**, **Vibration** and **Temp PID** one at
-  a time, marks successful steps and saves with `SAVE_CONFIG`.
+  a time, marks successful steps and saves with `SAVE_CONFIG`. Eddy
+  calibration points to Mainsail/Fluidd until a native flow is added.
+- **About** shows Klipper, panel and add-on versions in one dialog and explains
+  that updates are installed from the Mainsail/Fluidd WebUI.
 - Filament load/unload and long unload; long unload is enabled only when the
   buffer macro is configured, otherwise it warns safely.
 - Filament runout and encoder/no-movement error screens, plus automatic
@@ -245,4 +248,4 @@ dashboard and thermal graph, printing and calibration, filament controls,
 Files/USB/Recent browser, full on-panel Wi-Fi setup, macro prompts, live
 messages, PLR integration and safe stock fallback.
 
-**346 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.
+**351 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.

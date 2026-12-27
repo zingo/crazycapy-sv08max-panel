@@ -36,7 +36,7 @@ _STOP_RECT = (395, 6, 73, 28)
 _SPEED_CARD = (10, 42, 360, 70)
 _FLOW_CARD = (10, 117, 360, 70)
 _FAN_CARD = (10, 192, 360, 70)
-_Z_CARD = (382, 42, 88, 220)
+_Z_CARD = (382, 38, 88, 224)
 _SPEED_RESET_RECT = (288, 44, 72, 20)
 _FLOW_RESET_RECT = (288, 119, 72, 20)
 _FAN_RESET_RECT = (288, 194, 72, 20)
@@ -287,18 +287,34 @@ class OperateScreen:
         x, y, w, h = rect
         fill(self.panel, x, y, w, h, PANEL)
         outline(self.panel, x, y, w, h, BORDER)
-        text_font(
-            self.panel,
-            x + 6,
-            y + 6,
-            w - 12,
-            10,
-            title,
-            MUTED,
-            PANEL,
-            1,
-            1,
-        )
+        lines = title.split("\n")
+        if len(lines) == 1:
+            text_font(
+                self.panel,
+                x + 6,
+                y + 6,
+                w - 12,
+                10,
+                title,
+                MUTED,
+                PANEL,
+                1,
+                1,
+            )
+            return
+        for index, line in enumerate(lines):
+            text_font(
+                self.panel,
+                x + 4,
+                y + 2 + index * 11,
+                w - 8,
+                10,
+                line,
+                MUTED,
+                PANEL,
+                1,
+                1,
+            )
 
     def _draw_chrome(self) -> None:
         fill(self.panel, 0, 0, SCREEN_W, SCREEN_H, BG)
@@ -316,7 +332,7 @@ class OperateScreen:
                     draw_button(self.panel, (x, y, w, h), label, BUTTON_BG, ACCENT, ACCENT)
                 else:
                     draw_button(self.panel, (x, y, w, h), label)
-        self._draw_panel(_Z_CARD, "Z OFFSET (mm)")
+        self._draw_panel(_Z_CARD, "Z OFFSET\n(mm)")
         for rect, z_step, direction in _Z_DIRECT:
             sign = "+" if direction > 0 else "-"
             label = f"{sign}{z_step:g}"

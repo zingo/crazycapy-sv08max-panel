@@ -37,7 +37,7 @@ class CalibrationScreen(BaseScreen):
 
     def update(self) -> None:
         self.writer.font("t0", 2)
-        self.writer.text("t0", "TBD Eddy current Calibration")
+        self.writer.text("t0", "Eddy: use Mainsail/Fluidd")
         self.writer.text("b0", "Back")
         self.writer.text("b1", "Save")
         self.writer.text("t1", "Gantry Level")

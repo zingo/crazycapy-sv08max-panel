@@ -1061,6 +1061,113 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(app.message_overlay.inline)
             self.assertIn("page 1", fake.commands())
 
+    async def test_stock_page_restored_after_modal_message_or_prompt(self):
+        for use_prompt in (False, True):
+            state = PrinterState()
+            state.klippy_state = "ready"
+            config = Config()
+            config.ui.theme = "stock"
+            app = App(config, state)
+            fake = FakePanel()
+            app.panel = fake
+            app.main.panel = fake
+            app.message_overlay.panel = fake
+            app.prompt_overlay.panel = fake
+            app.show_page(Page.MAIN)
+            fake.sent.clear()
+            if use_prompt:
+                state.prompt.begin("Test")
+                state.prompt.add_text("Choose")
+                state.prompt.show()
+            else:
+                state.messages.warning("Moonraker connection lost", "Moonraker")
+            app._sync_overlays()
+            self.assertIn("page 1", fake.commands(), use_prompt)
+            fake.sent.clear()
+            if use_prompt:
+                state.prompt.end()
+            else:
+                state.messages.dismiss()
+            app._sync_overlays()
+            self.assertIn("page 10", fake.commands(), use_prompt)
+            self.assertEqual(app._current_page, Page.MAIN, use_prompt)
+
+    async def test_prompt_end_restores_stock_page_with_inline_toast(self):
+        state = PrinterState()
+        state.klippy_state = "ready"
+        config = Config()
+        config.ui.theme = "stock"
+        app = App(config, state)
+        fake = FakePanel()
+        app.panel = fake
+        app.main.panel = fake
+        app.message_overlay.panel = fake
+        app.prompt_overlay.panel = fake
+        app.show_page(Page.MAIN)
+        state.prompt.begin("Test")
+        state.prompt.add_text("Choose")
+        state.prompt.show()
+        state.messages.info("Heating", "Klipper", timeout=10.0)
+        app._sync_overlays()
+        self.assertTrue(app.prompt_overlay.active)
+        self.assertIn("page 1", fake.commands())
+        fake.sent.clear()
+        state.prompt.end()
+        app._sync_overlays()
+        self.assertFalse(app.prompt_overlay.active)
+        self.assertTrue(app.message_overlay.active)
+        self.assertTrue(app.message_overlay.inline)
+        self.assertIn("page 10", fake.commands())
+        self.assertNotIn("page 1", fake.commands())
+
+    async def test_layer_message_clears_modal_and_restores_stock_page(self):
+        state = PrinterState()
+        state.klippy_state = "ready"
+        config = Config()
+        config.ui.theme = "stock"
+        app = App(config, state)
+        fake = FakePanel()
+        app.panel = fake
+        app.main.panel = fake
+        app.message_overlay.panel = fake
+        app.prompt_overlay.panel = fake
+        app.show_page(Page.MAIN)
+        state.messages.info("Layer 3 of 100", "Klipper", timeout=10.0)
+        state.messages.warning("Check bed", "Klipper")
+        app._sync_overlays()
+        self.assertFalse(app.message_overlay.inline)
+        self.assertIn("page 1", fake.commands())
+        fake.sent.clear()
+        state.messages.dismiss()
+        app._sync_overlays()
+        self.assertFalse(app.message_overlay.active)
+        self.assertIn("page 10", fake.commands())
+
+    async def test_panel_reconnect_restores_page_and_overlay(self):
+        state = PrinterState()
+        state.klippy_state = "ready"
+        config = Config()
+        config.ui.theme = "stock"
+        app = App(config, state)
+        fake = FakePanel()
+        app.panel = fake
+        app.main.panel = fake
+        app.message_overlay.panel = fake
+        app.show_page(Page.MAIN)
+        fake.sent.clear()
+        fake.session = 2
+        app._sync_panel_session()
+        self.assertIn("page 10", fake.commands())
+        state.messages.warning("Check bed", "Klipper")
+        app._sync_overlays()
+        self.assertIn("page 1", fake.commands())
+        fake.sent.clear()
+        fake.session = 3
+        app._sync_panel_session()
+        self.assertEqual(fake.commands(), [])
+        app._sync_overlays()
+        self.assertIn("page 1", fake.commands())
+
     async def test_overlay_clear_blocks_immediate_input(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()

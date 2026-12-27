@@ -96,7 +96,11 @@ class CalibrationScreen(StockCalibrationScreen):
             self.panel, x + 10, y + 8, 250, 14, label,
             color, bg, 2, 0,
         )
-        status = "DONE" if done else ("TBD" if warning else "TAP")
+        status = (
+            "DONE" if done else (
+                "MAINSAIL/FLUIDD" if warning else "TAP"
+            )
+        )
         status_color = (
             ACCENT if done else (WARNING if warning else MUTED)
         )

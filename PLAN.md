@@ -181,7 +181,7 @@
 
 ### Tests and CI
 
-- 346 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 351 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 
@@ -217,7 +217,8 @@
 - Implement probe/object detection and the supported Klipper/Demon Eddy flow.
 - Keep it capability-gated; do not assume `probe_eddy_current` vs
   `probe_eddy_current btt_eddy` vs Demon macros.
-- Provide safe guidance/limits; keep current TBD message until implemented.
+- Provide safe guidance/limits; keep the Eddy row/button pointing users to
+  Mainsail/Fluidd until implemented.
 
 ### P2 — Filament flow
 
@@ -228,8 +229,8 @@
 
 ### P2 — System and updates
 
-- About update button currently TBD; decide whether to expose Moonraker update
-  manager status/actions or keep updates in Mainsail/Fluidd.
+- About shows versions and directs updates to the Mainsail/Fluidd WebUI; there
+  is no on-panel update button.
 - Do not add vendor OTA, USB install, or screen firmware flashing unless a
   clearly guarded requirement emerges.
 - Network: Wi-Fi management is implemented; wired configuration and
