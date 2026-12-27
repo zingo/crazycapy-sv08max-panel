@@ -55,11 +55,15 @@ def filled_circle(panel: Panel, x: int, y: int, r: int, color: int) -> None:
 
 def text_font(
     panel: Panel, x: int, y: int, w: int, h: int, value: str,
-    color: int, bg: int, font: int = 2, align: int = 0
+    color: int, bg: int, font: int = 2, align: int = 0,
+    transparent: bool = False,
 ) -> None:
     safe = clean_text(value).replace("\\", "/").replace('"', "'")
+    opaque = 0 if transparent else 1
     panel.send(
-        raw(f'xstr {x},{y},{w},{h},{font},{color},{bg},{align},1,1,"{safe}"')
+        raw(
+            f'xstr {x},{y},{w},{h},{font},{color},{bg},{align},1,{opaque},"{safe}"'
+        )
     )
 
 
