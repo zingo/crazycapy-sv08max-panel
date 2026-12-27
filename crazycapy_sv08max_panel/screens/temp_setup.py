@@ -58,7 +58,9 @@ _MAX_ROWS = 6
 _AUTO_RECT = (12, 228, 96, 34)
 _PREV_RECT = (116, 228, 64, 34)
 _NEXT_RECT = (188, 228, 64, 34)
-_BACK_RECT = (358, 228, 110, 34)
+_BACK_RECT = (8, 10, 70, 28)
+_TITLE_X = 88
+_TITLE_WIDTH = 204
 _BADGE_CENTER_X = _ROW_X + _ROW_W - 24
 
 
@@ -172,9 +174,9 @@ class TempSetupScreen(BaseScreen):
         _outline(self.panel, *_HEADER_RECT, p.border)
         text_font(
             self.panel,
-            20,
+            _TITLE_X,
             13,
-            280,
+            _TITLE_WIDTH,
             22,
             "CHAMBER DISPLAY",
             p.accent,
@@ -248,9 +250,27 @@ class TempSetupScreen(BaseScreen):
                 1,
                 1,
             )
-        self._draw_button(_BACK_RECT, "BACK", active=False)
+        self._draw_back_button()
         self._buttons.append((_BACK_RECT, "back"))
         self._drawn = True
+
+    def _draw_back_button(self) -> None:
+        p = self.palette
+        x, y, w, h = _BACK_RECT
+        fill(self.panel, x, y, w, h, p.button)
+        _outline(self.panel, x, y, w, h, p.border)
+        text_font(
+            self.panel,
+            x + 2,
+            y + (h - 12) // 2,
+            w - 4,
+            12,
+            "BACK",
+            p.text,
+            p.button,
+            1,
+            1,
+        )
 
     def _draw_option(
         self,

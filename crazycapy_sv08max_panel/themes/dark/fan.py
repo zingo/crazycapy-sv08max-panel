@@ -12,7 +12,7 @@ from ...screens.base import ScreenContext
 from ...screens.fan import FanScreen as StockFanScreen
 from ...screens.fan import fan_label
 from ...ui.draw import fill
-from .common.dialogs import contains, draw_dialog_chrome
+from .common.dialogs import draw_dialog_chrome
 from .common.style import (
     ACCENT,
     BG,
@@ -25,6 +25,7 @@ from .common.style import (
     TRACK,
     CachedText,
     DeltaBars,
+    contains,
     draw_button,
     outline,
 )

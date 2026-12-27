@@ -17,7 +17,6 @@ from ...screens.keypad import (
 )
 from ...ui.draw import fill, text_font
 from .common.dialogs import (
-    contains,
     draw_dialog_button,
     draw_dialog_chrome,
 )
@@ -27,6 +26,7 @@ from .common.style import (
     MUTED,
     PANEL,
     CachedText,
+    contains,
     outline,
 )
 

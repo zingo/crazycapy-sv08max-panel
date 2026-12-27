@@ -182,8 +182,12 @@ class WifiSetupTests(unittest.TestCase):
     def test_keyboard_cancel_and_result_pages(self):
         screen = WifiKeyboardScreen(self.panel, self.ui)
         self.assertTrue(screen.handle_component(1, self.ctx))
-        self.assertTrue(WifiSucceedScreen(self.ui).handle_component(0, self.ctx))
-        self.assertTrue(WifiFailedScreen().handle_component(0, self.ctx))
+        self.assertTrue(
+            WifiSucceedScreen(self.panel, self.ui).handle_component(0, self.ctx)
+        )
+        self.assertTrue(
+            WifiFailedScreen(self.panel).handle_component(0, self.ctx)
+        )
         self.assertEqual(self.ctx.pages, [Page.WIFI_LIST, Page.WIFI_LIST, Page.WIFI_LIST])
 
     @patch("crazycapy_sv08max_panel.screens.wifi_setup.set_wifi_enabled", return_value=False)

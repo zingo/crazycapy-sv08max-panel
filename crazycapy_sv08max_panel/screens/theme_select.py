@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import List, Tuple
 
 from ..compat.sv08max.pages import Page
@@ -13,29 +14,48 @@ from ..themes import available_themes, normalize_theme
 from ..ui.draw import fill, text_font
 from .base import BaseScreen, ScreenContext
 
-_BG = rgb565(12, 24, 29)
-_PANEL = rgb565(24, 41, 47)
-_BORDER = rgb565(64, 112, 126)
-_TEXT = rgb565(238, 245, 248)
-_MUTED = rgb565(146, 175, 185)
-_ACCENT = rgb565(80, 205, 230)
-_BUTTON = rgb565(36, 75, 86)
-_BUTTON_ACTIVE = rgb565(31, 64, 74)
-_SCREEN_W = 480
-_SCREEN_H = 272
-_ROW_X = 16
-_ROW_Y = 52
-_ROW_W = 448
-_ROW_H = 26
-_ROW_GAP = 4
-_MAX_ROWS = 5
-_BACK_RECT = (16, 228, 120, 32)
-_PREV_RECT = (164, 228, 70, 32)
-_NEXT_RECT = (334, 228, 70, 32)
+_BACK_RECT = (8, 10, 70, 28)
+_TITLE_RECT = (88, 15, 150, 18)
+_CURRENT_RECT = (250, 18, 222, 14)
+_ROW_X = 8
+_ROW_W = 464
+_ROW_Y = 50
+_ROW_H = 36
+_ROW_STEP = 40
+_MAX_ROWS = 4
+_PREV_RECT = (8, 218, 90, 32)
+_NEXT_RECT = (382, 218, 90, 32)
+_PAGE_RECT = (110, 226, 260, 16)
+_HINT_RECT = (8, 254, 464, 14)
+
+
+@dataclass(frozen=True)
+class ThemeSelectPalette:
+    bg: int
+    border: int
+    text: int
+    muted: int
+    accent: int
+    button: int
+    row: int
+    row_selected: int
+
+
+STOCK_PALETTE = ThemeSelectPalette(
+    bg=rgb565(57, 60, 65),
+    border=rgb565(123, 121, 131),
+    text=rgb565(255, 255, 255),
+    muted=rgb565(179, 189, 204),
+    accent=rgb565(0, 246, 255),
+    button=rgb565(98, 101, 106),
+    row=rgb565(49, 48, 49),
+    row_selected=rgb565(70, 74, 82),
+)
 
 
 class ThemeSelectScreen(BaseScreen):
     page = Page.THEME_SELECT
+    palette = STOCK_PALETTE
 
     def __init__(
         self,
@@ -48,7 +68,7 @@ class ThemeSelectScreen(BaseScreen):
         self.display_page = display_page
         self._page = 0
         self._drawn = False
-        self._rows: List[Tuple[int, int, int, int, str]] = []
+        self._rows: List[Tuple[Tuple[int, int, int, int], str]] = []
         self._themes: List[str] = []
 
     def reset(self) -> None:
@@ -71,8 +91,8 @@ class ThemeSelectScreen(BaseScreen):
     def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
         if not event.pressed or not event.valid():
             return False
-        for left, top, width, height, theme in self._rows:
-            if left <= event.x < left + width and top <= event.y < top + height:
+        for rect, theme in self._rows:
+            if _contains(rect, event.x, event.y):
                 ctx.set_theme(theme)
                 return True
         if _contains(_BACK_RECT, event.x, event.y):
@@ -91,84 +111,123 @@ class ThemeSelectScreen(BaseScreen):
                 return True
         return False
 
+    def _page_count(self) -> int:
+        return max(1, (len(self._themes) + _MAX_ROWS - 1) // _MAX_ROWS)
+
     def _outline(self, x: int, y: int, w: int, h: int, color: int) -> None:
         fill(self.panel, x, y, w, 1, color)
         fill(self.panel, x, y + h - 1, w, 1, color)
         fill(self.panel, x, y, 1, h, color)
         fill(self.panel, x + w - 1, y, 1, h, color)
 
-    def _button(
-        self, rect: Tuple[int, int, int, int], label: str
+    def _draw_button(
+        self,
+        rect: Tuple[int, int, int, int],
+        label: str,
+        *,
+        enabled: bool = True,
+        font: int = 2,
+        height: int = 16,
     ) -> None:
+        p = self.palette
         x, y, w, h = rect
-        fill(self.panel, x, y, w, h, _BUTTON)
-        self._outline(x, y, w, h, _BORDER)
-        text_font(self.panel, x + 4, y + 7, w - 8, 18, label, _TEXT, _BUTTON, 2, 1)
-
-    def _draw(self) -> None:
-        self._themes = available_themes()
-        current = normalize_theme(self.state.ui_theme)
-        page_count = max(1, (len(self._themes) + _MAX_ROWS - 1) // _MAX_ROWS)
-        self._page = max(0, min(self._page, page_count - 1))
-        fill(self.panel, 0, 0, _SCREEN_W, _SCREEN_H, _BG)
-        fill(self.panel, 8, 8, 464, 36, _PANEL)
-        self._outline(8, 8, 464, 36, _BORDER)
-        text_font(
-            self.panel, 20, 15, 400, 22, "Theme", _ACCENT, _PANEL, 2, 0
-        )
+        border = p.border if enabled else p.muted
+        color = p.text if enabled else p.muted
+        fill(self.panel, x, y, w, h, p.button)
+        self._outline(x, y, w, h, border)
         text_font(
             self.panel,
-            20,
-            48,
-            440,
-            16,
-            f"Current: {current}",
-            _MUTED,
-            _BG,
+            x + 2,
+            y + (h - height) // 2,
+            w - 4,
+            height,
+            label,
+            color,
+            p.button,
+            font,
             1,
+        )
+
+    def _draw_row(
+        self,
+        rect: Tuple[int, int, int, int],
+        theme: str,
+        current: str,
+    ) -> None:
+        p = self.palette
+        x, y, w, h = rect
+        active = theme == current
+        bg = p.row_selected if active else p.row
+        border = p.accent if active else p.border
+        fill(self.panel, x, y, w, h, bg)
+        self._outline(x, y, w, h, border)
+        label = f"{theme}  (current)" if active else theme
+        text_font(
+            self.panel,
+            x + 12,
+            y + 9,
+            w - 24,
+            18,
+            label,
+            p.accent if active else p.text,
+            bg,
+            2,
             0,
         )
+
+    def _draw(self) -> None:
+        p = self.palette
+        self._themes = available_themes()
+        current = normalize_theme(self.state.ui_theme)
+        page_count = self._page_count()
+        self._page = max(0, min(self._page, page_count - 1))
+        fill(self.panel, 0, 0, 480, 272, p.bg)
+        self._draw_button(_BACK_RECT, "BACK", font=1, height=12)
+        text_font(self.panel, *_TITLE_RECT, "THEME", p.accent, p.bg, 2, 0)
+        text_font(
+            self.panel,
+            *_CURRENT_RECT,
+            f"CURRENT: {current.upper()}",
+            p.muted,
+            p.bg,
+            1,
+            2,
+        )
+        fill(self.panel, 8, 42, 464, 1, p.border)
         self._rows = []
         start = self._page * _MAX_ROWS
         for index, theme in enumerate(
             self._themes[start : start + _MAX_ROWS]
         ):
-            y = _ROW_Y + 14 + index * (_ROW_H + _ROW_GAP)
-            active = theme == current
-            bg = _BUTTON_ACTIVE if active else _PANEL
-            border = _ACCENT if active else _BORDER
-            fill(self.panel, _ROW_X, y, _ROW_W, _ROW_H, bg)
-            self._outline(_ROW_X, y, _ROW_W, _ROW_H, border)
-            label = f"{theme}  (current)" if active else theme
-            text_font(
-                self.panel,
-                _ROW_X + 12,
-                y + 4,
-                _ROW_W - 24,
-                18,
-                label,
-                _ACCENT if active else _TEXT,
-                bg,
-                2,
-                0,
-            )
-            self._rows.append((_ROW_X, y, _ROW_W, _ROW_H, theme))
-        self._button(_BACK_RECT, "Back")
+            y = _ROW_Y + index * _ROW_STEP
+            rect = (_ROW_X, y, _ROW_W, _ROW_H)
+            self._draw_row(rect, theme, current)
+            self._rows.append((rect, theme))
         if page_count > 1:
-            self._button(_PREV_RECT, "Prev")
-            self._button(_NEXT_RECT, "Next")
+            self._draw_button(
+                _PREV_RECT, "<", enabled=self._page > 0
+            )
+            self._draw_button(
+                _NEXT_RECT, ">", enabled=self._page < page_count - 1
+            )
             text_font(
                 self.panel,
-                242,
-                236,
-                84,
-                18,
+                *_PAGE_RECT,
                 f"{self._page + 1}/{page_count}",
-                _TEXT,
-                _BG,
-                2,
+                p.muted,
+                p.bg,
+                1,
                 1,
             )
+        text_font(
+            self.panel,
+            *_HINT_RECT,
+            "SELECT A THEME",
+            p.muted,
+            p.bg,
+            1,
+            0,
+        )
         self._drawn = True
 
 

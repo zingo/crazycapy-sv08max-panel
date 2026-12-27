@@ -76,7 +76,7 @@
 
 - Themes
   stock theme - Stock style with some nice surprise improvements
-  dark theme - Custom canvas Main dashboard, printing page, Adjust page, Move page and special pages (keypad with Demon load-temp material presets and Cool/Normal bed-plate presets, stop confirm, stopping, print finished, filament/move errors, fan/light, homing, chamber tip); themed Klipper/Moonraker popups (inline transient toast up to 6 lines / severity-styled full-screen modal for stock and dark palettes; 300 ms touch-through guard); stopping page retries cancel, falls back to direct base cancel on cold-extrude macro errors, and dark page has Back
+  dark theme - Custom canvas Main dashboard, printing page, Adjust page, Move page and special pages (keypad with Demon load-temp material presets and Cool/Normal bed-plate presets, stop confirm, stopping, print finished, filament/move errors, fan/light, homing, chamber tip, filament load/tools, pause prompt, full Settings/System incl. Chamber/3D-box display entry, About, Language, Theme selection, Calibration progress/save, Wi-Fi setup and legacy Wi-Fi/IP popup); themed Klipper/Moonraker popups (inline transient toast up to 6 lines / severity-styled full-screen modal for stock and dark palettes; 300 ms touch-through guard); stopping page retries cancel, falls back to direct base cancel on cold-extrude macro errors, and dark page has Back
 
 ### Main, printing, and controls
 
@@ -181,7 +181,7 @@
 
 ### Tests and CI
 
-- 317 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 345 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 

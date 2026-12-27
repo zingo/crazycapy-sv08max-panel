@@ -31,6 +31,7 @@ from ..file_browser import FileBrowser
 from ..formatting import is_layer_message
 from ..moonraker.client import MoonrakerClient
 from ..moonraker.state import PrinterState
+from ..network import wifi_connect
 from ..panel.protocol import (
     ComponentEvent,
     SliderEvent,
@@ -69,6 +70,7 @@ class App:
         self.config = config
         self.start_page = start_page
         self.state = state
+        self.state.language = config.ui.language
         self._default_language = config.ui.language
         self._default_ignored_errors = list(config.ui.ignored_errors)
         self._ignored_errors = list(self._default_ignored_errors)
@@ -108,6 +110,8 @@ class App:
         self._tasks: set[asyncio.Task] = set()
         self._calibration_task: Optional[asyncio.Task] = None
         self._stop_task: Optional[asyncio.Task] = None
+        self._wifi_task: Optional[asyncio.Task] = None
+        self._display_page: Optional[int] = None
         self._switching_to_stock = False
         self._overlay_touch_guard_until = 0.0
         self.plr = PlrController()
@@ -158,21 +162,37 @@ class App:
         self.wifi_list = make("wifi_setup", "WifiListScreen",
             self.panel, self.state, self.network_ui
         )
-        self.wifi_scanning = make("wifi_setup", "WifiScanningScreen", )
+        self.wifi_scanning = make(
+            "wifi_setup", "WifiScanningScreen", self.panel
+        )
         self.wifi_keyboard = make("wifi_setup", "WifiKeyboardScreen",
             self.panel, self.network_ui
         )
-        self.wifi_connecting = make("wifi_setup", "WifiConnectingScreen", )
-        self.wifi_succeed = make("wifi_setup", "WifiSucceedScreen",
-            self.network_ui
+        self.wifi_connecting = make(
+            "wifi_setup", "WifiConnectingScreen", self.panel
         )
-        self.wifi_failed = make("wifi_setup", "WifiFailedScreen", )
+        self.wifi_succeed = make("wifi_setup", "WifiSucceedScreen",
+            self.panel, self.network_ui
+        )
+        self.wifi_failed = make(
+            "wifi_setup", "WifiFailedScreen", self.panel
+        )
         self.wifi_dialog = make("wifi_setup", "WifiDialogScreen",
             self.panel, self.state, self.network_ui
         )
         self.calibration = make("calibration", "CalibrationScreen",
             self.panel, self.state
         )
+        self.auto_leveling = make(
+            "calibration_status", "AutoLevelingScreen", self.panel
+        )
+        self.vibration_calibrating = make(
+            "calibration_status", "VibrationCalibratingScreen", self.panel
+        )
+        self.pid_calibrating = make(
+            "calibration_status", "PidCalibratingScreen", self.panel
+        )
+        self.saving = make("calibration_status", "SavingScreen", self.panel)
         self.settings = make("settings", "SettingsScreen", self.panel, self.state)
         self.language = make("language", "LanguageScreen", self.panel, self.state)
         self.about = make("about", "AboutScreen", self.panel, self.state)
@@ -230,7 +250,9 @@ class App:
             self.state,
             display_page=self.config.panel.canvas_page,
         )
-        self.pause_tip = make("pause_tip", "PauseTipScreen", )
+        self.pause_tip = make(
+            "pause_tip", "PauseTipScreen", self.panel
+        )
         self.stop_confirm = make(
             "stop_confirm",
             "StopConfirmScreen",
@@ -291,6 +313,10 @@ class App:
                 self.wifi_failed,
                 self.wifi_dialog,
                 self.calibration,
+                self.auto_leveling,
+                self.vibration_calibrating,
+                self.pid_calibrating,
+                self.saving,
                 self.settings,
                 self.language,
                 self.about,
@@ -345,6 +371,7 @@ class App:
         self.config.ui.language = (
             language if language is not None else self._default_language
         )
+        self.state.language = self.config.ui.language
         ignored = load_ignored_errors_file(path)
         self._ignored_errors = (
             list(ignored)
@@ -360,6 +387,7 @@ class App:
         if not value:
             return
         self.config.ui.language = value
+        self.state.language = value
         path = self.config.ui.theme_file
         if save_language_file(path, value):
             self._theme_file_mtime = theme_file_mtime(path)
@@ -877,6 +905,7 @@ class App:
             self._page_stack.clear()
             if not self._show_start_screen():
                 return
+            self._display_page = Page.STARTING.value
             self._current_page = page
             return
         if self._current_page == Page.STOPPING and page != Page.STOPPING:
@@ -907,8 +936,10 @@ class App:
             if screen is not None
             else page.value
         )
-        if not self.panel.send(page_command(display_page)):
-            return
+        if display_page != self._display_page:
+            if not self.panel.send(page_command(display_page)):
+                return
+            self._display_page = display_page
         screen_theme, note = self._page_log_info(screen)
         if note:
             log.info(
@@ -1004,6 +1035,47 @@ class App:
                 (result.stderr or result.stdout).strip(),
             )
         os._exit(0 if ok else 1)
+
+    def start_wifi_connect(self, ssid: str, password: str) -> None:
+        if self._wifi_task is not None and not self._wifi_task.done():
+            self.state.messages.info(
+                "Wi-Fi connection already in progress", "Wi-Fi"
+            )
+            return
+        task = asyncio.create_task(self._run_wifi_connect(ssid, password))
+        self._wifi_task = task
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _run_wifi_connect(self, ssid: str, password: str) -> None:
+        try:
+            try:
+                ok, message = await asyncio.to_thread(
+                    wifi_connect, ssid, password
+                )
+            except Exception as exc:
+                log.warning("panel: Wi-Fi connect failed: %s", exc)
+                ok, message = False, str(exc) or "Connection failed"
+            self.network_ui.reload = True
+            if ok:
+                self.network_ui.selected = None
+                if self._current_page == Page.WIFI_CONNECTING:
+                    self.show_page(Page.WIFI_SUCCEED)
+                else:
+                    self.state.messages.info(
+                        f"Connected to {ssid}", "Wi-Fi"
+                    )
+            else:
+                if self._current_page == Page.WIFI_CONNECTING:
+                    self.show_page(Page.WIFI_FAILED)
+                else:
+                    detail = f": {message}" if message else ""
+                    self.state.messages.warning(
+                        f"Could not connect to {ssid}{detail}", "Wi-Fi"
+                    )
+        finally:
+            if self._wifi_task is asyncio.current_task():
+                self._wifi_task = None
 
     def start_calibration(self, action: str) -> None:
         if action not in ("gantry", "vibration", "pid", "save"):

@@ -35,6 +35,11 @@ SCREEN_W = 480
 SCREEN_H = 272
 
 
+def contains(rect: Tuple[int, int, int, int], x: int, y: int) -> bool:
+    left, top, width, height = rect
+    return left <= x < left + width and top <= y < top + height
+
+
 def outline(panel: Panel, x: int, y: int, w: int, h: int, color: int) -> None:
     fill(panel, x, y, w, 1, color)
     fill(panel, x, y + h - 1, w, 1, color)

@@ -228,6 +228,26 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(f"fill 0,0,480,272,{DARK_PALETTE.bg}".encode(), sent)
         self.assertNotEqual(STOCK_PALETTE, DARK_PALETTE)
 
+    def test_temp_setup_back_matches_files_style_and_returns(self):
+        for cls, palette in (
+            (TempSetupScreen, STOCK_PALETTE),
+            (DarkTempSetupScreen, DARK_PALETTE),
+        ):
+            self.panel.sent.clear()
+            state = PrinterState()
+            screen = cls(self.panel, state)
+            screen.update()
+            x, y = self._button_center(screen, "back")
+            self.assertEqual((x, y), (43, 24))
+            sent = b"".join(self.panel.sent)
+            self.assertIn(
+                f"fill 8,10,70,28,{palette.button}".encode(), sent
+            )
+            self.assertIn(b'"BACK"', sent)
+            ctx = FakeContext()
+            self.assertTrue(screen.handle_touch(TouchEvent(x, y, True), ctx))
+            self.assertEqual(ctx.pages, [Page.MAIN])
+
     def test_keypad_ok_uses_pending_heater_and_clamps(self):
         state = PrinterState()
         state.temp_ranges["extruder"] = (0.0, 310.0)
@@ -1116,22 +1136,27 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual(self.ctx.gcode, [])
 
     def test_theme_select_lists_themes_and_switches_or_goes_back(self):
+        from crazycapy_sv08max_panel.screens.theme_select import STOCK_PALETTE
+
         state = PrinterState()
         state.ui_theme = "dark"
         screen = ThemeSelectScreen(self.panel, state)
         screen.update()
         sent = b"".join(self.panel.sent)
         self.assertIn(b"vis t0,0", sent)
+        self.assertIn(
+            f"fill 0,0,480,272,{STOCK_PALETTE.bg}".encode(), sent
+        )
         self.assertIn(b'"stock"', sent)
         self.assertIn(b'"dark  (current)"', sent)
-        self.assertIn(b'"Back"', sent)
+        self.assertIn(b'"BACK"', sent)
         self.panel.sent.clear()
         screen.update()
         self.assertEqual(self.panel.sent, [])
         self.assertTrue(screen.handle_touch(TouchEvent(100, 80, True), self.ctx))
         self.assertEqual(self.ctx.theme, "stock")
         self.assertFalse(screen.handle_touch(TouchEvent(100, 80, False), self.ctx))
-        self.assertTrue(screen.handle_touch(TouchEvent(40, 242, True), self.ctx))
+        self.assertTrue(screen.handle_touch(TouchEvent(40, 24, True), self.ctx))
         self.assertEqual(self.ctx.pages, [Page.SYSTEM])
 
     def test_short_version(self):

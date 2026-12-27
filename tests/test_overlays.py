@@ -2,6 +2,7 @@ import asyncio
 import os
 import tempfile
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -226,6 +227,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         fake = FakePanel()
         app.panel = fake
         app.main.panel = fake
+        app.settings.panel = fake
         app.show_page(Page.MAIN)
         sent = b"".join(fake.sent)
         self.assertIn(b"page 1", sent)
@@ -235,7 +237,9 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(b"vis t0,0", sent)
         fake.sent.clear()
         app.show_page(Page.SYSTEM)
-        self.assertIn(b"page 48", b"".join(fake.sent))
+        sent = b"".join(fake.sent)
+        self.assertNotIn(b"page 1", sent)
+        self.assertIn(b'"SETTINGS"', sent)
         fake.sent.clear()
         app.show_page(Page.STARTING)
         sent = b"".join(fake.sent)
@@ -244,7 +248,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         fake.sent.clear()
         app.show_page(Page.MAIN)
         sent = b"".join(fake.sent)
-        self.assertIn(b"page 1", sent)
+        self.assertNotIn(b"page 1", sent)
         self.assertIn(b'"Thermal"', sent)
 
     async def test_stock_theme_uses_stock_main_page(self):
@@ -404,6 +408,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             app = App(config, state)
             panel = SplashPanel()
             app.panel = panel
+            app.main.panel = panel
 
             async def one_refresh():
                 calls = 0
@@ -668,8 +673,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
                 app.show_page(Page.SYSTEM)
             self.assertTrue(
                 any(
-                    'panel: page -> 48 "stock" (no "dark" version)'
-                    in line
+                    'panel: page -> 48 "dark"' in line
                     for line in logs.output
                 )
             )
@@ -715,9 +719,119 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             app._handle_event(TouchEvent(100, 80, True))
             self.assertEqual(app.current_theme(), "stock")
             self.assertEqual(state.ui_theme, "stock")
+            self.assertEqual(app._current_page, Page.THEME_SELECT)
             self.assertIn('theme = "stock"', path.read_text(encoding="utf-8"))
-            app._handle_event(TouchEvent(40, 242, True))
+            app._handle_event(TouchEvent(40, 24, True))
             self.assertEqual(app._current_page, Page.SYSTEM)
+
+    async def test_wifi_connect_runs_in_background_and_back_returns_to_list(self):
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+            for name, value in (
+                ("wifi_enabled", True),
+                ("wifi_networks", []),
+                ("interface_ipv4", ""),
+                ("ethernet_link", ""),
+                ("wifi_ssid", ""),
+                ("wifi_signal", ""),
+            ):
+                stack.enter_context(
+                    patch(
+                        "crazycapy_sv08max_panel.screens.wifi_setup."
+                        + name,
+                        return_value=value,
+                    )
+                )
+            config = Config()
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            state = PrinterState()
+            app = App(config, state)
+            fake = FakePanel()
+            app.panel = fake
+            app.wifi_connecting.panel = fake
+            app.wifi_list.panel = fake
+            app.show_page(Page.WIFI_CONNECTING)
+            with patch(
+                "crazycapy_sv08max_panel.ui.app.wifi_connect",
+                return_value=(True, ""),
+            ):
+                app.start_wifi_connect("Home", "secret")
+                task = app._wifi_task
+                self.assertIsNotNone(task)
+                self.assertEqual(app._current_page, Page.WIFI_CONNECTING)
+                app.show_page(Page.WIFI_LIST)
+                self.assertEqual(app._current_page, Page.WIFI_LIST)
+                await task
+            self.assertEqual(app._current_page, Page.WIFI_LIST)
+            self.assertTrue(app.network_ui.reload)
+            self.assertIsNone(app.network_ui.selected)
+            self.assertIn(
+                "Connected to Home", state.messages.current.text
+            )
+            fake.sent.clear()
+            app.show_page(Page.WIFI_LIST)
+            self.assertNotIn(b"page 1", b"".join(fake.sent))
+
+    async def test_wifi_connect_completion_navigates_to_result(self):
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+            for name, value in (
+                ("wifi_enabled", True),
+                ("wifi_networks", []),
+                ("interface_ipv4", ""),
+                ("ethernet_link", ""),
+                ("wifi_ssid", ""),
+                ("wifi_signal", ""),
+            ):
+                stack.enter_context(
+                    patch(
+                        "crazycapy_sv08max_panel.screens.wifi_setup."
+                        + name,
+                        return_value=value,
+                    )
+                )
+            config = Config()
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            state = PrinterState()
+            app = App(config, state)
+            fake = FakePanel()
+            app.panel = fake
+            app.show_page(Page.WIFI_CONNECTING)
+            with patch(
+                "crazycapy_sv08max_panel.ui.app.wifi_connect",
+                return_value=(False, "bad password"),
+            ):
+                app.start_wifi_connect("Home", "wrong")
+                task = app._wifi_task
+                self.assertIsNotNone(task)
+                await task
+            self.assertEqual(app._current_page, Page.WIFI_FAILED)
+            fake.sent.clear()
+            app.show_page(Page.WIFI_LIST)
+            self.assertEqual(app._current_page, Page.WIFI_LIST)
+            self.assertNotIn(b"page 1", b"".join(fake.sent))
+
+    async def test_wifi_connect_exception_navigates_to_failed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme_file = str(
+                Path(directory) / "crazycapy-sv08max-panel.cfg"
+            )
+            app = App(config, PrinterState())
+            app.panel = FakePanel()
+            app.show_page(Page.WIFI_CONNECTING)
+            with patch(
+                "crazycapy_sv08max_panel.ui.app.wifi_connect",
+                side_effect=RuntimeError("nmcli exploded"),
+            ):
+                app.start_wifi_connect("Home", "secret")
+                task = app._wifi_task
+                self.assertIsNotNone(task)
+                await task
+            self.assertEqual(app._current_page, Page.WIFI_FAILED)
+            self.assertTrue(app.network_ui.reload)
 
     async def test_broken_theme_constructor_falls_back_to_stock(self):
         from crazycapy_sv08max_panel import themes as themes_pkg

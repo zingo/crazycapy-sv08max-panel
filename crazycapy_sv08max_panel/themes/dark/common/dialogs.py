@@ -21,6 +21,7 @@ from .style import (
     STOP_BG,
     STOP_BORDER,
     TEXT,
+    contains,
     draw_button,
     outline,
 )
@@ -37,11 +38,6 @@ class DialogButton:
     label: str
     primary: bool = False
     danger: bool = False
-
-
-def contains(rect: Tuple[int, int, int, int], x: int, y: int) -> bool:
-    left, top, width, height = rect
-    return left <= x < left + width and top <= y < top + height
 
 
 def center(rect: Tuple[int, int, int, int]) -> Tuple[int, int]:
