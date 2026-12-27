@@ -6,7 +6,6 @@ from ..compat.sv08max.pages import LanguageWidget, Page
 from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
-from .placeholders import not_implemented
 
 
 class LanguageScreen(BaseScreen):
@@ -27,7 +26,7 @@ class LanguageScreen(BaseScreen):
             ctx.show_page(Page.MOVE)
             return True
         if widget == LanguageWidget.MENU_FILES:
-            not_implemented(self.state, "File selection")
+            ctx.show_page(Page.FILES)
             return True
         if widget == LanguageWidget.MENU_SETTINGS:
             ctx.show_page(Page.SYSTEM)

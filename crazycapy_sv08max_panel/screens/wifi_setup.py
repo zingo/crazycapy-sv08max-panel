@@ -27,7 +27,6 @@ from ..panel.protocol import number, text
 from ..panel.serial import Panel
 from ..system_info import ethernet_link, interface_ipv4, wifi_signal, wifi_ssid
 from .base import BaseScreen, ScreenContext
-from .placeholders import not_implemented
 from .widgets import TftWriter
 
 # 1.0.0 stock TFT uses wifi_0..wifi_3; 1.0.8 names are text22/text25/text23/text24.
@@ -201,7 +200,7 @@ class WifiListScreen(BaseScreen):
             ctx.show_page(Page.MOVE)
             return True
         if widget == WifiListWidget.MENU_FILES:
-            not_implemented(self.state, "File selection")
+            ctx.show_page(Page.FILES)
             return True
         if widget in (WifiListWidget.MENU_SETTINGS, WifiListWidget.MENU_SYSTEM):
             ctx.show_page(Page.SYSTEM)

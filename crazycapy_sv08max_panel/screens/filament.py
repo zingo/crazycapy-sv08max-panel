@@ -6,7 +6,6 @@ from ..compat.sv08max.pages import FilamentToolsWidget, Page
 from ..moonraker.state import PrinterState
 from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
-from .placeholders import not_implemented
 
 
 class FilamentScreen(BaseScreen):
@@ -56,7 +55,7 @@ class FilamentToolsScreen(FilamentScreen):
             return True
         if widget == FilamentToolsWidget.MENU_FILES:
             if self.state is not None:
-                not_implemented(self.state, "File selection")
+                ctx.show_page(Page.FILES)
             return True
         if widget == FilamentToolsWidget.MENU_SETTINGS:
             ctx.show_page(Page.SYSTEM)

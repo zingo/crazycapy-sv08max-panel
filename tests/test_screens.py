@@ -4,24 +4,32 @@ from unittest.mock import patch
 from crazycapy_sv08max_panel import __version__
 from crazycapy_sv08max_panel.compat.sv08max.pages import (
     AboutWidget,
+    CalibrationWidget,
     FanWidget,
+    FilamentToolsWidget,
     LanguageWidget,
     MainWidget,
     MoveWidget,
     Page,
     SystemWidget,
+    WifiListWidget,
 )
 from crazycapy_sv08max_panel.config import UiConfig
 from crazycapy_sv08max_panel.moonraker.state import Heater, PrinterState
 from crazycapy_sv08max_panel.panel.protocol import TERM, TouchEvent
 from crazycapy_sv08max_panel.screens.about import AboutScreen, short_version
+from crazycapy_sv08max_panel.screens.calibration import CalibrationScreen
 from crazycapy_sv08max_panel.screens.fan import FanScreen
-from crazycapy_sv08max_panel.screens.filament import FilamentScreen
+from crazycapy_sv08max_panel.screens.filament import (
+    FilamentScreen,
+    FilamentToolsScreen,
+)
 from crazycapy_sv08max_panel.screens.filament_error import FilamentErrorScreen
 from crazycapy_sv08max_panel.screens.finish import FinishScreen
 from crazycapy_sv08max_panel.screens.keypad import KeypadScreen
 from crazycapy_sv08max_panel.screens.language import LanguageScreen
 from crazycapy_sv08max_panel.screens.main import MainScreen
+from crazycapy_sv08max_panel.screens.move import MoveScreen
 from crazycapy_sv08max_panel.screens.operate import OperateScreen
 from crazycapy_sv08max_panel.screens.pause_tip import PauseTipScreen
 from crazycapy_sv08max_panel.screens.printing import PrintingScreen
@@ -35,6 +43,10 @@ from crazycapy_sv08max_panel.screens.temp_setup import (
 from crazycapy_sv08max_panel.screens.theme_select import ThemeSelectScreen
 from crazycapy_sv08max_panel.screens.widgets import TftWriter
 from crazycapy_sv08max_panel.screens.wifi import WifiScreen
+from crazycapy_sv08max_panel.screens.wifi_setup import (
+    NetworkUi,
+    WifiListScreen,
+)
 from crazycapy_sv08max_panel.themes.dark.main import MainScreen as DarkMainScreen
 from crazycapy_sv08max_panel.themes.dark.move import MoveScreen as DarkMoveScreen
 from crazycapy_sv08max_panel.themes.dark.operate import (
@@ -245,6 +257,28 @@ class ScreenTests(unittest.TestCase):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
         self.assertTrue(screen.handle_component(MainWidget.MENU_SETTINGS, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.SYSTEM])
+
+    def test_file_menu_opens_files_on_all_stock_screens(self):
+        state = PrinterState()
+        cases = (
+            (FanScreen(self.panel, state), FanWidget.MENU_FILES),
+            (MoveScreen(self.panel, state), MoveWidget.MENU_FILES),
+            (SettingsScreen(self.panel, state), SystemWidget.MENU_FILES),
+            (LanguageScreen(self.panel, state), LanguageWidget.MENU_FILES),
+            (CalibrationScreen(self.panel, state), CalibrationWidget.MENU_FILES),
+            (
+                WifiListScreen(self.panel, state, NetworkUi()),
+                WifiListWidget.MENU_FILES,
+            ),
+            (
+                FilamentToolsScreen(self.panel, state),
+                FilamentToolsWidget.MENU_FILES,
+            ),
+        )
+        for screen, widget in cases:
+            ctx = FakeContext()
+            self.assertTrue(screen.handle_component(widget, ctx))
+            self.assertEqual(ctx.pages, [Page.FILES])
 
     def test_main_custom_canvas_draws_windows_and_controls(self):
         state = PrinterState()
@@ -688,14 +722,41 @@ class ScreenTests(unittest.TestCase):
         screen.handle_touch(TouchEvent(30, 37, True), ctx)
         self.assertEqual(ctx.pages, [Page.MAIN])
         ctx = FakeContext()
+        screen.handle_touch(TouchEvent(30, 165, True), ctx)
+        self.assertEqual(ctx.pages, [Page.FILES])
+        ctx = FakeContext()
         screen.handle_touch(TouchEvent(30, 229, True), ctx)
         self.assertEqual(ctx.pages, [Page.SYSTEM])
+        ctx = FakeContext()
+        screen.handle_component(MoveWidget.MENU_FILES, ctx)
+        self.assertEqual(ctx.pages, [Page.FILES])
         ctx = FakeContext()
         screen.handle_component(MoveWidget.X_PLUS, ctx)
         self.assertEqual(ctx.gcode[-1], "G91\nG1 X+10 F7800\nG90")
         ctx = FakeContext()
         screen.handle_component(MoveWidget.UNLOCK, ctx)
         self.assertEqual(ctx.gcode, ["M84"])
+
+    def test_dark_sidebar_navigation_consistent_on_main_and_move(self):
+        state = PrinterState()
+        screens = (
+            DarkMainScreen(self.panel, state, UiConfig()),
+            DarkMoveScreen(self.panel, state),
+        )
+        for screen in screens:
+            screen.update()
+            for point, expected in (
+                ((30, 37), Page.MAIN),
+                ((30, 101), Page.MOVE),
+                ((30, 165), Page.FILES),
+                ((30, 229), Page.SYSTEM),
+            ):
+                ctx = FakeContext()
+                self.assertTrue(
+                    screen.handle_touch(TouchEvent(*point, True), ctx)
+                )
+                screen.handle_touch(TouchEvent(*point, False), ctx)
+                self.assertEqual(ctx.pages, [expected])
 
     def test_dark_printing_dashboard_and_cached_updates(self):
         state = PrinterState()

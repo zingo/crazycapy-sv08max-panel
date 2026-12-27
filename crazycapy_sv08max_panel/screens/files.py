@@ -27,7 +27,6 @@ from ..panel.serial import Panel
 from ..plr import strip_plr_prefix
 from ..theme import rgb565
 from ..ui.draw import fill, text_font, wrap_lines
-from ..ui.overlay_style import STOCK_OVERLAY_STYLE
 from .base import BaseScreen, ScreenContext
 
 SCREEN_W = 480
@@ -75,15 +74,15 @@ class FilesPalette:
 
 
 STOCK_PALETTE = FilesPalette(
-    bg=STOCK_OVERLAY_STYLE.bg,
-    panel=STOCK_OVERLAY_STYLE.panel,
-    card=rgb565(28, 34, 46),
-    border=rgb565(96, 108, 128),
-    accent=STOCK_OVERLAY_STYLE.accent,
-    text=STOCK_OVERLAY_STYLE.text,
-    muted=rgb565(155, 165, 182),
-    button=STOCK_OVERLAY_STYLE.button,
-    button_active=rgb565(47, 57, 72),
+    bg=rgb565(57, 60, 65),
+    panel=rgb565(49, 48, 49),
+    card=rgb565(49, 48, 49),
+    border=rgb565(123, 121, 131),
+    accent=rgb565(0, 246, 255),
+    text=rgb565(255, 255, 255),
+    muted=rgb565(179, 189, 204),
+    button=rgb565(98, 101, 106),
+    button_active=rgb565(49, 48, 49),
     danger_bg=rgb565(145, 38, 44),
     danger_border=rgb565(255, 90, 90),
 )
