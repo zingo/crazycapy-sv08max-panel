@@ -362,7 +362,7 @@ sudo tools/install-service.sh
 sudo tools/test-panel.sh
 ```
 
-This temporarily stops the active UI (installed panel, stock service, and any dev process), runs the client from the current checkout, and restores whichever UI was active before on exit or Ctrl+C. Logs go to `/tmp/crazycapy-sv08max-panel_dev.log`.
+This temporarily stops the active UI (installed panel, stock service, and any dev process), runs the client from the current checkout, and restores the boot-enabled UI on exit or Ctrl+C: the installed panel when `crazycapy-sv08max-panel.service` is enabled, otherwise stock `makerbase-client`. Logs go to `/tmp/crazycapy-sv08max-panel_dev.log`.
 
 ### Enable Mainsail/Moonraker updates
 
@@ -416,7 +416,7 @@ REMOTE=sovol@192.168.0.5 DEST=/home/sovol/crazycapy-sv08max-panel_dev tools/depl
 
 `tools/deploy.sh` defaults to the development copy `/home/sovol/crazycapy-sv08max-panel_dev`, so it can coexist with the installed copy in `/home/sovol/crazycapy-sv08max-panel`. It excludes `.git`, so an update-manager install must use `git clone`.
 
-`tools/test-panel.sh` and `tools/probe-page.sh` stop the installed service, stock service, and any running dev process, then restore whichever UI was active before (installed panel or stock).
+`tools/test-panel.sh` and `tools/probe-page.sh` stop the installed service, stock service, and any running dev process, then restore the boot-enabled UI (installed panel if enabled, otherwise stock).
 
 ```bash
 cd /home/sovol/crazycapy-sv08max-panel_dev

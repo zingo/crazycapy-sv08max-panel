@@ -176,7 +176,8 @@
 - Overlay component events on page 5 are consumed/dismissed instead of raising
   “page 5 not implemented”.
 - `sync` after install/deploy/update config changes; test/probe scripts stop
-  the active UI and restore the previous (panel or stock) UI.
+  the active UI and restore the boot-enabled UI (installed panel if enabled,
+  otherwise stock).
 
 ### Tests and CI
 

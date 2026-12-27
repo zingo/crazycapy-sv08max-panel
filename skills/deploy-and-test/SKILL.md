@@ -10,7 +10,7 @@ description: Use when deploying or testing the CrazyCapy SV08 Max Panel client o
 - Development path on printer: `/home/sovol/crazycapy-sv08max-panel_dev`
 - Installed path on printer: `/home/sovol/crazycapy-sv08max-panel`
 - Stock service: `makerbase-client.service`
-- Installed service: `crazycapy-sv08max-panel.service` — test scripts stop it temporarily and restore it if it was active.
+- Installed service: `crazycapy-sv08max-panel.service` — test scripts stop it temporarily and restore the boot-enabled UI: installed panel when enabled, otherwise stock `makerbase-client`.
 - Panel: TJC4827X243_011C, 480×272, `/dev/ttyS4` @ 115200 8N1
 - Only one process can own `/dev/ttyS4`. The stock and new apps cannot run in
   parallel; Mainsail/Moonraker can.
@@ -47,15 +47,12 @@ The script:
 
 1. stops `makerbase-client`;
 2. runs `venv/bin/python -m crazycapy_sv08max_panel --config crazycapy-sv08max-panel.toml`;
-3. restores `makerbase-client` on exit, error, or Ctrl+C.
-
-Because `crazycapy-sv08max-panel.service` is not enabled, a power cycle still boots the
-stock UI. Do not enable the new service until the app is verified.
+3. restores the boot-enabled UI (`crazycapy-sv08max-panel` when enabled, otherwise `makerbase-client`) on exit, error, or Ctrl+C.
 
 ## Automated/remote test (agent use)
 
 Run the test in a new session so it survives the SSH command, wait, then signal
-the Python process so the script restores stock:
+the Python process so the script restores the boot-enabled UI:
 
 ```bash
 PRINTER="sovol@<printer-ip>"  # replace with your printer SSH target
@@ -67,6 +64,7 @@ sleep 30
 PRINTER="sovol@<printer-ip>"  # replace with your printer SSH target
 ssh -o BatchMode=yes "$PRINTER" \
   'sudo pkill -INT -f "crazycapy_sv08max_panel --config" || true; sleep 3; \
+   echo "crazycapy: $(systemctl is-active crazycapy-sv08max-panel)"; \
    echo "makerbase-client: $(systemctl is-active makerbase-client)"; \
    pgrep -af "crazycapy_sv08max_panel --config" || true; \
    echo "--- log ---"; cat /tmp/crazycapy-sv08max-panel-test.log'
@@ -74,11 +72,12 @@ ssh -o BatchMode=yes "$PRINTER" \
 
 Expected after cleanup:
 
-- `makerbase-client: active`
+- whichever UI is boot-enabled is active (installed panel if enabled, otherwise `makerbase-client`)
 - no `crazycapy_sv08max_panel --config` process
-- log ends with `Restoring stock UI...`
+- log ends with `Restoring UI (...)` naming the boot-enabled service
 
-If the Python process was already dead, the script has already restored stock.
+If the Python process was already dead, the script has already restored the
+boot-enabled UI.
 
 ## Expected startup log
 
