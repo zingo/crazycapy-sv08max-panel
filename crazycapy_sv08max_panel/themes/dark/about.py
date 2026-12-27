@@ -36,8 +36,9 @@ _ROW_W = 408
 _ROW_Y0 = 48
 _ROW_H = 27
 _ROW_STEP = 32
-_NOTE_TITLE_RECT = (64, 188, 408, 18)
-_NOTE_RECT = (64, 214, 408, 14)
+_CREDIT_RECT = (64, 190, 408, 12)
+_NOTE_TITLE_RECT = (64, 210, 408, 18)
+_NOTE_RECT = (64, 234, 408, 14)
 
 
 class AboutScreen(StockAboutScreen):
@@ -100,6 +101,10 @@ class AboutScreen(StockAboutScreen):
                 self.panel, _ROW_X + 160, y + 6, _ROW_W - 168, 15, value,
                 TEXT, PANEL, 2, 2,
             )
+        text_font(
+            self.panel, *_CREDIT_RECT,
+            "Icons: Bootstrap Icons (MIT)", MUTED, BG, 1, 0,
+        )
         text_font(
             self.panel, *_NOTE_TITLE_RECT,
             "UPDATE VIA MAINSAIL / FLUIDD", ACCENT, BG, 2, 0,

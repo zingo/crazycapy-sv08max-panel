@@ -260,14 +260,20 @@ class DarkSettingsScreenTests(unittest.TestCase):
         screen.reset()
         screen.update()
         sent = panel.text()
-        for value in (
+        ordered = (
             b'"ABOUT"', b'"Current Klipper"', b'"0.14.0-8"',
             b'"Latest Klipper"', b'"0.14.1"', b'"Panel"',
             b'"Demon Tools"', b'"3.2.2-25"',
+            b'"Icons: Bootstrap Icons (MIT)"',
             b'"UPDATE VIA MAINSAIL / FLUIDD"',
             b'"Open the WebUI to update Klipper and this panel."',
-        ):
-            self.assertIn(value, sent)
+        )
+        last = -1
+        for value in ordered:
+            index = sent.find(value)
+            self.assertGreaterEqual(index, 0, value)
+            self.assertGreater(index, last, value)
+            last = index
         self.assertNotIn(b'"UPDATE TBD"', sent)
         ctx = FakeContext()
         self.assertFalse(_tap(screen, 394, 208, ctx))

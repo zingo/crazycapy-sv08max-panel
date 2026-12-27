@@ -45,7 +45,7 @@ driven through Moonraker. It replaces the original Sovol `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `crazycapy_sv08max_panel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 351 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 352 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping, themes/screens, overlay/app behavior).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - CI runs unit tests, Ruff, and Mypy on Python 3.9 and 3.12; on-printer
@@ -138,6 +138,29 @@ Short rules (full workflow, screen contracts, hints and checklist:
 - Do not hardcode printer/user values in themes or tests. Add focused tests
   with temp `theme_file`, run unit tests + Ruff + Mypy, then verify on printer
   via `tools/test-panel.sh`.
+
+## Icons
+
+- Dark sidebar icons are 24×24 monochrome bitmaps in `_ICON_BITMAPS` in
+  `themes/dark/common/nav.py`. Each `#` becomes horizontal `fill` runs sent
+  over serial, so no runtime image/font dependency is needed and transfers stay
+  tiny. Keep every row exactly 24 characters and every icon exactly 24 rows.
+- Current icons are derived from Bootstrap Icons (MIT). Source SVGs live in
+  `docs/icons/bootstrap/`, with the licence in `docs/icons/bootstrap/LICENSE`
+  and `THIRD_PARTY_NOTICES.md`. Keep README and About credits in sync when
+  changing them.
+- To add or replace an icon:
+  1. Put the SVG in `docs/icons/bootstrap/` (or another folder with a clear
+     compatible licence and notice).
+  2. Render it to paste-ready rows:
+     `python3 tools/svg-icon-bitmap.py docs/icons/bootstrap/gear-fill.svg --name gear`
+     (host-side `cairosvg` and `Pillow` are developer-only; do not add them to
+     the printer requirements).
+  3. Replace the matching entry in `_ICON_BITMAPS` in
+     `themes/dark/common/nav.py`, update `NAV_BUTTONS` if adding a new icon,
+     then run unit tests + Ruff + Mypy and render a dark sidebar screenshot.
+- Default render settings are 24×24 with threshold 70; tune the threshold only
+  if an icon needs it, and verify at actual panel size.
 
 ## Commands
 

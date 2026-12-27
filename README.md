@@ -248,4 +248,11 @@ dashboard and thermal graph, printing and calibration, filament controls,
 Files/USB/Recent browser, full on-panel Wi-Fi setup, macro prompts, live
 messages, PLR integration and safe stock fallback.
 
-**351 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.
+**352 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.
+
+## Credits
+
+- Dark sidebar icons: [Bootstrap Icons](https://icons.getbootstrap.com/)
+  (MIT, Copyright (c) 2019-2024 The Bootstrap Authors), converted to 24×24
+  monochrome bitmaps. Source SVGs are in `docs/icons/bootstrap/`; full licence
+  notice is in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

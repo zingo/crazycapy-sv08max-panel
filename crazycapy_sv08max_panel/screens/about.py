@@ -47,7 +47,10 @@ class AboutScreen(BaseScreen):
             lines.append(
                 f"Moonraker {short_version(state.moonraker_version)}"
             )
-        lines.extend(["", "Update via Mainsail/Fluidd"])
+        lines.extend([
+            "Icons: Bootstrap Icons (MIT)",
+            "Update via Mainsail/Fluidd",
+        ])
         self.writer.lines("t0", lines)
         self.writer.text("b0", "OK")
 
