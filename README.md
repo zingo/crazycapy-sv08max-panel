@@ -91,6 +91,40 @@ macros. Demon macros are supported but never required.
   `dotstar *`), e.g. `Printer_Lights` or NeoPixel strips; stock and dark fan
   pages share the same discovery and control helpers.
 
+**Files and recent prints**
+
+- Custom canvas **Files** / **USB** / **Recent** page opened from the Main Files menu.
+- 64×64 thumbnails are decoded from the existing Moonraker `.thumbs` PNGs and
+  drawn directly on the canvas with compact run/rectangle `fill` commands.
+- 2 columns × 3 rows per page; each row shows filename, estimated time, layer
+  count/height, filament type, file size, and slicer.
+- **Files** pages through internal `gcodes` sorted by modified time;
+  **Recent** shows up to 10 existing unique Moonraker history prints, newest
+  first; **USB** lists G-code files from the auto-mounted USB stick
+  (`gcodes/sda1`, mounted by Sovol `makerbase-automount`, including
+  subfolders).
+- Tap an item to open a **File Details** page with a larger thumbnail
+  (up to 160×160 from the pregenerated `.thumbs`), filename, estimated time,
+  layers, layer height, material, size, slicer, modified time/status, plus
+  **READY TO PRINT** state and explicit **Print** / **Back** buttons. Nothing
+  prints from the list directly, preventing accidental prints. Print uses
+  `SDCARD_PRINT_FILE` and is refused while the printer is busy or not ready.
+- **Delete** on the details page opens a confirmation popup (`CANCEL` /
+  red `DELETE`); confirming sends the websocket-only
+  `server.files.delete_file` RPC, updates the local lists, and refreshes free
+  space. Moonraker still protects the currently loaded print file.
+- USB files are scanned in the background with Moonraker `server.files.metascan`
+  when metadata is missing, so embedded slicer thumbnails (e.g. OrcaSlicer
+  `; thumbnail begin ...`) and metadata appear for USB files too. Moonraker
+  writes the extracted `.thumbs` cache beside the USB file, like it does for
+  internal G-code files.
+- USB file details offer **COPY + PRINT** (and direct **PRINT**): copy runs
+  through `server.files.copy` from `gcodes/sda1/...` to the printer's internal
+  `gcodes` root, then starts `SDCARD_PRINT_FILE` from that internal copy. This
+  prints faster from eMMC and lets the USB stick be removed safely.
+- Missing metadata/thumbnails fall back to placeholders without breaking the
+  page; rename/move and copy-only without printing remain future work.
+
 **Klipper/Demon prompts**
 
 - Draws Moonraker `action:prompt_*` dialogs on the TFT and sends the selected
@@ -409,5 +443,5 @@ switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
 overlays, live Klipper/Moonraker messages, dark special pages, preset keypad,
-and auto-detected fan/light controls. 288 unit tests. See
+and auto-detected fan/light controls. 314 unit tests. See
 `PLAN.md` for remaining milestones.

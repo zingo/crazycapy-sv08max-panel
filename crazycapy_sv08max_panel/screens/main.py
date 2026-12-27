@@ -22,7 +22,6 @@ from ..panel.serial import Panel
 from ..theme import OFF, heat_color, target_color
 from .base import ScreenContext
 from .keypad import open_chamber_action, open_temperature_keypad
-from .placeholders import not_implemented
 from .press import LongPress
 from .widgets import TftWriter
 
@@ -106,7 +105,7 @@ class MainScreen:
             ctx.show_page(Page.MOVE)
             return True
         if widget == MainWidget.MENU_FILES:
-            not_implemented(self.state, "File selection")
+            ctx.show_page(Page.FILES)
             return True
         if widget == MainWidget.MENU_SETTINGS:
             ctx.show_page(Page.SYSTEM)

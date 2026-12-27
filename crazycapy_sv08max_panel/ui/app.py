@@ -27,6 +27,7 @@ from ..config import (
     theme_file_mtime,
 )
 from ..dry_run import apply_dry_gcode
+from ..file_browser import FileBrowser
 from ..formatting import is_layer_message
 from ..moonraker.client import MoonrakerClient
 from ..moonraker.state import PrinterState
@@ -54,7 +55,7 @@ CANCEL_TIMEOUT = 600.0
 _RETURN_PAGES = {
     Page.TEMP_KEYPAD, Page.WIFI, Page.FAN_LED, Page.CHAMBER_TIP,
     Page.TEMP_SETUP, Page.WIFI_DIALOG, Page.IF_STOP, Page.OPERATE,
-    Page.STOPPING, Page.PAUSE_TIP, Page.PRINT_FILAMENT,
+    Page.STOPPING, Page.PAUSE_TIP, Page.PRINT_FILAMENT, Page.FILES,
 }
 
 
@@ -82,6 +83,7 @@ class App:
         self.moonraker = MoonrakerClient(
             config.moonraker.websocket, state, config.moonraker.url
         )
+        self.file_browser = FileBrowser(self.moonraker)
         theme_path = self.config.ui.theme_file
         self._apply_file_settings(theme_path)
         loaded_theme = load_theme_file(theme_path)
@@ -268,6 +270,14 @@ class App:
             self.state,
             display_page=self.config.panel.canvas_page,
         )
+        self.files_screen = make(
+            "files",
+            "FilesScreen",
+            self.panel,
+            self.state,
+            self.file_browser,
+            display_page=self.config.panel.canvas_page,
+        )
         self._screens: Dict[Page, Screen] = {
             screen.page: screen
             for screen in (
@@ -302,6 +312,7 @@ class App:
                 self.chamber_tip,
                 self.theme_select,
                 self.temp_setup,
+                self.files_screen,
             )
         }
 
@@ -679,6 +690,139 @@ class App:
                 self._stop_task = None
                 self.state.stop_status = ""
 
+    def request_files(self, tab: int, page: int) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self.file_browser.loading = True
+        self.file_browser.error = ""
+        task = loop.create_task(self._load_files_page(tab, page))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _load_files_page(self, tab: int, page: int) -> None:
+        await self.file_browser.load_page(tab, page)
+        if self._current_page == Page.FILES:
+            self._update_screen(self._current_screen())
+            if (
+                tab == 2
+                and self.files_screen.tab == 2
+                and self.files_screen.detail is None
+            ):
+                self._schedule_usb_metadata_scan()
+
+    def _schedule_usb_metadata_scan(self) -> None:
+        entries = [
+            entry
+            for entry in self.file_browser.page_entries(
+                2, self.files_screen.page_index
+            )
+            if entry.needs_metadata_scan
+        ]
+        if not entries:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = loop.create_task(self._scan_usb_metadata(entries))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _scan_usb_metadata(self, entries: list) -> None:
+        changed = False
+        for entry in entries:
+            try:
+                if await self.file_browser.scan_entry_metadata(entry):
+                    changed = True
+            except Exception as exc:
+                log.debug(
+                    "files: USB metadata scan failed %s: %s",
+                    getattr(entry, "path", ""),
+                    exc,
+                )
+        if changed and self._current_page == Page.FILES:
+            self.file_browser.revision += 1
+            self._update_screen(self._current_screen())
+
+    def request_file_detail(self, entry: object) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = loop.create_task(self._load_file_detail(entry))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _load_file_detail(self, entry: object) -> None:
+        await self.file_browser.load_large_thumbnail(entry)  # type: ignore[arg-type]
+        if self._current_page == Page.FILES:
+            self._update_screen(self._current_screen())
+
+    def delete_file(self, entry: object) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = loop.create_task(self._delete_file(entry))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _delete_file(self, entry: object) -> None:
+        path = str(getattr(entry, "path", ""))
+        error = ""
+        try:
+            await self.file_browser.delete_entry(entry)  # type: ignore[arg-type]
+        except Exception as exc:
+            error = str(exc) or exc.__class__.__name__
+            log.warning("files: delete failed %s: %s", path, error)
+            self.state.messages.warning(f"Delete failed: {error}", "Files")
+        else:
+            self.state.messages.info("File deleted", "Files", timeout=4.0)
+        self.files_screen.delete_finished(path, error)
+        if self._current_page == Page.FILES:
+            self._update_screen(self._current_screen())
+
+    def copy_and_print_file(self, entry: object) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = loop.create_task(self._copy_and_print_file(entry))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _copy_and_print_file(self, entry: object) -> None:
+        path = str(getattr(entry, "path", ""))
+        error = ""
+        prefix = ""
+        destination = ""
+        try:
+            if self.state.klippy_state != "ready" or self.state.print_state in (
+                "printing",
+                "paused",
+            ):
+                error = "Printer is not ready to print"
+            else:
+                destination = await self.file_browser.copy_entry_to_printer(
+                    entry  # type: ignore[arg-type]
+                )
+        except Exception as exc:
+            error = str(exc) or exc.__class__.__name__
+            prefix = "Copy failed: "
+            log.warning("files: copy failed %s: %s", path, error)
+        if error:
+            self.state.messages.warning(f"{prefix}{error}", "Files")
+            self.files_screen.copy_finished(path, error)
+            if self._current_page == Page.FILES:
+                self._update_screen(self._current_screen())
+            return
+        filename = destination.replace('"', "'")
+        self.run_gcode(f'SDCARD_PRINT_FILE FILENAME="{filename}"')
+        self.files_screen.copy_finished(path, "")
+        self.show_page(Page.PRINTING)
+
     def resume_plr(self) -> None:
         self.plr.detect(self.state)
         if not self.plr.enabled:
@@ -779,7 +923,13 @@ class App:
         if screen is None:
             return
         screen.reset()
-        self._update_screen(screen)
+        if page == Page.FILES:
+            self.request_files(
+                self.files_screen.tab, self.files_screen.page_index
+            )
+            self._update_screen(screen)
+        else:
+            self._update_screen(screen)
 
     def _show_start_screen(self) -> bool:
         show = getattr(self.panel, "show_startup_screen", None)
