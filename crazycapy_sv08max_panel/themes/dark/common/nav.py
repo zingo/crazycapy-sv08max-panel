@@ -207,6 +207,7 @@ def draw_nav_button(
         bg,
         1,
         1,
+        transparent=True,
     )
 
 
