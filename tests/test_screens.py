@@ -838,7 +838,7 @@ class ScreenTests(unittest.TestCase):
         screen.update()
         sent = b"".join(self.panel.sent)
         for label in ("Home", "Move", "Files", "Setup"):
-            self.assertIn(f'1,1,0,"{label}"'.encode(), sent)
+            self.assertIn(f'1,1,3,"{label}"'.encode(), sent)
 
     def test_dark_printing_dashboard_and_cached_updates(self):
         state = PrinterState()

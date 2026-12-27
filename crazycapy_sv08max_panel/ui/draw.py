@@ -59,10 +59,10 @@ def text_font(
     transparent: bool = False,
 ) -> None:
     safe = clean_text(value).replace("\\", "/").replace('"', "'")
-    opaque = 0 if transparent else 1
+    background = 3 if transparent else 1
     panel.send(
         raw(
-            f'xstr {x},{y},{w},{h},{font},{color},{bg},{align},1,{opaque},"{safe}"'
+            f'xstr {x},{y},{w},{h},{font},{color},{bg},{align},1,{background},"{safe}"'
         )
     )
 

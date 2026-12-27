@@ -72,6 +72,10 @@ driven through Moonraker. It replaces the original Sovol `makerbase-client` /
 - `sendxy=1` → raw touch:
   `0x67 XH XL YH YL event FF FF FF` (event `0x01` press, `0x00` release).
 - Drawing primitives verified: `fill`, `draw`, `line`, `cir`, `cirs`, `xstr`.
+- `xstr` background `sta`: 0 = crop of picture `bco`, 1 = solid colour `bco`,
+  2 = picture `bco`, 3 = no background. Use `sta=3` for transparent text; the
+  nxwright simulator may still draw text with `sta=0` and an invalid picture
+  id, while the real TFT drops the command/text.
 - Page 1 canvas: fill covers the starting screen, page stays put, only raw
   `0x67` events (no `0x65` component events).
 - Watch for parser desync; validate packet boundaries and reject X>479/Y>271.
