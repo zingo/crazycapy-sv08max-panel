@@ -26,8 +26,11 @@ macros. Demon macros are supported but never required.
   graph; dark canvas printing, Adjust and Move pages (progress, temperatures,
   speed/flow/fan, Z-offset, position DRO, XY/Z jog, homing and motor unlock);
   and dark canvas special pages — temperature keypad with quick presets,
-  stop confirm, stopping, print finished, filament/move errors, fan/light,
-  homing, chamber tip, and the shared chamber temperature setup page.
+  stop confirm, stopping, print finished, filament/move errors, filament
+  load/tools and pause prompt, fan/light, homing, chamber tip, shared chamber
+  temperature setup, the full Settings/System set (Settings with Chamber/3D-box
+  display entry, About, Language, Theme selection, Calibration + progress/save,
+  and Wi-Fi list/dialog/keyboard/status pages), plus the legacy Wi-Fi/IP popup.
 - **Themed popups**: Klipper/Moonraker message and macro-prompt overlays use
   the active theme palette with severity-colored borders, headers and body
   tints (info/warning/error). Short auto-dismissing messages (up to 6 wrapped
@@ -444,4 +447,4 @@ operate/fine-tune page, filament tools and load/unload pages, stopping and
 print-finished pages, print page scrolling messages, Moonraker/Demon prompt
 overlays, live Klipper/Moonraker messages, dark special pages, preset keypad,
 and auto-detected fan/light controls.
-317 unit tests. See `PLAN.md` for remaining milestones.
+345 unit tests. See `PLAN.md` for remaining milestones.

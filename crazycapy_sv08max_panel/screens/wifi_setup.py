@@ -43,6 +43,16 @@ _HIGHLIGHT = 1983
 _NORMAL = 65535
 
 
+def _request_wifi_connect(
+    ctx: ScreenContext, ssid: str, password: str
+) -> bool:
+    starter = getattr(ctx, "start_wifi_connect", None)
+    if starter is None:
+        return False
+    starter(ssid, password)
+    return True
+
+
 @dataclass
 class NetworkUi:
     selected: WifiNetwork | None = None
@@ -287,6 +297,8 @@ class WifiListScreen(BaseScreen):
 
     def _connect(self, ssid: str, password: str, ctx: ScreenContext) -> None:
         ctx.show_page(Page.WIFI_CONNECTING)
+        if _request_wifi_connect(ctx, ssid, password):
+            return
         ok, _ = wifi_connect(ssid, password)
         if ok:
             self._loaded = False
@@ -313,7 +325,7 @@ class WifiDialogScreen(BaseScreen):
         if self.ui.dialog_mode == "info":
             self.writer.text("b2", "Setup")
             self.writer.text("b1", "Back")
-            self.writer.lines("t0", _network_info_lines())
+            self.writer.lines("t0", network_info_lines())
             return
         self.writer.text("b1", "Forget")
         self.writer.text("b2", "Cancel")
@@ -350,9 +362,15 @@ class WifiDialogScreen(BaseScreen):
 class WifiScanningScreen(BaseScreen):
     page = Page.WIFI_SCANNING
 
+    def __init__(self, panel: Panel | None = None) -> None:
+        pass
+
 
 class WifiConnectingScreen(BaseScreen):
     page = Page.WIFI_CONNECTING
+
+    def __init__(self, panel: Panel | None = None) -> None:
+        pass
 
 
 class WifiKeyboardScreen(BaseScreen):
@@ -392,6 +410,8 @@ class WifiKeyboardScreen(BaseScreen):
             ctx.show_page(Page.WIFI_LIST)
             return True
         ctx.show_page(Page.WIFI_CONNECTING)
+        if _request_wifi_connect(ctx, selected.ssid, value):
+            return True
         ok, _ = wifi_connect(selected.ssid, value)
         if ok:
             self.ui.selected = None
@@ -404,12 +424,18 @@ class WifiKeyboardScreen(BaseScreen):
 class WifiSucceedScreen(BaseScreen):
     page = Page.WIFI_SUCCEED
 
-    def __init__(self, ui: NetworkUi) -> None:
+    def __init__(
+        self,
+        panel: Panel | None = None,
+        ui: NetworkUi | None = None,
+        display_page: int | None = None,
+    ) -> None:
         self.ui = ui
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == WifiSucceedWidget.OK:
-            self.ui.selected = None
+            if self.ui is not None:
+                self.ui.selected = None
             ctx.show_page(Page.WIFI_LIST)
             return True
         return False
@@ -418,6 +444,13 @@ class WifiSucceedScreen(BaseScreen):
 class WifiFailedScreen(BaseScreen):
     page = Page.WIFI_FAILED
 
+    def __init__(
+        self,
+        panel: Panel | None = None,
+        display_page: int | None = None,
+    ) -> None:
+        pass
+
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == WifiFailedWidget.OK:
             ctx.show_page(Page.WIFI_LIST)
@@ -425,7 +458,7 @@ class WifiFailedScreen(BaseScreen):
         return False
 
 
-def _network_info_lines() -> list[str]:
+def network_info_lines() -> list[str]:
     eth_ip = interface_ipv4("eth0")
     eth_link = ethernet_link("eth0")
     lines: list[str] = []

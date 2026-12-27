@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from ....compat.sv08max.pages import Page
+from ....panel.protocol import TouchEvent
 from ....panel.serial import Panel
 from ....screens.base import ScreenContext
 from ....ui.draw import fill, filled_circle, line, text_font
@@ -130,6 +131,13 @@ def nav_index(action: str) -> int | None:
     return None
 
 
+def hit_nav(x: int, y: int) -> Optional[str]:
+    for left, top, width, height, action in nav_hotspots():
+        if left <= x < left + width and top <= y < top + height:
+            return action
+    return None
+
+
 def activate_nav(action: str, ctx: ScreenContext) -> bool:
     page = NAV_PAGES.get(action)
     if page is None:
@@ -158,3 +166,37 @@ def draw_sidebar(
 ) -> None:
     for index, (_label, action, _icon) in enumerate(NAV_BUTTONS):
         draw_nav_button(panel, index, active_action, action == pressed_action)
+
+
+class SidebarController:
+    def __init__(self, panel: Panel, active_action: str) -> None:
+        self.panel = panel
+        self.active_action = active_action
+        self.pressed: Optional[str] = None
+
+    def reset(self) -> None:
+        self.pressed = None
+
+    def draw(self) -> None:
+        draw_sidebar(self.panel, self.active_action)
+
+    def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
+        if not event.pressed:
+            if self.pressed is None:
+                return False
+            redraw_nav_button(
+                self.panel, self.pressed, self.active_action, False
+            )
+            self.pressed = None
+            return True
+        action = hit_nav(event.x, event.y)
+        if action is None:
+            return False
+        if self.pressed is not None:
+            redraw_nav_button(
+                self.panel, self.pressed, self.active_action, False
+            )
+        self.pressed = action
+        redraw_nav_button(self.panel, action, self.active_action, True)
+        activate_nav(action, ctx)
+        return True

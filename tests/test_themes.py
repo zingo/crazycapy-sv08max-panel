@@ -16,6 +16,12 @@ from crazycapy_sv08max_panel.themes.dark.chamber_tip import (
     ChamberTipScreen as DarkChamberTipScreen,
 )
 from crazycapy_sv08max_panel.themes.dark.fan import FanScreen as DarkFanScreen
+from crazycapy_sv08max_panel.themes.dark.filament import (
+    FilamentScreen as DarkFilamentScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.filament import (
+    FilamentToolsScreen as DarkFilamentToolsScreen,
+)
 from crazycapy_sv08max_panel.themes.dark.filament_error import (
     FilamentErrorScreen as DarkFilamentErrorScreen,
 )
@@ -36,6 +42,9 @@ from crazycapy_sv08max_panel.themes.dark.move_error import (
 from crazycapy_sv08max_panel.themes.dark.operate import (
     OperateScreen as DarkOperateScreen,
 )
+from crazycapy_sv08max_panel.themes.dark.pause_tip import (
+    PauseTipScreen as DarkPauseTipScreen,
+)
 from crazycapy_sv08max_panel.themes.dark.printing import (
     PrintingScreen as DarkPrintingScreen,
 )
@@ -47,6 +56,12 @@ from crazycapy_sv08max_panel.themes.dark.stopping import (
 )
 from crazycapy_sv08max_panel.themes.dark.temp_setup import (
     TempSetupScreen as DarkTempSetupScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.theme_select import (
+    ThemeSelectScreen as DarkThemeSelectScreen,
+)
+from crazycapy_sv08max_panel.themes.dark.wifi import (
+    WifiScreen as DarkWifiScreen,
 )
 
 
@@ -82,11 +97,16 @@ class ThemeTests(unittest.TestCase):
             ("stop_confirm", "StopConfirmScreen", DarkStopConfirmScreen),
             ("stopping", "StoppingScreen", DarkStoppingScreen),
             ("finish", "FinishScreen", DarkFinishScreen),
+            ("filament", "FilamentScreen", DarkFilamentScreen),
+            ("filament", "FilamentToolsScreen", DarkFilamentToolsScreen),
             ("filament_error", "FilamentErrorScreen", DarkFilamentErrorScreen),
             ("move_error", "MoveErrorScreen", DarkMoveErrorScreen),
             ("homing", "HomingScreen", DarkHomingScreen),
             ("chamber_tip", "ChamberTipScreen", DarkChamberTipScreen),
+            ("pause_tip", "PauseTipScreen", DarkPauseTipScreen),
             ("temp_setup", "TempSetupScreen", DarkTempSetupScreen),
+            ("theme_select", "ThemeSelectScreen", DarkThemeSelectScreen),
+            ("wifi", "WifiScreen", DarkWifiScreen),
         ):
             self.assertIs(
                 load_screen_class(module, name, "dark", fallbacks), cls
@@ -103,17 +123,6 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(
             fallbacks,
             {"MainScreen": 'no "missing" version'},
-        )
-        fallbacks.clear()
-        self.assertIs(
-            load_screen_class("wifi", "WifiScreen", "dark", fallbacks),
-            __import__(
-                "crazycapy_sv08max_panel.screens.wifi",
-                fromlist=["WifiScreen"],
-            ).WifiScreen,
-        )
-        self.assertEqual(
-            fallbacks, {"WifiScreen": 'no "dark" version'}
         )
 
     def test_dark_overlay_style_is_loaded(self):

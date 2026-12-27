@@ -66,6 +66,7 @@ class PrinterState:
     hostname: str = ""
     printer_name: str = ""
     ui_theme: str = ""
+    language: str = "en"
     component_versions: Dict[str, str] = field(default_factory=dict)
     prompt: Prompt = field(default_factory=Prompt)
     messages: MessageCenter = field(default_factory=MessageCenter)
