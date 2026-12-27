@@ -395,7 +395,7 @@ class DarkSpecialScreenTests(unittest.TestCase):
             "SET_LED LED=Printer_Lights WHITE=1 SYNC=0 TRANSMIT=1",
         )
         self.ctx = FakeContext()
-        self.assertTrue(_tap(screen, dark_fan._BACK_RECT, self.ctx))
+        self.assertTrue(_tap(screen, dark_fan.BACK_RECT, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.MAIN])
         self.ctx = FakeContext()
         self.assertTrue(

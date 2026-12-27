@@ -11,13 +11,12 @@ from ...panel.serial import Panel
 from ...screens.base import ScreenContext
 from ...screens.fan import FanScreen as StockFanScreen
 from ...screens.fan import fan_label
-from ...ui.draw import fill, text_font
+from ...ui.draw import BACK_RECT, fill, text_font
 from .common.style import (
     ACCENT,
     BG,
     BORDER,
     BUTTON_ACTIVE,
-    BUTTON_BG,
     MUTED,
     PANEL,
     PANEL_DARK,
@@ -26,11 +25,11 @@ from .common.style import (
     CachedText,
     DeltaBars,
     contains,
+    draw_back_button,
     draw_button,
     outline,
 )
 
-_BACK_RECT = (8, 10, 70, 28)
 _TITLE_RECT = (88, 15, 220, 18)
 _LIGHT_RECT = (270, 12, 132, 28)
 _ROW_X = 8
@@ -95,14 +94,8 @@ class FanScreen(StockFanScreen):
         fill(self.panel, 8, 8, 464, 38, PANEL)
         outline(self.panel, 8, 8, 464, 38, BORDER)
         fill(self.panel, 8, 46, 464, 2, ACCENT)
-        draw_button(
-            self.panel,
-            _BACK_RECT,
-            "BACK",
-            BUTTON_ACTIVE if self._pressed == "back" else BUTTON_BG,
-            ACCENT if self._pressed == "back" else BORDER,
-            TEXT,
-            pressed=self._pressed == "back",
+        draw_back_button(
+            self.panel, BACK_RECT, pressed=self._pressed == "back"
         )
         text_font(
             self.panel, *_TITLE_RECT, "FANS / LIGHT", ACCENT, PANEL, 2, 0
@@ -242,12 +235,7 @@ class FanScreen(StockFanScreen):
         if action == "light":
             self._draw_light_button(pressed)
         elif action == "back":
-            draw_button(
-                self.panel,
-                _BACK_RECT,
-                "BACK",
-                pressed=pressed,
-            )
+            draw_back_button(self.panel, BACK_RECT, pressed=pressed)
 
     def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
         if not event.valid():
@@ -272,7 +260,7 @@ class FanScreen(StockFanScreen):
             return False
         for rect, action in (
             (_LIGHT_RECT, "light"),
-            (_BACK_RECT, "back"),
+            (BACK_RECT, "back"),
         ):
             if contains(rect, event.x, event.y):
                 if self._pressed is not None:

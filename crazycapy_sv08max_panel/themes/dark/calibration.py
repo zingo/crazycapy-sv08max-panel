@@ -10,7 +10,7 @@ from ...panel.protocol import TouchEvent, visibility
 from ...panel.serial import Panel
 from ...screens.base import ScreenContext
 from ...screens.calibration import CalibrationScreen as StockCalibrationScreen
-from ...ui.draw import fill, text_font
+from ...ui.draw import SIDEBAR_BACK_RECT, fill, text_font
 from .common.nav import SidebarController
 from .common.style import (
     ACCENT,
@@ -25,11 +25,11 @@ from .common.style import (
     TEXT,
     WARNING,
     contains,
+    draw_back_button,
     draw_button,
     outline,
 )
 
-_BACK_RECT = (64, 8, 66, 26)
 _TITLE_RECT = (138, 12, 320, 18)
 _ROW_X = 64
 _ROW_W = 408
@@ -113,7 +113,7 @@ class CalibrationScreen(StockCalibrationScreen):
         self.panel.send(visibility("t0", 0))
         fill(self.panel, 0, 0, SCREEN_W, SCREEN_H, BG)
         self._sidebar.draw()
-        draw_button(self.panel, _BACK_RECT, "BACK", BUTTON_BG, BORDER, TEXT)
+        draw_back_button(self.panel, SIDEBAR_BACK_RECT)
         text_font(self.panel, *_TITLE_RECT, "CALIBRATION", ACCENT, BG, 2, 0)
         fill(self.panel, 64, 36, 408, 1, BORDER)
         for action, label, _widget, warning in _ROWS:
@@ -140,10 +140,7 @@ class CalibrationScreen(StockCalibrationScreen):
 
     def _redraw_action(self, action: str, pressed: bool) -> None:
         if action == "back":
-            draw_button(
-                self.panel, _BACK_RECT, "BACK", BUTTON_BG, BORDER, TEXT,
-                pressed=pressed,
-            )
+            draw_back_button(self.panel, SIDEBAR_BACK_RECT, pressed=pressed)
             return
         if action == "save":
             save_ready = bool(self.completed)
@@ -187,7 +184,7 @@ class CalibrationScreen(StockCalibrationScreen):
                 self._redraw_action(pressed_action, False)
             return False
         action: Optional[str] = None
-        if contains(_BACK_RECT, event.x, event.y):
+        if contains(SIDEBAR_BACK_RECT, event.x, event.y):
             action = "back"
         elif contains(_SAVE_RECT, event.x, event.y):
             action = "save"

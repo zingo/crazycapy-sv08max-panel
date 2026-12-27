@@ -12,24 +12,22 @@ from ...panel.serial import Panel
 from ...screens.about import AboutScreen as StockAboutScreen
 from ...screens.about import short_version
 from ...screens.base import ScreenContext
-from ...ui.draw import fill, text_font
+from ...ui.draw import SIDEBAR_BACK_RECT, fill, text_font
 from .common.nav import SidebarController
 from .common.style import (
     ACCENT,
     BG,
     BORDER,
-    BUTTON_BG,
     MUTED,
     PANEL,
     SCREEN_H,
     SCREEN_W,
     TEXT,
     contains,
-    draw_button,
+    draw_back_button,
     outline,
 )
 
-_BACK_RECT = (64, 8, 66, 26)
 _TITLE_RECT = (138, 12, 320, 18)
 _ROW_X = 64
 _ROW_W = 408
@@ -86,7 +84,7 @@ class AboutScreen(StockAboutScreen):
         self.panel.send(visibility("t0", 0))
         fill(self.panel, 0, 0, SCREEN_W, SCREEN_H, BG)
         self._sidebar.draw()
-        draw_button(self.panel, _BACK_RECT, "BACK", BUTTON_BG, BORDER, TEXT)
+        draw_back_button(self.panel, SIDEBAR_BACK_RECT)
         text_font(self.panel, *_TITLE_RECT, "ABOUT", ACCENT, BG, 2, 0)
         fill(self.panel, 64, 36, 408, 1, BORDER)
         for index, (label, value) in enumerate(self._rows()):
@@ -131,10 +129,7 @@ class AboutScreen(StockAboutScreen):
 
     def _redraw_action(self, action: str, pressed: bool) -> None:
         if action == "back":
-            draw_button(
-                self.panel, _BACK_RECT, "BACK", BUTTON_BG, BORDER, TEXT,
-                pressed=pressed,
-            )
+            draw_back_button(self.panel, SIDEBAR_BACK_RECT, pressed=pressed)
 
     def _activate(self, action: str, ctx: ScreenContext) -> None:
         if action == "back":
@@ -162,7 +157,7 @@ class AboutScreen(StockAboutScreen):
         action = next(
             (
                 candidate
-                for rect, candidate in ((_BACK_RECT, "back"),)
+                for rect, candidate in ((SIDEBAR_BACK_RECT, "back"),)
                 if contains(rect, event.x, event.y)
             ),
             None,

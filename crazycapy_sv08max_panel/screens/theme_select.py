@@ -11,10 +11,9 @@ from ..panel.protocol import TouchEvent, visibility
 from ..panel.serial import Panel
 from ..theme import rgb565
 from ..themes import available_themes, normalize_theme
-from ..ui.draw import fill, text_font
+from ..ui.draw import BACK_RECT, draw_back_button, fill, text_font
 from .base import BaseScreen, ScreenContext
 
-_BACK_RECT = (8, 10, 70, 28)
 _TITLE_RECT = (88, 15, 150, 18)
 _CURRENT_RECT = (250, 18, 222, 14)
 _ROW_X = 8
@@ -95,7 +94,7 @@ class ThemeSelectScreen(BaseScreen):
             if _contains(rect, event.x, event.y):
                 ctx.set_theme(theme)
                 return True
-        if _contains(_BACK_RECT, event.x, event.y):
+        if _contains(BACK_RECT, event.x, event.y):
             ctx.return_page()
             return True
         if len(self._themes) > _MAX_ROWS:
@@ -182,7 +181,13 @@ class ThemeSelectScreen(BaseScreen):
         page_count = self._page_count()
         self._page = max(0, min(self._page, page_count - 1))
         fill(self.panel, 0, 0, 480, 272, p.bg)
-        self._draw_button(_BACK_RECT, "BACK", font=1, height=12)
+        draw_back_button(
+            self.panel,
+            BACK_RECT,
+            button=p.button,
+            border=p.border,
+            color=p.text,
+        )
         text_font(self.panel, *_TITLE_RECT, "THEME", p.accent, p.bg, 2, 0)
         text_font(
             self.panel,

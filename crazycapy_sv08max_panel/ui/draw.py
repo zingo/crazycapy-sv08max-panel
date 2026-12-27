@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from typing import List
+from typing import List, Tuple
 
 from ..panel.protocol import raw
 from ..panel.serial import Panel
+
+BACK_RECT = (8, 10, 70, 28)
+SIDEBAR_BACK_RECT = (64, 8, 66, 26)
 
 _EMOJI = {
     "✅": "OK",
@@ -72,6 +75,36 @@ def text(
     color: int, bg: int
 ) -> None:
     text_font(panel, x, y, w, h, value, color, bg, 2, 0)
+
+
+def draw_back_button(
+    panel: Panel,
+    rect: Tuple[int, int, int, int] = BACK_RECT,
+    *,
+    button: int,
+    border: int,
+    color: int,
+    font: int = 1,
+    height: int = 12,
+) -> None:
+    x, y, w, h = rect
+    fill(panel, x, y, w, h, button)
+    fill(panel, x, y, w, 1, border)
+    fill(panel, x, y + h - 1, w, 1, border)
+    fill(panel, x, y, 1, h, border)
+    fill(panel, x + w - 1, y, 1, h, border)
+    text_font(
+        panel,
+        x + 2,
+        y + (h - height) // 2,
+        w - 4,
+        height,
+        "BACK",
+        color,
+        button,
+        font,
+        1,
+    )
 
 
 def wrap_lines(value: str, width: int = 54) -> List[str]:

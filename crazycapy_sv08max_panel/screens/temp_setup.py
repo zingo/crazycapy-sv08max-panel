@@ -14,7 +14,7 @@ from ..moonraker.state import PrinterState
 from ..panel.protocol import TouchEvent, visibility
 from ..panel.serial import Panel
 from ..theme import CHAMBER_RANGE, heat_color, rgb565
-from ..ui.draw import fill, text_font
+from ..ui.draw import BACK_RECT, draw_back_button, fill, text_font
 from .base import BaseScreen, ScreenContext
 
 
@@ -57,7 +57,6 @@ _MAX_ROWS = 6
 _AUTO_RECT = (12, 228, 96, 34)
 _PREV_RECT = (116, 228, 64, 34)
 _NEXT_RECT = (188, 228, 64, 34)
-_BACK_RECT = (8, 10, 70, 28)
 _TITLE_X = 88
 _TITLE_WIDTH = 204
 _BADGE_CENTER_X = _ROW_X + _ROW_W - 24
@@ -249,27 +248,15 @@ class TempSetupScreen(BaseScreen):
                 1,
                 1,
             )
-        self._draw_back_button()
-        self._buttons.append((_BACK_RECT, "back"))
-        self._drawn = True
-
-    def _draw_back_button(self) -> None:
-        p = self.palette
-        x, y, w, h = _BACK_RECT
-        fill(self.panel, x, y, w, h, p.button)
-        _outline(self.panel, x, y, w, h, p.border)
-        text_font(
+        draw_back_button(
             self.panel,
-            x + 2,
-            y + (h - 12) // 2,
-            w - 4,
-            12,
-            "BACK",
-            p.text,
-            p.button,
-            1,
-            1,
+            BACK_RECT,
+            button=p.button,
+            border=p.border,
+            color=p.text,
         )
+        self._buttons.append((BACK_RECT, "back"))
+        self._drawn = True
 
     def _draw_option(
         self,
