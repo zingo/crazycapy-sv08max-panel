@@ -15,10 +15,12 @@ if [[ ${EUID} -ne 0 ]]; then
 fi
 
 restore_target() {
-  if systemctl is-active --quiet "$PANEL_SERVICE"; then
+  if systemctl is-enabled --quiet "$PANEL_SERVICE" 2>/dev/null; then
     printf '%s\n' "$PANEL_SERVICE"
-  elif systemctl is-active --quiet "$STOCK_SERVICE"; then
+  elif systemctl is-enabled --quiet "$STOCK_SERVICE" 2>/dev/null; then
     printf '%s\n' "$STOCK_SERVICE"
+  elif systemctl is-active --quiet "$PANEL_SERVICE"; then
+    printf '%s\n' "$PANEL_SERVICE"
   else
     printf '%s\n' "$STOCK_SERVICE"
   fi

@@ -148,7 +148,7 @@ tools/deploy.sh
 # on the printer: create venv/config
 cd /home/sovol/crazycapy-sv08max-panel && ./install.sh
 
-# on the printer: test the new app, auto-restore stock on exit/Ctrl+C
+# on the printer: test the new app, auto-restore boot-enabled UI on exit/Ctrl+C
 sudo tools/test-panel.sh
 sudo env START_PAGE=22 tools/test-panel.sh       # direct page test
 sudo env FAKE_PRINT=1 tools/test-panel.sh        # fake printing UI
@@ -163,7 +163,7 @@ mypy crazycapy_sv08max_panel
 python3 tools/tft-page-html.py /path/to/printer.tft 10 -o page10.html
 python3 tools/tft-page-html.py /path/to/printer.tft --all -o ../tft-pages
 
-# probe a stock page for object names/attributes, then restore stock
+# probe a stock page for object names/attributes, then restore boot-enabled UI
 sudo tools/probe-page.sh 10
 sudo tools/probe-page.sh 67 --prefix t --prefix b --max-index 10
 # ONLY on a safe page: fake-click component IDs and capture 0x65 responses
@@ -201,7 +201,7 @@ Implemented:
 - `create-theme` — `skills/create-theme/SKILL.md`: adding theme overrides,
   screen contracts, canvas hints, fallbacks, config persistence, and tests.
 - `deploy-and-test` — `skills/deploy-and-test/SKILL.md`: rsync/tar deploy,
-  safe `test-panel.sh` run with stock-UI restore, remote/automated test, logs,
+  safe `test-panel.sh` run with boot-UI restore, remote/automated test, logs,
   and known Python 3.9/Moonraker pitfalls.
 
 Planned candidates:
