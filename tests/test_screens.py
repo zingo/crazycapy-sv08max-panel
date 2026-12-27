@@ -686,6 +686,9 @@ class ScreenTests(unittest.TestCase):
         self.assertTrue(screen.handle_touch(TouchEvent(324, 204, True), ctx))
         self.assertEqual(ctx.gcode[-1], "M106 S255")
         ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(40, 24, True), ctx))
+        self.assertEqual(ctx.pages, [Page.MAIN])
+        ctx = FakeContext()
         screen.handle_component(0, ctx)
         self.assertEqual(ctx.pages, [Page.MAIN])
         self.assertTrue(screen.handle_component(3, ctx))
@@ -1234,6 +1237,7 @@ class ScreenTests(unittest.TestCase):
         self.assertTrue(screen.handle_touch(TouchEvent(100, 80, True), self.ctx))
         self.assertEqual(self.ctx.theme, "stock")
         self.assertFalse(screen.handle_touch(TouchEvent(100, 80, False), self.ctx))
+        self.ctx.return_target = Page.SYSTEM
         self.assertTrue(screen.handle_touch(TouchEvent(40, 24, True), self.ctx))
         self.assertEqual(self.ctx.pages, [Page.SYSTEM])
 

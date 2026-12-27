@@ -96,7 +96,7 @@ class ThemeSelectScreen(BaseScreen):
                 ctx.set_theme(theme)
                 return True
         if _contains(_BACK_RECT, event.x, event.y):
-            ctx.show_page(Page.SYSTEM)
+            ctx.return_page()
             return True
         if len(self._themes) > _MAX_ROWS:
             if _contains(_PREV_RECT, event.x, event.y) and self._page > 0:

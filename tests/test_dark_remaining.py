@@ -42,12 +42,13 @@ class FakeContext:
         self.pages: list[Page] = []
         self.gcode: list[str] = []
         self.themes: list[str] = []
+        self.return_target = Page.MAIN
 
     def show_page(self, page: Page) -> None:
         self.pages.append(page)
 
     def return_page(self) -> None:
-        self.pages.append(Page.MAIN)
+        self.pages.append(self.return_target)
 
     def run_gcode(self, script: str) -> None:
         self.gcode.append(script)
@@ -241,6 +242,7 @@ class DarkThemeSelectTests(unittest.TestCase):
         self.assertTrue(_tap(screen, 100, 80, ctx))
         self.assertEqual(ctx.themes, ["stock"])
         ctx = FakeContext()
+        ctx.return_target = Page.SYSTEM
         self.assertTrue(_tap(screen, 40, 24, ctx))
         self.assertEqual(ctx.pages, [Page.SYSTEM])
 

@@ -30,7 +30,7 @@ from .common.style import (
     outline,
 )
 
-_BACK_RECT = (10, 6, 86, 28)
+_BACK_RECT = (8, 10, 70, 28)
 _PAUSE_RECT = (318, 6, 73, 28)
 _STOP_RECT = (395, 6, 73, 28)
 _SPEED_CARD = (10, 42, 360, 70)
