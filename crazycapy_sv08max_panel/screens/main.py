@@ -19,7 +19,8 @@ from ..config import UiConfig
 from ..moonraker.state import Heater, PrinterState, clamp_temperature
 from ..panel.protocol import TouchEvent, add
 from ..panel.serial import Panel
-from ..theme import OFF, heat_color, target_color
+from ..theme import OFF, heat_color, rgb565, target_color
+from ..ui.draw import fill
 from .base import ScreenContext
 from .keypad import open_chamber_action, open_temperature_keypad
 from .press import LongPress
@@ -39,6 +40,17 @@ _TEMP_CONTROLS: Dict[int, TempControl] = {
     MainWidget.CHAMBER_TEMP: TempControl("chamber_temp", "chamber", "Chamber"),
 }
 
+_BAR_X = 414
+_BAR_W = 56
+_BAR_H = 1
+_BAR_Y = {"extruder": 107, "bed": 162, "chamber": 217}
+_BAR_TRACK = rgb565(82, 81, 90)
+_BAR_COLORS = {
+    "extruder": rgb565(255, 150, 70),
+    "bed": rgb565(80, 210, 255),
+    "chamber": rgb565(150, 240, 130),
+}
+
 
 class MainScreen:
     page = Page.MAIN
@@ -56,6 +68,7 @@ class MainScreen:
         self.display_page = Page.MAIN.value
         self.writer = TftWriter(panel)
         self._graph: Dict[int, int] = {}
+        self._power_bars: Dict[str, tuple[int, int]] = {}
         self._chamber_press = LongPress(
             self._long_chamber, self._short_chamber
         )
@@ -63,6 +76,7 @@ class MainScreen:
     def reset(self) -> None:
         self.writer.reset()
         self._graph.clear()
+        self._power_bars.clear()
         self._chamber_press.cancel()
 
     def _long_chamber(self, ctx: ScreenContext) -> None:
@@ -133,12 +147,15 @@ class MainScreen:
 
     def update(self) -> None:
         state = self.state
+        revision = self.writer.revision
         self._set_heater(NOZZLE_TEMP, NOZZLE_TARGET, state.extruder)
         self._set_heater(BED_TEMP, BED_TARGET, state.bed)
 
         mode, names = state.chamber_display_mode()
+        chamber_power = 0.0
         if mode == "heater" and state.chamber is not None:
             self._set_heater(CHAMBER_TEMP, CHAMBER_TARGET, state.chamber)
+            chamber_power = state.chamber.power
         elif mode == "sensors" and names:
             self._set_sensors(CHAMBER_TEMP, CHAMBER_TARGET, names)
         else:
@@ -146,6 +163,15 @@ class MainScreen:
             self.writer.text(CHAMBER_TARGET, "X")
             self.writer.color(CHAMBER_TEMP, OFF)
             self.writer.color(CHAMBER_TARGET, OFF)
+
+        bars = {
+            "extruder": state.extruder.power,
+            "bed": state.bed.power,
+            "chamber": chamber_power,
+        }
+        self._sync_power_bars(
+            bars, force=self.writer.revision != revision
+        )
 
         for channel, temperature in (
             (0, state.extruder.temperature),
@@ -170,6 +196,24 @@ class MainScreen:
                 self.writer.text(obj, str(_round(value)))
                 self.writer.color(obj, heat_color(value, temp_range))
 
+    def _sync_power_bars(
+        self, powers: Dict[str, float], force: bool = False
+    ) -> None:
+        for key in ("extruder", "bed", "chamber"):
+            width = int(round(_BAR_W * max(0.0, min(1.0, powers[key]))))
+            color = _BAR_COLORS[key]
+            state = (width, color)
+            old = self._power_bars.get(key)
+            if not force and old == state:
+                continue
+            self._power_bars[key] = state
+            if old is None and width == 0 and not force:
+                continue
+            y = _BAR_Y[key]
+            fill(self.panel, _BAR_X, y, _BAR_W, _BAR_H, _BAR_TRACK)
+            if width:
+                fill(self.panel, _BAR_X, y, width, _BAR_H, color)
+
     def _set_heater(
         self,
         temp_obj: str,
@@ -177,12 +221,7 @@ class MainScreen:
         heater: Heater,
     ) -> None:
         self.writer.text(temp_obj, f"{_round(heater.temperature)}/")
-        if heater.target > 0:
-            power = int(round(max(0.0, min(1.0, heater.power)) * 100))
-            target_text = f"{_round(heater.target)} {power}%"
-        else:
-            target_text = str(_round(heater.target))
-        self.writer.text(target_obj, target_text)
+        self.writer.text(target_obj, str(_round(heater.target)))
         self.writer.color(
             target_obj, target_color(heater.temperature, heater.target)
         )

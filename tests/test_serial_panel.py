@@ -65,6 +65,8 @@ class PanelSerialTests(unittest.TestCase):
         )
         self.assertIn(b"page 1" + TERM, splash)
         self.assertIn(b"vis t0,0" + TERM, splash)
+        self.assertIn(b"sendxy=1" + TERM, splash)
+        self.assertNotIn(b"sendxy=0" + TERM, splash)
         self.assertIn(b'"Crazy Capy SV08Max Panel"', splash)
         self.assertIn(b'"Starting..."', splash)
         self.assertIn(

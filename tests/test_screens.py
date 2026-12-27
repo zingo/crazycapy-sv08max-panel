@@ -151,6 +151,35 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(b"add s0.id,0,", sent)
         self.assertIn(b"add s0.id,1,", sent)
 
+    def test_stock_main_target_has_no_power_wrap(self):
+        state = PrinterState()
+        state.has_chamber_heater = True
+        state.extruder = Heater(218.4, 220.0, 0.62)
+        state.bed = Heater(59.8, 60.0, 0.34)
+        state.chamber = Heater(34.2, 40.0, 0.18)
+        screen = MainScreen(self.panel, state, UiConfig())
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'extruder_temp.txt="218/"', sent)
+        self.assertIn(b'extru_target.txt="220"', sent)
+        self.assertIn(b'hot_bed_temp.txt="60/"', sent)
+        self.assertIn(b'bed_target.txt="60"', sent)
+        self.assertIn(b'chamber_temp.txt="34/"', sent)
+        self.assertIn(b'chamber_target.txt="40"', sent)
+        self.assertNotIn(b'62%', sent)
+        self.assertNotIn(b'34%', sent)
+        self.assertNotIn(b'18%', sent)
+        self.assertIn(b'fill 414,107,35,1,', sent)
+        self.assertIn(b'fill 414,162,19,1,', sent)
+        self.assertIn(b'fill 414,217,10,1,', sent)
+
+        self.panel.sent.clear()
+        state.extruder = Heater(218.4, 220.0, 0.25)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b'fill 414,107,14,1,', sent)
+        self.assertNotIn(b'extruder_temp.txt=', sent)
+
     def test_main_chamber_without_heater_opens_popup(self):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
         self.assertTrue(screen.handle_component(MainWidget.CHAMBER_TEMP, self.ctx))

@@ -18,6 +18,7 @@ class TftWriter:
         self._fonts: Dict[str, int] = {}
         self._pictures: Dict[str, int] = {}
         self._pictures2: Dict[str, int] = {}
+        self.revision = 0
 
     def reset(self) -> None:
         self._text.clear()
@@ -33,6 +34,7 @@ class TftWriter:
             return
         if self.panel.send(text(obj, value)):
             self._text[obj] = value
+            self.revision += 1
 
     def lines(self, obj: str, lines: Iterable[str]) -> None:
         values = list(lines)
@@ -41,39 +43,46 @@ class TftWriter:
             return
         if self.panel.send(text_lines(obj, values)):
             self._text[obj] = cached
+            self.revision += 1
 
     def value(self, obj: str, value: int) -> None:
         if self._values.get(obj) == value:
             return
         if self.panel.send(number(obj, value)):
             self._values[obj] = value
+            self.revision += 1
 
     def color(self, obj: str, value: int) -> None:
         if self._colors.get(obj) == value:
             return
         if self.panel.send(color(obj, value)):
             self._colors[obj] = value
+            self.revision += 1
 
     def alpha(self, obj: str, value: int) -> None:
         if self._alphas.get(obj) == value:
             return
         if self.panel.send(alpha(obj, value)):
             self._alphas[obj] = value
+            self.revision += 1
 
     def font(self, obj: str, value: int) -> None:
         if self._fonts.get(obj) == value:
             return
         if self.panel.send(font(obj, value)):
             self._fonts[obj] = value
+            self.revision += 1
 
     def picture(self, obj: str, value: int) -> None:
         if self._pictures.get(obj) == value:
             return
         if self.panel.send(picture(obj, value)):
             self._pictures[obj] = value
+            self.revision += 1
 
     def picture2(self, obj: str, value: int) -> None:
         if self._pictures2.get(obj) == value:
             return
         if self.panel.send(raw(f"{obj}.picc2={value}")):
             self._pictures2[obj] = value
+            self.revision += 1
