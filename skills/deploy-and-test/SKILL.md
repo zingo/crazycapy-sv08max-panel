@@ -26,7 +26,11 @@ REMOTE="$PRINTER" DEST=/home/sovol/crazycapy-sv08max-panel_dev tools/deploy.sh
 
 `tools/deploy.sh` uses rsync when available on both ends and falls back to tar
 over ssh. It excludes `.git/`, `venv/`, `__pycache__/`, `*.pyc`, and
-`crazycapy-sv08max-panel.toml` so the printer config is not overwritten.
+`crazycapy-sv08max-panel.toml` so the printer config is not overwritten. It
+also refuses to deploy into a destination containing `.git`, so it cannot
+pollute the installed checkout and block Mainsail/Moonraker updates. Never
+override `DEST` to `/home/sovol/crazycapy-sv08max-panel`; update installed
+copies with Update Manager or `git pull` + service restart.
 
 On the printer, once:
 

@@ -92,6 +92,11 @@ driven through Moonraker. It replaces the original Sovol `makerbase-client` /
   update a PR. Only an explicit "push", "upload", or "update the PR" authorizes
   GitHub changes. Keep changes local, report them, and wait for approval.
 - Do not redistribute the vendor TFT (`众创klipper.tft`).
+- Never rsync/manual-deploy a working tree into the installed git checkout
+  (`/home/sovol/crazycapy-sv08max-panel`): untracked files there block Moonraker
+  Update Manager `git pull` for users. Use `tools/deploy.sh` (`_dev` only) for
+  development and Update Manager / `git pull` + service restart for the
+  installed copy. `tools/deploy.sh` refuses destinations containing `.git`.
 - Never use `shell=True` or build shell strings from file names/UI input.
 - Confirm destructive actions (cancel print, reboot, update, flash).
 - Do not auto-hide Klipper `shutdown`/`error`/MCU faults.

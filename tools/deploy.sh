@@ -19,6 +19,13 @@ EXCLUDES=(
   --exclude='build/'
 )
 
+if ssh "$REMOTE" "test -d '$DEST/.git'"; then
+  echo "Refusing to deploy into a git checkout: $DEST" >&2
+  echo "Update installed checkouts with Mainsail/Moonraker Update Manager or git pull." >&2
+  echo "Use tools/deploy.sh only for a non-git development copy such as _dev." >&2
+  exit 1
+fi
+
 echo "Copying $REPO_ROOT -> $REMOTE:$DEST"
 ssh "$REMOTE" "mkdir -p '$DEST'"
 

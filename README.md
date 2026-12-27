@@ -216,6 +216,21 @@ Add `crazycapy-sv08max-panel` to `/home/sovol/printer_data/moonraker.asvc` if
 needed, then restart Moonraker. For stable releases, use semantic tags with
 `channel: stable` or `beta`.
 
+If an update fails with
+`error: The following untracked working tree files would be overwritten by merge`,
+something copied files into the installed git checkout outside git (for example
+a manual rsync of a development tree). Check what is there and remove only the
+conflicting untracked files, then retry the update in Mainsail:
+
+```bash
+cd /home/sovol/crazycapy-sv08max-panel
+git status --short
+```
+
+Do not remove `crazycapy-sv08max-panel.toml` or `venv/` (they are ignored
+local runtime files). To avoid this entirely, never deploy over the installed
+checkout — use a separate `_dev` copy for manual development deploys.
+
 ### Development deploy from PC
 
 ```bash
@@ -223,7 +238,9 @@ tools/deploy.sh
 ```
 
 Copies to `/home/sovol/crazycapy-sv08max-panel_dev` so it can coexist with the
-installed copy. Override with `REMOTE=... DEST=...`. Then test on the printer:
+installed copy. Override with `REMOTE=... DEST=...`. The script refuses to copy
+into a git checkout so it cannot pollute the installed copy or block Mainsail
+updates. Then test on the printer:
 
 ```bash
 cd /home/sovol/crazycapy-sv08max-panel_dev
