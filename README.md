@@ -38,6 +38,21 @@ temperatures, files, Wi-Fi, calibration, filament and more. Pick **Stock** or
   dialogs for important ones, and native Moonraker/Klipper macro prompts.
 - **Power-loss recovery** — integrates with stock Sovol PLR when present.
 
+## Screenshots
+
+Stock and Dark themes on the same 480×272 panel.
+
+| Screen | Stock | Dark |
+|---|---|---|
+| **Dashboard** | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-dashboard.png" width="230" alt="Stock Dashboard">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-dashboard.png) | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-dashboard.png" width="230" alt="Dark Dashboard">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-dashboard.png) |
+| **Printing** | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-printing.png" width="230" alt="Stock Printing">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-printing.png) | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-printing.png" width="230" alt="Dark Printing">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-printing.png) |
+| **Files / USB / Recent** | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-files.png" width="230" alt="Stock Files / USB / Recent">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-files.png) | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-files.png" width="230" alt="Dark Files / USB / Recent">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-files.png) |
+| **Wi-Fi** | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-wifi.png" width="230" alt="Stock Wi-Fi">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-wifi.png) | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-wifi.png" width="230" alt="Dark Wi-Fi">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-wifi.png) |
+| **Settings** | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-settings.png" width="230" alt="Stock Settings">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-settings.png) | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-settings.png" width="230" alt="Dark Settings">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-settings.png) |
+| **Chamber display** | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-chamber.png" width="230" alt="Stock Chamber display">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-chamber.png) | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-chamber.png" width="230" alt="Dark Chamber display">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-chamber.png) |
+| **Move** | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-move.png" width="230" alt="Stock Move">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-move.png) | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-move.png" width="230" alt="Dark Move">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-move.png) |
+| **Theme selector** | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-theme.png" width="230" alt="Stock Theme selector">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/stock-theme.png) | [<img src="https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-theme.png" width="230" alt="Dark Theme selector">](https://github.com/zingo/crazycapy-sv08max-panel/releases/download/v0.7.0/dark-theme.png) |
+
 ## Features
 
 ### Themes
