@@ -819,6 +819,20 @@ class ScreenTests(unittest.TestCase):
                 screen.handle_touch(TouchEvent(*point, False), ctx)
                 self.assertEqual(ctx.pages, [expected])
 
+    def test_dark_sidebar_bitmaps_are_24x24(self):
+        from crazycapy_sv08max_panel.themes.dark.common.nav import (
+            _ICON_BITMAPS,
+            NAV_BUTTONS,
+        )
+
+        self.assertEqual(
+            set(_ICON_BITMAPS), {icon for _label, _action, icon in NAV_BUTTONS}
+        )
+        for rows in _ICON_BITMAPS.values():
+            self.assertEqual(len(rows), 24)
+            self.assertTrue(all(len(row) == 24 for row in rows))
+            self.assertTrue(all(set(row) <= {"#", "."} for row in rows))
+
     def test_dark_printing_dashboard_and_cached_updates(self):
         state = PrinterState()
         state.filename = "part.gcode"
@@ -1166,7 +1180,8 @@ class ScreenTests(unittest.TestCase):
             f"Panel: {__version__}\\r"
             "Current Klipper: 0.14.0-8\\r"
             "Latest Klipper: 0.14.0-8\\r"
-            "Demon 3.2.2-25\\r\\r"
+            "Demon 3.2.2-25\\r"
+            "Icons: Bootstrap Icons (MIT)\\r"
             "Update via Mainsail/Fluidd"
         )
         self.assertIn(f't0.txt="{expected}"'.encode(), sent)
@@ -1185,7 +1200,8 @@ class ScreenTests(unittest.TestCase):
         expected = (
             f"Panel: {__version__}\\r"
             "Current Klipper: -\\r"
-            "Latest Klipper: -\\r\\r"
+            "Latest Klipper: -\\r"
+            "Icons: Bootstrap Icons (MIT)\\r"
             "Update via Mainsail/Fluidd"
         )
         self.assertIn(f't0.txt="{expected}"'.encode(), sent)
