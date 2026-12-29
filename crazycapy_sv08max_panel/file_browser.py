@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import struct
 import zlib
 from dataclasses import dataclass
@@ -21,12 +22,7 @@ _RECENT_FETCH = 50
 
 def is_usb_path(path: str) -> bool:
     root = path.lstrip("/").split("/", 1)[0]
-    return (
-        len(root) >= 4
-        and root.startswith("sd")
-        and root[2].isalpha()
-        and root[3:].isdigit()
-    )
+    return len(root) >= 4 and root.startswith("sd") and root[2].isalpha() and root[3:].isdigit()
 
 
 @dataclass
@@ -66,6 +62,38 @@ class FileEntry:
         return name[:-6] if name.lower().endswith(".gcode") else name
 
 
+def parse_gcode_footprint(
+    data: bytes,
+) -> Optional[Tuple[float, float, float, float]]:
+    text = data.decode("utf-8", "ignore")
+    xs: List[float] = []
+    ys: List[float] = []
+    for line in text.splitlines():
+        if "EXCLUDE_OBJECT_DEFINE" not in line or "POLYGON=" not in line:
+            continue
+        start = line.find("POLYGON=")
+        polygon = line[start + len("POLYGON=") :]
+        for x_text, y_text in re.findall(
+            r"\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]",
+            polygon,
+        ):
+            try:
+                x = float(x_text)
+                y = float(y_text)
+            except ValueError:
+                continue
+            if -100.0 <= x <= 1000.0 and -100.0 <= y <= 1000.0:
+                xs.append(x)
+                ys.append(y)
+    if not xs or not ys:
+        return None
+    x0, x1 = min(xs), max(xs)
+    y0, y1 = min(ys), max(ys)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    return x0, x1, y0, y1
+
+
 def _paeth(a: int, b: int, c: int) -> int:
     p = a + b - c
     pa = abs(p - a)
@@ -78,9 +106,7 @@ def _paeth(a: int, b: int, c: int) -> int:
     return c
 
 
-def _unfilter(
-    raw: bytes, width: int, height: int, channels: int
-) -> Optional[List[bytearray]]:
+def _unfilter(raw: bytes, width: int, height: int, channels: int) -> Optional[List[bytearray]]:
     stride = width * channels
     if len(raw) < height * (stride + 1):
         return None
@@ -103,19 +129,13 @@ def _unfilter(
         elif filter_type == 3:
             for index in range(stride):
                 left = row[index - channels] if index >= channels else 0
-                row[index] = (
-                    row[index] + ((left + previous[index]) >> 1)
-                ) & 0xFF
+                row[index] = (row[index] + ((left + previous[index]) >> 1)) & 0xFF
         elif filter_type == 4:
             for index in range(stride):
                 left = row[index - channels] if index >= channels else 0
                 up = previous[index]
-                upper_left = (
-                    previous[index - channels] if index >= channels else 0
-                )
-                row[index] = (
-                    row[index] + _paeth(left, up, upper_left)
-                ) & 0xFF
+                upper_left = previous[index - channels] if index >= channels else 0
+                row[index] = (row[index] + _paeth(left, up, upper_left)) & 0xFF
         else:
             return None
         rows.append(row)
@@ -288,18 +308,16 @@ def size_text(size: int) -> str:
 
 
 def _storage_text(value: float) -> str:
-    if value >= 1024 ** 3:
-        return f"{value / (1024 ** 3):.1f}GB"
-    if value >= 1024 ** 2:
-        return f"{value / (1024 ** 2):.0f}MB"
+    if value >= 1024**3:
+        return f"{value / (1024**3):.1f}GB"
+    if value >= 1024**2:
+        return f"{value / (1024**2):.0f}MB"
     if value >= 1024:
         return f"{value / 1024:.0f}KB"
     return f"{int(value)}B"
 
 
-def disk_usage_text(
-    free: Optional[int], total: Optional[int] = None
-) -> str:
+def disk_usage_text(free: Optional[int], total: Optional[int] = None) -> str:
     if free is None or free < 0:
         return "FREE --"
     if total is not None and total > 0:
@@ -332,11 +350,7 @@ def _name_text(stem: str) -> str:
 def primary_info(entry: FileEntry) -> str:
     duration = duration_text(entry.estimated_time)
     layers = f"{entry.layer_count} layers" if entry.layer_count else "? layers"
-    height = (
-        f"{entry.layer_height:g}mm"
-        if entry.layer_height is not None
-        else "?mm"
-    )
+    height = f"{entry.layer_height:g}mm" if entry.layer_height is not None else "?mm"
     return f"{duration} - {layers} - {height}"
 
 
@@ -389,9 +403,7 @@ class FileBrowser:
         count = len(self.source(tab))
         return max(1, (count + per_page - 1) // per_page)
 
-    def page_entries(
-        self, tab: int, page: int, per_page: int = _FILES_PER_PAGE
-    ) -> List[FileEntry]:
+    def page_entries(self, tab: int, page: int, per_page: int = _FILES_PER_PAGE) -> List[FileEntry]:
         source = self.source(tab)
         start = max(0, page) * per_page
         return source[start : start + per_page]
@@ -464,24 +476,18 @@ class FileBrowser:
                 candidates,
                 key=lambda item: abs(int(item.get("width") or 0) - 160),
             )
-            entry.large_thumbnail_path = str(
-                chosen_large.get("relative_path") or ""
-            )
+            entry.large_thumbnail_path = str(chosen_large.get("relative_path") or "")
         parent = entry.path.rsplit("/", 1)[0] if "/" in entry.path else ""
 
         def asset_path(relative: str, fallback: str) -> str:
             value = relative.lstrip("/")
             if not value:
                 value = fallback
-            if parent and not (
-                value == parent or value.startswith(f"{parent}/")
-            ):
+            if parent and not (value == parent or value.startswith(f"{parent}/")):
                 value = f"{parent}/{value}"
             return value
 
-        entry.thumbnail_path = asset_path(
-            entry.thumbnail_path, f".thumbs/{entry.stem}-64x64.png"
-        )
+        entry.thumbnail_path = asset_path(entry.thumbnail_path, f".thumbs/{entry.stem}-64x64.png")
         entry.large_thumbnail_path = asset_path(
             entry.large_thumbnail_path,
             f".thumbs/{entry.stem}-160x160.png",
@@ -505,9 +511,7 @@ class FileBrowser:
     async def _load_files(self, force: bool = False) -> None:
         if self.loaded_files and not force:
             return
-        entries = self._gcode_entries(
-            await self.moonraker.fetch_gcode_files()
-        )
+        entries = self._gcode_entries(await self.moonraker.fetch_gcode_files())
         entries = [entry for entry in entries if not is_usb_path(entry.path)]
         entries.sort(key=lambda item: (item.modified, item.path), reverse=True)
         self.files = entries
@@ -522,9 +526,7 @@ class FileBrowser:
         if depth > 6:
             return []
         try:
-            directory = await self.moonraker.fetch_directory(
-                f"gcodes/{relative}"
-            )
+            directory = await self.moonraker.fetch_directory(f"gcodes/{relative}")
         except Exception as exc:
             log.debug("files: USB folder unavailable %s: %s", relative, exc)
             return []
@@ -537,11 +539,7 @@ class FileBrowser:
             if not isinstance(item, dict):
                 continue
             filename = str(item.get("filename") or "")
-            if (
-                not filename
-                or filename.startswith(".")
-                or not filename.lower().endswith(".gcode")
-            ):
+            if not filename or filename.startswith(".") or not filename.lower().endswith(".gcode"):
                 continue
             files.append({**item, "path": f"{relative}/{filename}"})
         for item in directory.get("dirs") or []:
@@ -550,11 +548,7 @@ class FileBrowser:
             dirname = str(item.get("dirname") or "")
             if not dirname or dirname.startswith("."):
                 continue
-            files.extend(
-                await self._usb_files(
-                    f"{relative}/{dirname}", depth + 1, usages
-                )
-            )
+            files.extend(await self._usb_files(f"{relative}/{dirname}", depth + 1, usages))
         return files
 
     async def _load_usb(self, force: bool = False) -> None:
@@ -564,16 +558,13 @@ class FileBrowser:
         mounts = sorted(
             str(item.get("dirname") or "")
             for item in root.get("dirs") or []
-            if isinstance(item, dict)
-            and is_usb_path(str(item.get("dirname") or ""))
+            if isinstance(item, dict) and is_usb_path(str(item.get("dirname") or ""))
         )
         self.usb_mounted = bool(mounts)
         raw_files: List[dict] = []
         usages: List[dict] = []
         for mount in mounts:
-            raw_files.extend(
-                await self._usb_files(mount, usages=usages)
-            )
+            raw_files.extend(await self._usb_files(mount, usages=usages))
         self._apply_usb_usage(usages)
         entries = self._gcode_entries(raw_files)
         entries.sort(key=lambda item: (item.modified, item.path), reverse=True)
@@ -656,9 +647,7 @@ class FileBrowser:
         entry.large_thumb_loaded = True
         if entry.large_thumbnail_path:
             try:
-                data = await self.moonraker.fetch_gcode_asset(
-                    entry.large_thumbnail_path
-                )
+                data = await self.moonraker.fetch_gcode_asset(entry.large_thumbnail_path)
                 entry.large_thumbnail = decode_png_rgba(data)
             except Exception as exc:
                 log.debug(
@@ -667,6 +656,40 @@ class FileBrowser:
                     exc,
                 )
         self.revision += 1
+
+    async def load_print_thumbnail(
+        self, filename: str
+    ) -> Tuple[Optional[Thumbnail], Dict[str, Any]]:
+        if not filename:
+            return None, {}
+        entry = FileEntry(path=filename)
+        try:
+            metadata = await self.moonraker.fetch_file_metadata(filename)
+        except Exception as exc:
+            log.debug("files: print metadata unavailable %s: %s", filename, exc)
+            metadata = {}
+        self._apply_metadata(
+            entry,
+            metadata if isinstance(metadata, dict) and metadata else {"slicer": ""},
+        )
+        await self._load_thumbnail(entry)
+        await self.load_large_thumbnail(entry)
+        return (
+            entry.large_thumbnail or entry.thumbnail,
+            metadata if isinstance(metadata, dict) else {},
+        )
+
+    async def load_print_footprint(
+        self, filename: str
+    ) -> Optional[Tuple[float, float, float, float]]:
+        if not filename:
+            return None
+        try:
+            data = await self.moonraker.fetch_gcode_prefix(filename)
+        except Exception as exc:
+            log.debug("files: print footprint unavailable %s: %s", filename, exc)
+            return None
+        return parse_gcode_footprint(data)
 
     def _apply_usb_usage(self, usages: List[dict]) -> None:
         frees: List[int] = []
@@ -704,9 +727,7 @@ class FileBrowser:
     async def delete_entry(self, entry: FileEntry) -> None:
         await self.moonraker.delete_gcode_file(entry.path)
         self.files = [item for item in self.files if item.path != entry.path]
-        self.recent = [
-            item for item in self.recent if item.path != entry.path
-        ]
+        self.recent = [item for item in self.recent if item.path != entry.path]
         self.usb = [item for item in self.usb if item.path != entry.path]
         await self._load_disk_usage()
         self.revision += 1
@@ -714,11 +735,7 @@ class FileBrowser:
     async def copy_entry_to_printer(self, entry: FileEntry) -> str:
         source = entry.path.lstrip("/")
         parts = source.split("/")
-        if (
-            not source
-            or not is_usb_path(source)
-            or any(part in ("", ".", "..") for part in parts)
-        ):
+        if not source or not is_usb_path(source) or any(part in ("", ".", "..") for part in parts):
             raise ValueError("Invalid USB file path")
         destination = parts[-1]
         await self.moonraker.copy_gcode_file(source, destination)
@@ -728,24 +745,16 @@ class FileBrowser:
         self.revision += 1
         return destination
 
-    async def load_page(
-        self, tab: int, page: int, per_page: int = _FILES_PER_PAGE
-    ) -> None:
+    async def load_page(self, tab: int, page: int, per_page: int = _FILES_PER_PAGE) -> None:
         self.loading = True
         self.error = ""
         try:
             if tab == 0:
-                await asyncio.gather(
-                    self._load_files(), self._load_disk_usage()
-                )
+                await asyncio.gather(self._load_files(), self._load_disk_usage())
             elif tab == 2:
-                await asyncio.gather(
-                    self._load_usb(), self._load_disk_usage()
-                )
+                await asyncio.gather(self._load_usb(), self._load_disk_usage())
             else:
-                await asyncio.gather(
-                    self._load_recent(), self._load_disk_usage()
-                )
+                await asyncio.gather(self._load_recent(), self._load_disk_usage())
             entries = self.page_entries(tab, page, per_page)
             await asyncio.gather(*(self._enrich(entry) for entry in entries))
         except Exception as exc:

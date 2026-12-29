@@ -29,6 +29,7 @@ DESIRED_OBJECTS = [
     "idle_timeout",
     "display_status",
     "webhooks",
+    "bed_mesh",
 ]
 
 IDENTIFY = {
@@ -489,6 +490,18 @@ class MoonrakerClient:
         jobs = result.get("jobs") if isinstance(result, dict) else None
         return jobs if isinstance(jobs, list) else []
 
+    async def fetch_gcode_prefix(
+        self, filename: str, length: int = 131072, timeout: float = 8.0
+    ) -> bytes:
+        if not self.http_url:
+            raise ConnectionError("Moonraker HTTP URL is not configured")
+        quoted = urllib.parse.quote(filename.lstrip("/"))
+        url = f"{self.http_url}/server/files/gcodes/{quoted}"
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None, _read_prefix, url, timeout, max(1, int(length))
+        )
+
     async def fetch_gcode_asset(self, relative_path: str) -> bytes:
         quoted = urllib.parse.quote(relative_path.lstrip("/"))
         return await self._http_get_bytes(
@@ -506,6 +519,14 @@ def _read_bytes(
     if len(data) > max_bytes:
         raise ValueError(f"response too large from {url}")
     return data
+
+
+def _read_prefix(url: str, timeout: float, length: int) -> bytes:
+    request = urllib.request.Request(
+        url, headers={"Range": f"bytes=0-{length - 1}"}
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read(length)
 
 
 def _read_json(url: str) -> dict:

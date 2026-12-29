@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from ..chamber import (
     TEMP_SENSOR_PREFIXES,
@@ -13,6 +13,9 @@ from ..chamber import (
 )
 from ..messages import MessageCenter
 from ..prompt import Prompt, apply_prompt_line
+
+if TYPE_CHECKING:
+    from ..file_browser import Thumbnail
 
 
 @dataclass
@@ -33,6 +36,15 @@ class PrinterState:
 
     print_state: str = "standby"
     filename: str = ""
+    print_thumbnail: Optional["Thumbnail"] = None
+    print_object_height: float = 0.0
+    print_object_min: Tuple[float, float] = (0.0, 0.0)
+    print_object_max: Tuple[float, float] = (0.0, 0.0)
+    print_material: str = ""
+    print_layer_height: float = 0.0
+    print_mesh_min: Tuple[float, float] = (0.0, 0.0)
+    print_mesh_max: Tuple[float, float] = (0.0, 0.0)
+    gcode_log: List[str] = field(default_factory=list)
     progress: float = 0.0
     message: str = ""
     print_duration: float = 0.0
@@ -188,7 +200,6 @@ class PrinterState:
         if name:
             self.printer_name = name
 
-
     def apply_server_info(self, info: dict) -> None:
         version = str(info.get("moonraker_version") or "").strip()
         if version:
@@ -204,11 +215,7 @@ class PrinterState:
         for name, entry in version_info.items():
             if not isinstance(entry, dict):
                 continue
-            version = str(
-                entry.get("full_version_string")
-                or entry.get("version")
-                or ""
-            ).strip()
+            version = str(entry.get("full_version_string") or entry.get("version") or "").strip()
             if version:
                 versions[str(name)] = version
             if name == "klipper":
@@ -223,7 +230,22 @@ class PrinterState:
         if not self.klipper_version and "klipper" in versions:
             self.klipper_version = versions["klipper"]
 
+    def _record_gcode_log(self, message: str) -> None:
+        line = " ".join(message.strip().split())
+        if not line:
+            return
+        for prefix in ("//", "echo:", "!!", "; "):
+            if line.startswith(prefix):
+                line = line[len(prefix) :].lstrip()
+                break
+        if not line or line.startswith("action:"):
+            return
+        self.gcode_log.append(line)
+        if len(self.gcode_log) > 16:
+            del self.gcode_log[:-16]
+
     def apply_gcode_response(self, message: str) -> None:
+        self._record_gcode_log(message)
         if apply_prompt_line(self.prompt, message):
             return
         line = message.strip()
@@ -274,9 +296,7 @@ class PrinterState:
 
     def klippy_disconnected(self) -> None:
         self.klippy_state = "disconnected"
-        self.messages.warning(
-            "Moonraker lost the Klipper connection", "Klipper"
-        )
+        self.messages.warning("Moonraker lost the Klipper connection", "Klipper")
 
     def apply_update_response(self, data: dict) -> None:
         message = str(data.get("message") or "").strip()
@@ -307,9 +327,7 @@ class PrinterState:
         messages = data.get("sudo_messages") or []
         text = "; ".join(str(item) for item in messages if item)
         if requested:
-            self.messages.error(
-                text or "Moonraker requires sudo", "Sudo", sticky=True
-            )
+            self.messages.error(text or "Moonraker requires sudo", "Sudo", sticky=True)
         else:
             self.messages.clear_source("Sudo")
             if text:
@@ -366,9 +384,7 @@ class PrinterState:
                 if not targets or name in targets:
                     self.light_states[name] = _led_on(value["color_data"])
                     scope = targets or [name]
-                    self.lights_on = any(
-                        self.light_states.get(target, False) for target in scope
-                    )
+                    self.lights_on = any(self.light_states.get(target, False) for target in scope)
             if name == "gcode_macro _FILAMENT_VARIABLES":
                 self.apply_filament_variables(value)
 
@@ -419,6 +435,22 @@ class PrinterState:
             if isinstance(homing, list) and len(homing) >= 3:
                 self.z_offset = _number(homing[2])
 
+        bed_mesh = status.get("bed_mesh")
+        if isinstance(bed_mesh, dict):
+            mesh_min = bed_mesh.get("mesh_min")
+            mesh_max = bed_mesh.get("mesh_max")
+            if (
+                isinstance(mesh_min, (list, tuple))
+                and isinstance(mesh_max, (list, tuple))
+                and len(mesh_min) >= 2
+                and len(mesh_max) >= 2
+            ):
+                x0, y0 = _number(mesh_min[0]), _number(mesh_min[1])
+                x1, y1 = _number(mesh_max[0]), _number(mesh_max[1])
+                if x1 > x0 and y1 > y0:
+                    self.print_mesh_min = (x0, y0)
+                    self.print_mesh_max = (x1, y1)
+
         print_stats = status.get("print_stats")
         if isinstance(print_stats, dict):
             old_state = self.print_state
@@ -429,9 +461,7 @@ class PrinterState:
             if self.print_state == "error" and (
                 old_state != "error" or self.message != old_message
             ):
-                self.messages.error(
-                    self.message or "Print error", "Print", sticky=True
-                )
+                self.messages.error(self.message or "Print error", "Print", sticky=True)
             elif old_state == "error":
                 self.messages.clear_source("Print")
             elif self.message and self.message != old_message:
@@ -467,9 +497,7 @@ class PrinterState:
                         self.messages.clear_source("Display")
             if "progress" in display:
                 try:
-                    self.progress = max(
-                        0.0, min(100.0, float(display["progress"]) * 100.0)
-                    )
+                    self.progress = max(0.0, min(100.0, float(display["progress"]) * 100.0))
                 except (TypeError, ValueError):
                     pass
 
@@ -477,9 +505,7 @@ class PrinterState:
             for sensor, (enabled, detected) in self.filament_sensors.items():
                 if enabled and not detected:
                     self.filament_error = (
-                        "encoder"
-                        if sensor.startswith("filament_motion_sensor ")
-                        else "switch"
+                        "encoder" if sensor.startswith("filament_motion_sensor ") else "switch"
                     )
                     break
 
@@ -526,9 +552,7 @@ def _led_on(color_data: object) -> bool:
     return False
 
 
-def clamp_temperature(
-    value: int, ranges: Dict[str, Tuple[float, float]], key: str
-) -> int:
+def clamp_temperature(value: int, ranges: Dict[str, Tuple[float, float]], key: str) -> int:
     low, high = ranges.get(key, (0.0, 300.0))
     return max(int(round(low)), min(int(round(high)), int(value)))
 
