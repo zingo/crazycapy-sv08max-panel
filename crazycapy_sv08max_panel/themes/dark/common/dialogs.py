@@ -51,13 +51,25 @@ def draw_dialog_chrome(
     *,
     accent: int = ACCENT,
     border: int = BORDER,
+    title_x: int = 18,
 ) -> None:
     fill(panel, 0, 0, SCREEN_W, SCREEN_H, BG)
     outline(panel, 0, 0, SCREEN_W, SCREEN_H, border)
     fill(panel, 8, 8, 464, 38, PANEL)
     outline(panel, 8, 8, 464, 38, BORDER)
     fill(panel, 8, 46, 464, 2, accent)
-    text_font(panel, 18, 15, 444, 24, title, accent, PANEL, 2, 0)
+    text_font(
+        panel,
+        title_x,
+        15,
+        SCREEN_W - title_x - 18,
+        24,
+        title,
+        accent,
+        PANEL,
+        2,
+        0,
+    )
 
 
 def draw_dialog_message(
