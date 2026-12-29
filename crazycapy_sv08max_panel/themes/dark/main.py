@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import time
-from collections import deque
-from typing import Deque, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from ...chamber import format_temp
 from ...compat.sv08max.pages import MainWidget, Page
@@ -16,7 +14,8 @@ from ...screens.base import ScreenContext
 from ...screens.keypad import open_chamber_action
 from ...screens.press import LongPress
 from ...theme import heat_color, target_color
-from ...ui.draw import fill, line, text_font
+from ...ui.draw import fill, text_font
+from ..thermal_graph import ThermalGraph
 from .common.heaters import (
     HEATERS,
     heater_state,
@@ -102,13 +101,13 @@ _NAV_WIDGETS: dict[int, str] = {
 _HOTSPOTS: List[Tuple[int, int, int, int, str]] = []
 _HOTSPOTS.append((*_FAN_RECT, "fan"))
 _HOTSPOTS.append((*_WIFI_RECT, "wifi"))
-_HOTSPOTS.extend(nav_hotspots())
 for _card, _box_x in zip(HEATERS, _BOX_XS):
     _HOTSPOTS.append((_box_x, _BOX_Y, _BOX_W, _BOX_H, _card.key))
 
 
 class MainScreen:
     page = Page.MAIN
+
     def __init__(
         self,
         panel: Panel,
@@ -123,19 +122,18 @@ class MainScreen:
         self._chrome_drawn = False
         self._pressed: Optional[str] = None
         self._chamber_pressed = False
-        self._chamber_press = LongPress(
-            self._long_chamber, self._short_chamber
-        )
+        self._chamber_press = LongPress(self._long_chamber, self._short_chamber)
         self._chamber_layout: Optional[Tuple[object, ...]] = None
         self._text = CachedText()
         self._bars = DeltaBars()
-        self._history: Deque[Tuple[float, float, float, Optional[float]]] = deque()
-        self._last_sample = 0.0
-        self._minute_base = 0.0
-        self._gap_prev: List[Optional[Tuple[int, int]]] = [None, None, None]
-        self._drawn_minute_base = 0.0
-        self._last_plotted_ts = 0.0
-        self._graph_needs_full = True
+        self._thermal_graph = ThermalGraph(
+            self.panel,
+            self._snapshot,
+            (_GX, _GY, _GW, _GH),
+            (NOZZLE_COLOR, BED_COLOR, CHAMBER_COLOR),
+            PLOT_BG,
+            GRID,
+        )
 
     def reset(self) -> None:
         self._chrome_drawn = False
@@ -145,10 +143,7 @@ class MainScreen:
         self._chamber_layout = None
         self._text.reset()
         self._bars.reset()
-        self._drawn_minute_base = 0.0
-        self._last_plotted_ts = 0.0
-        self._gap_prev = [None, None, None]
-        self._graph_needs_full = True
+        self._thermal_graph.reset_view()
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         key = _TEMP_CONTROLS.get(widget)
@@ -206,7 +201,7 @@ class MainScreen:
                 self._redraw_action(self._pressed, False)
                 self._pressed = None
             return False
-        for left, top, width, height, action in _HOTSPOTS:
+        for left, top, width, height, action in (*_HOTSPOTS, *nav_hotspots()):
             if left <= event.x < left + width and top <= event.y < top + height:
                 if self._pressed is not None:
                     self._redraw_action(self._pressed, False)
@@ -262,17 +257,13 @@ class MainScreen:
         elif action == "fan":
             ctx.show_page(Page.FAN_LED)
 
-    def _draw_window(
-        self, x: int, y: int, w: int, h: int, title: str
-    ) -> None:
+    def _draw_window(self, x: int, y: int, w: int, h: int, title: str) -> None:
         fill(self.panel, x, y, w, h, PANEL)
         outline(self.panel, x, y, w, h, BORDER)
         fill(self.panel, x + 1, y + 1, w - 2, _HEADER_H - 1, HEADER)
         fill(self.panel, x + 1, y + _HEADER_H, w - 2, 1, BORDER)
         if title:
-            text_font(
-                self.panel, x + 10, y + 5, w - 20, 14, title, TEXT, HEADER, 1
-            )
+            text_font(self.panel, x + 10, y + 5, w - 20, 14, title, TEXT, HEADER, 1)
 
     def _draw_chrome(self) -> None:
         fill(self.panel, 0, 0, SCREEN_W, SCREEN_H, BG)
@@ -371,15 +362,9 @@ class MainScreen:
 
     def _sync_heaters(self) -> None:
         mode, names = self.state.chamber_display_mode()
-        chamber_kind = (
-            "heater"
-            if mode == "heater"
-            else ("sensors" if names else "empty")
-        )
+        chamber_kind = "heater" if mode == "heater" else ("sensors" if names else "empty")
         chamber_title = (
-            self.state.chamber_display_title(15)
-            if chamber_kind == "sensors"
-            else "Chamber C"
+            self.state.chamber_display_title(15) if chamber_kind == "sensors" else "Chamber C"
         )
         layout_key = (chamber_kind, tuple(names), chamber_title)
         if layout_key != self._chamber_layout:
@@ -411,7 +396,8 @@ class MainScreen:
                 fill(self.panel, box_x + 53, _BOX_Y + 18, 1, 18, BORDER)
             self._text.reset()
             self._bars.reset()
-        self._text.set(self.panel,
+        self._text.set(
+            self.panel,
             "heaters:title",
             _HEATERS_X + 10,
             _HEATERS_Y + 5,
@@ -428,9 +414,7 @@ class MainScreen:
                 self._sync_chamber_card(card, box_x, chamber_kind, names, chamber_title)
                 continue
             heater = heater_state(self.state, card.key)
-            temp_range = self.state.temp_ranges.get(
-                card.range_key, card.default_range
-            )
+            temp_range = self.state.temp_ranges.get(card.range_key, card.default_range)
             if heater is None:
                 current_text = "X"
                 target_text = "X"
@@ -444,7 +428,8 @@ class MainScreen:
                 target_pco = target_color(heater.temperature, heater.target)
                 power = max(0.0, min(1.0, heater.power))
                 power_width = int(round(98 * power))
-            self._text.set(self.panel,
+            self._text.set(
+                self.panel,
                 f"{card.key}:current",
                 box_x + 2,
                 _BOX_Y + 16,
@@ -456,7 +441,8 @@ class MainScreen:
                 2,
                 2,
             )
-            self._text.set(self.panel,
+            self._text.set(
+                self.panel,
                 f"{card.key}:target",
                 box_x + 57,
                 _BOX_Y + 16,
@@ -468,7 +454,8 @@ class MainScreen:
                 2,
                 0,
             )
-            self._bars.set(self.panel,
+            self._bars.set(
+                self.panel,
                 f"{card.key}:power",
                 box_x + 4,
                 _BOX_Y + 39,
@@ -486,7 +473,8 @@ class MainScreen:
         names: List[str],
         title: str,
     ) -> None:
-        self._text.set(self.panel,
+        self._text.set(
+            self.panel,
             "chamber:label",
             box_x + 4,
             _BOX_Y + 2,
@@ -502,12 +490,11 @@ class MainScreen:
             "chamber", getattr(card, "default_range", (0.0, 100.0))
         )
         if kind == "sensors":
-            values = [
-                self.state.temp_sensors.get(name) for name in names
-            ]
+            values = [self.state.temp_sensors.get(name) for name in names]
             if len(names) == 1:
                 temp = values[0]
-                self._text.set(self.panel,
+                self._text.set(
+                    self.panel,
                     "chamber:left",
                     box_x + 4,
                     _BOX_Y + 16,
@@ -523,7 +510,8 @@ class MainScreen:
             for index, temp in enumerate(values[:2]):
                 key = "chamber:left" if index == 0 else "chamber:right"
                 x = box_x + 4 if index == 0 else box_x + 57
-                self._text.set(self.panel,
+                self._text.set(
+                    self.panel,
                     key,
                     x,
                     _BOX_Y + 16,
@@ -550,7 +538,8 @@ class MainScreen:
             target_pco = target_color(heater.temperature, heater.target)
             power = max(0.0, min(1.0, heater.power))
             power_width = int(round(98 * power))
-        self._text.set(self.panel,
+        self._text.set(
+            self.panel,
             "chamber:current",
             box_x + 2,
             _BOX_Y + 16,
@@ -562,7 +551,8 @@ class MainScreen:
             2,
             2,
         )
-        self._text.set(self.panel,
+        self._text.set(
+            self.panel,
             "chamber:target",
             box_x + 57,
             _BOX_Y + 16,
@@ -574,7 +564,8 @@ class MainScreen:
             2,
             0,
         )
-        self._bars.set(self.panel,
+        self._bars.set(
+            self.panel,
             "chamber:power",
             box_x + 4,
             _BOX_Y + 39,
@@ -591,155 +582,25 @@ class MainScreen:
             self.state.chamber_display_temperature(),
         )
 
+    @property
+    def _history(self):
+        return self._thermal_graph.history
+
+    @property
+    def _last_sample(self) -> float:
+        return self._thermal_graph.last_sample
+
+    @_last_sample.setter
+    def _last_sample(self, value: float) -> None:
+        self._thermal_graph.last_sample = value
+
     def record_sample(self, now: Optional[float] = None) -> bool:
-        if now is None:
-            now = time.monotonic()
-        snapshot = self._snapshot()
-        if self._minute_base <= 0.0:
-            self._minute_base = now
-        elif now - self._minute_base >= _MINUTE_SECONDS:
-            minutes = int((now - self._minute_base) // _MINUTE_SECONDS)
-            self._minute_base += minutes * _MINUTE_SECONDS
-        if (
-            not self._history
-            or now - self._history[-1][0] > _WINDOW_SECONDS
-        ):
-            self._history.clear()
-            for index in range(174, -1, -1):
-                self._history.append((now - index * 10.0, *snapshot))
-        if (
-            self._last_sample <= 0.0
-            or now - self._last_sample >= _SAMPLE_INTERVAL
-        ):
-            self._history.append((now, *snapshot))
-            self._last_sample = now
-            while (
-                len(self._history) > 1
-                and self._history[0][0] < now - _WINDOW_SECONDS - 30.0
-            ):
-                self._history.popleft()
-            return True
-        return False
+        return self._thermal_graph.record_sample(now)
 
     def _sync_graph(self) -> None:
-        self.record_sample()
-        if self._minute_base <= 0.0:
-            return
-        if self._graph_needs_full or self._drawn_minute_base != self._minute_base:
-            self._redraw_history(self._minute_base)
-            self._gap_prev = [None, None, None]
-            self._drawn_minute_base = self._minute_base
-            self._last_plotted_ts = self._minute_base - 1e-9
-            self._graph_needs_full = False
-        pending = []
-        for sample in reversed(self._history):
-            if sample[0] <= self._last_plotted_ts:
-                break
-            pending.append(sample)
-        for sample in reversed(pending):
-            self._plot_gap_sample(
-                sample[0], (sample[1], sample[2], sample[3])
-            )
-            self._last_plotted_ts = sample[0]
-
-    def _graph_y(self, value: float) -> int:
-        clamped = max(0.0, min(_GRAPH_MAX, value))
-        return _GY + (_GH - 1) - int(round(clamped * (_GH - 1) / _GRAPH_MAX))
-
-    def _draw_grid(self) -> None:
-        for index in (1, 2):
-            y = _GY + int(round((_GH - 1) * index / 3))
-            line(self.panel, _GX, y, _GX + _GW - 1, y, GRID)
-        for index in (1, 2):
-            x = _GX + int(round((_GW - 1) * index / 3))
-            line(self.panel, x, _GY, x, _GY + _GH - 1, GRID)
-
-    def _draw_series(
-        self, points: List[Optional[Tuple[int, int]]], color: int
-    ) -> None:
-        run_start: Optional[Tuple[int, int]] = None
-        last: Optional[Tuple[int, int]] = None
-        last_y: Optional[int] = None
-        for point in points:
-            if point is None:
-                run_start = None
-                last = None
-                last_y = None
-                continue
-            if run_start is None or last is None or last_y is None:
-                run_start = point
-                last = point
-                last_y = point[1]
-                continue
-            if point[1] == last_y:
-                last = point
-                continue
-            if last != run_start:
-                line(self.panel, run_start[0], run_start[1], last[0], last[1], color)
-            line(self.panel, last[0], last[1], point[0], point[1], color)
-            run_start = point
-            last = point
-            last_y = point[1]
-        if run_start is not None and last is not None and last != run_start:
-            line(self.panel, run_start[0], run_start[1], last[0], last[1], color)
-
-    def _redraw_history(self, base_time: float) -> None:
-        fill(self.panel, _GX, _GY, _GW, _GH, PLOT_BG)
-        self._draw_grid()
-        samples = list(self._history)
-        if not samples:
-            return
-        start = base_time - 29 * _MINUTE_SECONDS
-        span = 29 * _MINUTE_SECONDS
-        series: Tuple[List[Optional[Tuple[int, int]]], ...] = ([], [], [])
-        sample_index = 0
-        for index in range(_HISTORY_REDRAW_POINTS):
-            target = start + span * index / (_HISTORY_REDRAW_POINTS - 1)
-            while sample_index + 1 < len(samples) and abs(
-                samples[sample_index + 1][0] - target
-            ) <= abs(samples[sample_index][0] - target):
-                sample_index += 1
-            sample = samples[sample_index]
-            x = _GX + int(
-                round(index * (_HISTORY_LEFT_W - 1) / (_HISTORY_REDRAW_POINTS - 1))
-            )
-            for channel in range(3):
-                value = sample[channel + 1]
-                if value is None:
-                    series[channel].append(None)
-                else:
-                    series[channel].append((x, self._graph_y(value)))
-        for channel, color in enumerate(
-            (NOZZLE_COLOR, BED_COLOR, CHAMBER_COLOR)
-        ):
-            self._draw_series(series[channel], color)
-
-    def _plot_gap_sample(
-        self, now: float, snapshot: Tuple[float, float, Optional[float]]
-    ) -> None:
-        elapsed = max(0.0, min(_MINUTE_SECONDS, now - self._minute_base))
-        x = _HISTORY_GAP_X + min(
-            _HISTORY_GAP_W - 1,
-            int(elapsed * _HISTORY_GAP_W / _MINUTE_SECONDS),
-        )
-        for channel, color in enumerate(
-            (NOZZLE_COLOR, BED_COLOR, CHAMBER_COLOR)
-        ):
-            value = snapshot[channel]
-            if value is None:
-                self._gap_prev[channel] = None
-                continue
-            y = self._graph_y(value)
-            previous = self._gap_prev[channel]
-            if previous is None:
-                fill(self.panel, x, y, 1, 1, color)
-            elif previous != (x, y):
-                line(self.panel, previous[0], previous[1], x, y, color)
-            self._gap_prev[channel] = (x, y)
+        self._thermal_graph.sync()
 
 
-def _in_rect(
-    rect: Tuple[int, int, int, int], x: int, y: int
-) -> bool:
+def _in_rect(rect: Tuple[int, int, int, int], x: int, y: int) -> bool:
     left, top, width, height = rect
     return left <= x < left + width and top <= y < top + height

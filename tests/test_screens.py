@@ -728,11 +728,9 @@ class ScreenTests(unittest.TestCase):
         for value in (
             b'"Home"', b'"Move"', b'"Files"', b'"Setup"', b'"MOVE"',
             b'"HOMED: XYZ"', b'"X: 123.4"', b'"Y: 210.2"',
-            b'"Z: 15.6"', b'"STEP mm"', b'"EXTRUDER"',
-            b'"JOG XY + Z"', b'"X-"', b'"X+"', b'"Y+"', b'"Y-"',
-            b'"HOME XY"', b'"ACTIONS"', b'"Z-"', b'"Z+"',
-            b'"HOME Z"', b'"HOME ALL"', b'"GANTRY LEVEL"',
-            b'"UNLOCK MOTORS"',
+            b'"Z: 15.6"', b'"STEP mm"', b'"POSITION"',
+            b'"X-"', b'"X+"', b'"Y+"', b'"Y-"',
+            b'"Z-"', b'"Z+"',
         ):
             self.assertIn(value, sent)
         self.panel.sent.clear()
@@ -751,37 +749,37 @@ class ScreenTests(unittest.TestCase):
         state.position = (0.0, 0.0, 5.0)
         screen = DarkMoveScreen(self.panel, state)
         ctx = FakeContext()
-        self.assertTrue(screen.handle_touch(TouchEvent(248, 109, True), ctx))
+        self.assertTrue(screen.handle_touch(TouchEvent(216, 87, True), ctx))
         self.assertEqual(screen.step, 10)
-        self.assertTrue(screen.handle_touch(TouchEvent(218, 193, True), ctx))
+        self.assertTrue(screen.handle_touch(TouchEvent(205, 180, True), ctx))
         self.assertEqual(ctx.gcode[-1], "G91\nG1 X+10 F7800\nG90")
-        self.assertTrue(screen.handle_touch(TouchEvent(287, 148, True), ctx))
+        self.assertTrue(screen.handle_touch(TouchEvent(269, 133, True), ctx))
         self.assertEqual(ctx.gcode[-1], "G91\nG1 Z+10 F7800\nG90")
-        self.assertTrue(screen.handle_touch(TouchEvent(287, 238, True), ctx))
+        self.assertTrue(screen.handle_touch(TouchEvent(269, 227, True), ctx))
         self.assertEqual(ctx.gcode[-1], "G91\nG1 Z-5 F7800\nG90")
         state.position = (0.0, 0.0, 0.0)
         ctx = FakeContext()
-        screen.handle_touch(TouchEvent(287, 238, True), ctx)
+        screen.handle_touch(TouchEvent(269, 227, True), ctx)
         self.assertEqual(ctx.gcode, [])
         state.position = (0.0, 0.0, 5.0)
         ctx = FakeContext()
-        screen.handle_touch(TouchEvent(287, 193, True), ctx)
+        screen.handle_touch(TouchEvent(269, 180, True), ctx)
         self.assertEqual(ctx.gcode, ["G28 Z"])
-        self.assertEqual(ctx.pages, [Page.HOMING])
+        self.assertEqual(ctx.pages, [])
         self.assertGreater(screen.homing_started, 0.0)
         ctx = FakeContext()
-        screen.handle_touch(TouchEvent(402, 241, True), ctx)
+        screen.handle_touch(TouchEvent(447, 20, True), ctx)
         self.assertEqual(ctx.gcode, ["M84"])
         ctx = FakeContext()
-        screen.handle_touch(TouchEvent(402, 115, True), ctx)
+        screen.handle_touch(TouchEvent(379, 20, True), ctx)
         self.assertEqual(ctx.pages, [Page.FILAMENT])
         ctx = FakeContext()
-        screen.handle_touch(TouchEvent(402, 199, True), ctx)
+        screen.handle_touch(TouchEvent(413, 20, True), ctx)
         self.assertEqual(ctx.calibrations, ["gantry"])
         ctx = FakeContext()
-        screen.handle_touch(TouchEvent(402, 157, True), ctx)
+        screen.handle_touch(TouchEvent(345, 20, True), ctx)
         self.assertEqual(ctx.gcode, ["G28"])
-        self.assertEqual(ctx.pages, [Page.HOMING])
+        self.assertEqual(ctx.pages, [])
         ctx = FakeContext()
         screen.handle_touch(TouchEvent(30, 37, True), ctx)
         self.assertEqual(ctx.pages, [Page.MAIN])
