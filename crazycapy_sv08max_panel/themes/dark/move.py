@@ -11,6 +11,8 @@ from ...panel.protocol import TouchEvent, visibility
 from ...panel.serial import Panel
 from ...screens.base import ScreenContext
 from ...ui.draw import fill, filled_circle, text_font
+from ..coordinate_cube import CoordinateCube
+from ..move_glyphs import draw_move_icon
 from .common.nav import (
     activate_nav,
     draw_sidebar,
@@ -19,12 +21,11 @@ from .common.nav import (
 )
 from .common.style import (
     ACCENT,
-    BED_COLOR,
     BG,
     BORDER,
     BUTTON_ACTIVE,
     BUTTON_BG,
-    CHAMBER_COLOR,
+    CUBE_STYLE,
     MUTED,
     PANEL,
     PANEL_DARK,
@@ -33,52 +34,61 @@ from .common.style import (
     TEXT,
     WARNING,
     CachedText,
+    contains,
     draw_button,
     outline,
 )
 
-_HEADER = (62, 6, 408, 30)
-_POS_CARD = (62, 42, 408, 32)
-_JOG_CARD = (62, 80, 266, 182)
-_ACTION_CARD = (334, 80, 136, 182)
-_STEP_RECTS = tuple((132 + i * 48, 98, 44, 22) for i in range(4))
-_Y_PLUS_RECT = (130, 128, 56, 40)
-_X_MINUS_RECT = (70, 173, 56, 40)
-_HOME_XY_RECT = (130, 173, 56, 40)
-_X_PLUS_RECT = (190, 173, 56, 40)
-_Y_MINUS_RECT = (130, 218, 56, 40)
-_Z_PLUS_RECT = (254, 128, 66, 40)
-_HOME_Z_RECT = (254, 173, 66, 40)
-_Z_MINUS_RECT = (254, 218, 66, 40)
-_EXTRUDER_RECT = (342, 98, 120, 34)
-_HOME_ALL_RECT = (342, 140, 120, 34)
-_GANTRY_RECT = (342, 182, 120, 34)
-_UNLOCK_RECT = (342, 224, 120, 34)
-
+_HEADER = (62, 6, 408, 28)
+_POS_CARD = (62, 38, 408, 30)
+_MOVE_CARD = (62, 72, 244, 184)
+_CUBE_CARD = (310, 72, 160, 184)
+_CUBE_RECT = (318, 96, 144, 148)
+_STEP_LABEL_RECT = (70, 82, 52, 10)
+_STEP_RECTS = tuple((128 + i * 36, 76, 32, 22) for i in range(4))
+_XY_RECTS = {
+    "y+": (125, 112, 50, 42),
+    "x-": (70, 159, 50, 42),
+    "x+": (180, 159, 50, 42),
+    "y-": (125, 206, 50, 42),
+}
+_HOME_XY_RECT = (125, 159, 50, 42)
+_Z_PLUS_RECT = (244, 112, 50, 42)
+_HOME_Z_RECT = (244, 159, 50, 42)
+_Z_MINUS_RECT = (244, 206, 50, 42)
+_HEADER_SYMBOLS = (
+    ("home_all", (330, 8, 30, 24), "home", BUTTON_ACTIVE, ACCENT, ACCENT),
+    ("extruder", (364, 8, 30, 24), "extruder", BUTTON_BG, BORDER, TEXT),
+    ("gantry", (398, 8, 30, 24), "gantry", BUTTON_BG, BORDER, TEXT),
+    ("unlock", (432, 8, 30, 24), "unlock", BUTTON_BG, BORDER, TEXT),
+)
 _STEPS = (1, 5, 10, 50)
 _MOVE_SPEED = 7800
-
-_STATIC_BUTTONS = (
-    ("extruder", _EXTRUDER_RECT, "EXTRUDER", BUTTON_BG, BORDER, TEXT),
-    ("y+", _Y_PLUS_RECT, "Y+", BUTTON_BG, CHAMBER_COLOR, CHAMBER_COLOR),
-    ("x-", _X_MINUS_RECT, "X-", BUTTON_BG, ACCENT, ACCENT),
-    ("home_xy", _HOME_XY_RECT, "HOME XY", BUTTON_ACTIVE, ACCENT, ACCENT),
-    ("x+", _X_PLUS_RECT, "X+", BUTTON_BG, ACCENT, ACCENT),
-    ("y-", _Y_MINUS_RECT, "Y-", BUTTON_BG, CHAMBER_COLOR, CHAMBER_COLOR),
-    ("z+", _Z_PLUS_RECT, "Z+", BUTTON_BG, BED_COLOR, BED_COLOR),
-    ("home_z", _HOME_Z_RECT, "HOME Z", BUTTON_BG, BORDER, TEXT),
-    ("z-", _Z_MINUS_RECT, "Z-", BUTTON_BG, BED_COLOR, BED_COLOR),
-    ("home_all", _HOME_ALL_RECT, "HOME ALL", BUTTON_BG, BORDER, TEXT),
-    ("gantry", _GANTRY_RECT, "GANTRY LEVEL", BUTTON_BG, BORDER, TEXT),
-    ("unlock", _UNLOCK_RECT, "UNLOCK MOTORS", BUTTON_BG, WARNING, WARNING),
-)
-_STATIC_BY_ACTION = {entry[0]: entry[1:] for entry in _STATIC_BUTTONS}
+_BUTTON_COLORS = (BUTTON_BG, BORDER, TEXT)
+_HOME_COLORS = (BUTTON_ACTIVE, ACCENT, ACCENT)
 _NAV_WIDGETS: dict[int, str] = {
     MoveWidget.MENU_MAIN: "home",
     MoveWidget.MENU_TOOLS: "move",
     MoveWidget.MENU_FILES: "files",
     MoveWidget.MENU_SETTINGS: "settings",
 }
+
+
+def _draw_symbol(
+    panel: Panel,
+    rect: Tuple[int, int, int, int],
+    icon: str,
+    bg: int,
+    border: int,
+    color: int,
+    pressed: bool = False,
+) -> None:
+    if pressed:
+        bg, border, color = ACCENT, TEXT, BG
+    x, y, w, h = rect
+    fill(panel, x, y, w, h, bg)
+    outline(panel, x, y, w, h, border)
+    draw_move_icon(panel, icon, x + (w - 16) // 2, y + (h - 16) // 2, color)
 
 
 class MoveScreen:
@@ -100,12 +110,14 @@ class MoveScreen:
         self.step_index = 0
         self.homing_started = 0.0
         self._homed_state: Optional[bool] = None
+        self._cube = CoordinateCube(panel, _CUBE_RECT, CUBE_STYLE)
 
     def reset(self) -> None:
         self._drawn = False
         self._text.reset()
         self._homed_state = None
         self._pressed = None
+        self._cube.reset()
 
     def update(self) -> None:
         if not self._drawn:
@@ -120,41 +132,44 @@ class MoveScreen:
     def _sync_values(self) -> None:
         state = self.state
         x, y, z = state.position
-        for key, value, px, color in (
-            ("x", x, 70, ACCENT),
-            ("y", y, 196, CHAMBER_COLOR),
-            ("z", z, 322, BED_COLOR),
+        axes = state.homed_axes.lower()
+        homed = bool(axes)
+        all_homed = all(axis in axes for axis in "xyz")
+        for key, value, px in (
+            ("x", x, 70),
+            ("y", y, 200),
+            ("z", z, 330),
         ):
             self._text.set(
                 self.panel,
                 key,
                 px,
-                50,
+                45,
                 118,
                 18,
                 f"{key.upper()}: {value:.1f}",
-                color,
+                ACCENT,
                 PANEL,
                 2,
                 0,
             )
-        homed = bool(state.homed_axes)
         if self._homed_state != homed:
             self._homed_state = homed
-            filled_circle(self.panel, 346, 21, 4, ACCENT if homed else WARNING)
+            filled_circle(self.panel, 158, 21, 4, ACCENT if homed else WARNING)
         self._text.set(
             self.panel,
             "homed",
-            282,
-            12,
-            176,
-            18,
-            f"HOMED: {state.homed_axes.upper()}" if homed else "NOT HOMED",
+            168,
+            13,
+            146,
+            14,
+            f"HOMED: {axes.upper()}" if homed else "NOT HOMED",
             ACCENT if homed else WARNING,
             PANEL,
-            2,
-            2,
+            1,
+            0,
         )
+        self._cube.set_position(x, y, z, all_homed)
 
     def _draw_panel(self, rect: Tuple[int, int, int, int], title: str) -> None:
         x, y, w, h = rect
@@ -166,29 +181,79 @@ class MoveScreen:
     def _draw_step_chips(self) -> None:
         for index, (rect, step) in enumerate(zip(_STEP_RECTS, _STEPS)):
             if index == self.step_index:
-                draw_button(self.panel, rect, str(step), BUTTON_ACTIVE, ACCENT, ACCENT)
+                draw_button(
+                    self.panel,
+                    rect,
+                    str(step),
+                    BUTTON_ACTIVE,
+                    ACCENT,
+                    ACCENT,
+                    height=14,
+                )
             else:
-                draw_button(self.panel, rect, str(step), PANEL_DARK, BORDER, MUTED)
+                draw_button(
+                    self.panel,
+                    rect,
+                    str(step),
+                    PANEL_DARK,
+                    BORDER,
+                    MUTED,
+                    height=14,
+                )
 
     def _draw_chrome(self) -> None:
         self._draw_panel(_HEADER, "")
-        text_font(self.panel, 74, 12, 180, 18, "MOVE", ACCENT, PANEL, 2, 0)
-        fill(self.panel, _POS_CARD[0], _POS_CARD[1], _POS_CARD[2], _POS_CARD[3], PANEL)
-        outline(
+        text_font(self.panel, 74, 11, 80, 18, "MOVE", ACCENT, PANEL, 2, 0)
+        fill(self.panel, *_POS_CARD, PANEL)
+        outline(self.panel, *_POS_CARD, BORDER)
+        text_font(self.panel, 450, 47, 16, 10, "mm", MUTED, PANEL, 1, 2)
+        for _action, rect, icon, bg, border, color in _HEADER_SYMBOLS:
+            _draw_symbol(self.panel, rect, icon, bg, border, color)
+
+        self._draw_panel(_MOVE_CARD, "")
+        text_font(
             self.panel,
-            _POS_CARD[0],
-            _POS_CARD[1],
-            _POS_CARD[2],
-            _POS_CARD[3],
-            BORDER,
+            *_STEP_LABEL_RECT,
+            "STEP mm",
+            MUTED,
+            PANEL,
+            1,
+            0,
         )
-        text_font(self.panel, 444, 49, 18, 12, "mm", MUTED, PANEL, 1, 0)
-        self._draw_panel(_JOG_CARD, "JOG XY + Z")
-        text_font(self.panel, 70, 101, 56, 12, "STEP mm", MUTED, PANEL, 1, 0)
         self._draw_step_chips()
-        self._draw_panel(_ACTION_CARD, "ACTIONS")
-        for _action, rect, label, bg, border, color in _STATIC_BUTTONS:
-            draw_button(self.panel, rect, label, bg, border, color)
+        fill(self.panel, 70, 102, 228, 1, BORDER)
+        fill(self.panel, 237, 108, 1, 144, BORDER)
+        for action, rect in _XY_RECTS.items():
+            draw_button(
+                self.panel,
+                rect,
+                action.upper(),
+                *_BUTTON_COLORS,
+                font=2,
+                height=20,
+            )
+        _draw_symbol(
+            self.panel,
+            _HOME_XY_RECT,
+            "home",
+            *_HOME_COLORS,
+        )
+        for rect, label in (
+            (_Z_PLUS_RECT, "Z+"),
+            (_Z_MINUS_RECT, "Z-"),
+        ):
+            draw_button(
+                self.panel,
+                rect,
+                label,
+                *_BUTTON_COLORS,
+                font=2,
+                height=20,
+            )
+        _draw_symbol(self.panel, _HOME_Z_RECT, "home", *_HOME_COLORS)
+
+        self._draw_panel(_CUBE_CARD, "POSITION")
+        self._cube.draw_static()
 
     def _redraw_action(self, action: str, pressed: bool) -> None:
         if redraw_nav_button(self.panel, action, "move", pressed):
@@ -205,6 +270,7 @@ class MoveScreen:
                     BUTTON_ACTIVE,
                     ACCENT,
                     ACCENT,
+                    height=14,
                     pressed=pressed,
                 )
             else:
@@ -215,13 +281,73 @@ class MoveScreen:
                     PANEL_DARK,
                     BORDER,
                     MUTED,
+                    height=14,
                     pressed=pressed,
                 )
             return
-        spec = _STATIC_BY_ACTION.get(action)
-        if spec is not None:
-            rect, label, bg, border, color = spec
-            draw_button(self.panel, rect, label, bg, border, color, pressed=pressed)
+        for candidate, rect, icon, bg, border, color in _HEADER_SYMBOLS:
+            if candidate == action:
+                _draw_symbol(
+                    self.panel,
+                    rect,
+                    icon,
+                    bg,
+                    border,
+                    color,
+                    pressed=pressed,
+                )
+                return
+        if action == "home_xy":
+            _draw_symbol(
+                self.panel,
+                _HOME_XY_RECT,
+                "home",
+                *_HOME_COLORS,
+                pressed=pressed,
+            )
+            return
+        if action == "home_z":
+            _draw_symbol(
+                self.panel,
+                _HOME_Z_RECT,
+                "home",
+                *_HOME_COLORS,
+                pressed=pressed,
+            )
+            return
+        if action in _XY_RECTS:
+            draw_button(
+                self.panel,
+                _XY_RECTS[action],
+                action.upper(),
+                *_BUTTON_COLORS,
+                font=2,
+                height=20,
+                pressed=pressed,
+            )
+            return
+        if action == "z+":
+            draw_button(
+                self.panel,
+                _Z_PLUS_RECT,
+                "Z+",
+                *_BUTTON_COLORS,
+                font=2,
+                height=20,
+                pressed=pressed,
+            )
+            return
+        if action == "z-":
+            draw_button(
+                self.panel,
+                _Z_MINUS_RECT,
+                "Z-",
+                *_BUTTON_COLORS,
+                font=2,
+                height=20,
+                pressed=pressed,
+            )
+            return
 
     def _select_step(self, index: int) -> None:
         self.step_index = index
@@ -247,7 +373,6 @@ class MoveScreen:
             ctx.run_gcode("G28 Z")
         else:
             ctx.run_gcode("G28")
-        ctx.show_page(Page.HOMING)
 
     def _activate(self, action: str, ctx: ScreenContext) -> None:
         if activate_nav(action, ctx):
@@ -291,25 +416,20 @@ class MoveScreen:
                 self._redraw_action(self._pressed, False)
                 self._pressed = None
             return False
-        items: List[Tuple[Tuple[int, int, int, int], str]] = [
-            (_EXTRUDER_RECT, "extruder"),
-            (_Y_PLUS_RECT, "y+"),
-            (_X_MINUS_RECT, "x-"),
-            (_HOME_XY_RECT, "home_xy"),
-            (_X_PLUS_RECT, "x+"),
-            (_Y_MINUS_RECT, "y-"),
-            (_Z_MINUS_RECT, "z-"),
-            (_Z_PLUS_RECT, "z+"),
-            (_HOME_Z_RECT, "home_z"),
-            (_HOME_ALL_RECT, "home_all"),
-            (_GANTRY_RECT, "gantry"),
-            (_UNLOCK_RECT, "unlock"),
-        ]
+        items: List[Tuple[Tuple[int, int, int, int], str]] = []
+        for action, rect, _icon, _bg, _border, _color in _HEADER_SYMBOLS:
+            items.append((rect, action))
         for index, rect in enumerate(_STEP_RECTS):
             items.append((rect, f"step:{index}"))
+        for action, rect in _XY_RECTS.items():
+            items.append((rect, action))
+        items.append((_HOME_XY_RECT, "home_xy"))
+        items.append((_Z_PLUS_RECT, "z+"))
+        items.append((_HOME_Z_RECT, "home_z"))
+        items.append((_Z_MINUS_RECT, "z-"))
         items.extend(((x, y, w, h), action) for x, y, w, h, action in nav_hotspots())
         for (x, y, w, h), action in items:
-            if x <= event.x < x + w and y <= event.y < y + h:
+            if contains((x, y, w, h), event.x, event.y):
                 if self._pressed is not None:
                     self._redraw_action(self._pressed, False)
                 self._pressed = action

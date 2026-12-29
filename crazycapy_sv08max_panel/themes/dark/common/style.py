@@ -7,6 +7,7 @@ from typing import Dict, Optional, Tuple
 from ....panel.serial import Panel
 from ....theme import rgb565
 from ....ui.draw import fill, text_font
+from ...coordinate_cube import CubeStyle
 
 BG = rgb565(12, 24, 29)
 PANEL = rgb565(24, 41, 47)
@@ -33,6 +34,23 @@ CHAMBER_COLOR = rgb565(150, 240, 130)
 
 SCREEN_W = 480
 SCREEN_H = 272
+
+CUBE_STYLE = CubeStyle(
+    background=PLOT_BG,
+    border=BORDER,
+    back=PANEL_DARK,
+    floor=PANEL,
+    side=BUTTON_ACTIVE,
+    top=HEADER,
+    edge=BORDER,
+    front_edge=MUTED,
+    guide=MUTED,
+    marker=ACCENT,
+    inner=PLOT_BG,
+    grid=GRID,
+    padding=12,
+    marker_radius=4,
+)
 
 
 def contains(rect: Tuple[int, int, int, int], x: int, y: int) -> bool:
