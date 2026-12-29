@@ -18,10 +18,17 @@ crazycapy_sv08max_panel/
 │   ├── move.py              # stock MoveScreen
 │   └── ...
 └── themes/
-    ├── __init__.py          # discovery + loader
-    └── dark/
-        ├── __init__.py      # explicit package marker
-        └── main.py          # custom canvas MainScreen (page 1)
+    ├── __init__.py          # discovery + metadata/page loader
+    ├── custom_common.py     # shared helpers for derived custom pages
+    ├── dark/                # base custom canvas theme
+    │   ├── __init__.py
+    │   ├── main.py
+    │   └── ...
+    └── industrial/               # derived theme example
+        ├── theme.py         # BASE, PALETTE, COLOR_MAP, HEAT_PALETTE
+        ├── common/nav.py    # optional theme navigation override
+        ├── main.py
+        └── printing.py
 ```
 
 - One directory per theme: `themes/<theme>/`. Use letters, digits and `_`
@@ -32,12 +39,48 @@ crazycapy_sv08max_panel/
 - Override a page by adding `<module>.py` with the same module name and class
   name as stock, e.g. `themes/dark/main.py` exports `MainScreen` to override
   `screens/main.py`.
+- Derived themes should define `theme.py` and do **not** need to copy any page
+  files they do not want to change:
+  ```python
+  BASE = "dark"          # inherit missing pages/overlays from this theme
+  PALETTE = {"accent": rgb565(...)}  # partial overrides merge with base
+  COLOR_MAP = {dark.BG: rgb565(...)} # extra/overlay colors to recolor
+  HEAT_PALETTE = {"off": rgb565(...)} # HeatPalette or partial field mapping
+  ```
+  `PALETTE`, `COLOR_MAP` and `HEAT_PALETTE` are optional and merge with the base
+  chain (ending at stock/dark defaults). Inherited Dark pages are recolored at
+  the panel boundary by `PalettePanel`, which rewrites color arguments in
+  `fill`/`line`/`draw`/`cir`/`cirs`/`xstr` and `.pco`/`.bco` commands.
+  In custom theme pages use `P = load_theme_palette("industrial")` (or package name)
+  or import the resolved palette through `themes/__init__.py`; the current
+  `HEAT_PALETTE` is applied globally by the app so `heat_color()` and
+  `target_color()` follow the selected theme automatically.
+  Import any page/overlay of the base theme if useful; only add overrides for
+  layout/behavior that genuinely differs.
 - Themes are discovered from folder names automatically; the Theme page and
   config comment update without a registry change.
 - Put shared non-page helpers in `themes/<theme>/common/` (for example
   `style.py`, `heaters.py`, `nav.py`) so page override files stay visually
   separate. The loader only looks for page modules directly in
   `themes/<theme>/`.
+- Thermal history graphs should reuse `themes/thermal_graph.py` (`ThermalGraph`)
+  so custom Main/Printing pages get the same incremental 30-minute updates as
+  Dark instead of repainting the whole graph each tick. Shared canvas pages can
+  also set palette fields such as `TempSetupPalette.back_label` (defaults to
+  `BACK`; the keypad page also has a top-left Back button for non-Stock themes).
+- Optional navigation theming: add `themes/<theme>/common/nav.py` exporting the
+  sidebar interface (`draw_sidebar`, `nav_hotspots`, `redraw_nav_button`,
+  `hit_nav`, `activate_nav`, `draw_nav_button`, `nav_index`). The app sets the
+  active theme before building screens; `themes/dark/common/nav.py` dispatches
+  to the active theme's module and falls back to `nav_base.py` otherwise. Theme
+  nav modules can reuse `themes/dark/common/nav_base.py` for `NAV_BUTTONS`,
+  `NAV_PAGES`, geometry, and `_ICON_BITMAPS`. The default sidebar slots are
+  `x=4..56`, `y=8/72/136/200`, `h=58`; the pages using it are `main`, `move`,
+  `settings`, `language`, `about`, `calibration`, `wifi_setup`, `filament`.
+  Restyling the rail is drop-in; moving it outside the left 62 px column also
+  requires overriding/reflowing those pages' layouts. See `themes/industrial/common/nav.py`
+  (bottom numbered tabs) and `themes/industrial/{move,settings,language,about,calibration,wifi_setup,filament}.py`
+  for the reflowed pages and relocated Back button.
 - Optional Klipper/Moonraker popup theming: add
   `themes/<theme>/common/overlays.py` exporting `OVERLAY_STYLE = OverlayStyle(...)`
   using `ui.overlay_style.OverlayStyle`. Stock defaults to the same canvas
@@ -52,9 +95,11 @@ crazycapy_sv08max_panel/
   `warning_modal` and `error_modal` with `OverlaySeverityStyle(accent, panel,
   border, body, border_width)` for distinct header/body tints and borders.
 
-- Prefer subclassing the stock screen class in theme overrides and reusing its
-  `handle_component`/`handle_slider`/action helpers; override only drawing and
-  touch handling so behavior stays shared and disk/code size stays small.
+- Prefer subclassing the stock or base screen class in theme overrides and
+  reusing its `handle_component`/`handle_slider`/action helpers; override only
+  drawing and touch handling so behavior stays shared and disk/code size stays
+  small. `themes/custom_common.py` holds shared helpers for derived custom
+  Main/Printing pages (heater readouts, thermal graph, hotspots, buttons).
 
 ## Screen contract
 
@@ -103,9 +148,12 @@ crazycapy_sv08max_panel/
 
 - `themes/__init__.py` provides `available_themes()`, `normalize_theme()`,
   `resolve_theme_info()` and `load_screen_class()`.
-- Resolution per page: `themes/<selected>/<module>.py`, else
-  `screens/<module>.py`.
-- Missing override is normal and silently uses stock. Constructor/import
+- Resolution per page: `themes/<selected>/<module>.py`, else the selected
+  theme's `BASE` chain (e.g. `themes/dark/<module>.py`), else
+  `screens/<module>.py`. The same base fallback applies to
+  `common/overlays.py` and `theme.py` metadata; partial `PALETTE`,
+  `COLOR_MAP` and `HEAT_PALETTE` values inherit from their base.
+- Missing override is normal and silently uses the base (or stock). Constructor/import
   failures in an override also fall back to stock instead of crashing the app.
   Normal pages log:
   - `panel: page -> 10 "dark"` (override loaded)
@@ -135,20 +183,24 @@ crazycapy_sv08max_panel/
 
 1. Create `themes/<name>/__init__.py`.
 2. Add only the page overrides needed, e.g. `themes/<name>/move.py`.
-3. Test on desktop:
+3. For a derived theme, start with only `theme.py` (`BASE = "dark"`) and add
+   custom `main.py`/`printing.py` only if the layout should differ; verify
+   `load_theme_color_map()`/`load_heat_palette()`/`load_theme_palette()`.
+4. Test on desktop:
    - import the class from
      `crazycapy_sv08max_panel.themes.<name>.<module>`;
-   - test rendering/touch/state transitions with `FakePanel`;
+   - test rendering/touch/state transitions with `FakePanel`, including
+     inherited pages wrapped in `PalettePanel` with the theme color map;
    - test theme lookup/fallback and that tests never read/write the real
      `~/printer_data/config/crazycapy-sv08max-panel.cfg` (use a temp
      `theme_file` or env override).
-4. Run from repo root:
+5. Run from repo root:
    ```bash
    python3 -m unittest discover -s tests
    ruff check .
    mypy crazycapy_sv08max_panel
    ```
-5. Deploy to printer dev checkout and verify with `sudo tools/test-panel.sh`
+6. Deploy to printer dev checkout and verify with `sudo tools/test-panel.sh`
    (see `skills/deploy-and-test/SKILL.md`). Check log line shows expected page
    theme/fallback and navigate back and forth to verify `reset()` redraws.
-6. Keep changes local; commit/push/PR only when explicitly asked.
+7. Keep changes local; commit/push/PR only when explicitly asked.

@@ -45,7 +45,7 @@ driven through Moonraker. It replaces the original Sovol `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `crazycapy_sv08max_panel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 354 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 373 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping, themes/screens, overlay/app behavior).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - CI runs unit tests, Ruff, and Mypy on Python 3.9 and 3.12; on-printer
@@ -134,10 +134,26 @@ Short rules (full workflow, screen contracts, hints and checklist:
 - Keep an explicit `__init__.py` in each theme directory. Theme names come from
   directory names (`[A-Za-z0-9_]+`, lowercase recommended); `stock` is reserved
   and means “use `screens/` everywhere” (no `themes/stock/`).
+- Derived themes add `theme.py` with `BASE = "dark"`, optional `PALETTE`,
+  `COLOR_MAP` and `HEAT_PALETTE` metadata. Missing pages and overlays inherit
+  from the base theme; inherited Dark pages are recolored at panel output by
+  `PalettePanel` using the composed color map. Partial metadata (palette
+  values, color map entries, heat fields) falls back to the base theme/stock.
+  Built-in themes: `dark` (base), `industrial`.
+- Navigation is themeable too: `themes/<theme>/common/nav.py` can override the
+  Dark sidebar interface (`draw_sidebar`, `nav_hotspots`,
+  `redraw_nav_button`, `hit_nav`, `activate_nav`, `draw_nav_button`). The app
+  sets the active theme; `themes/dark/common/nav.py` dispatches to the active
+  theme override or falls back to `nav_base.py`. Sidebar pages are `main`,
+  `move`, `settings`, `language`, `about`, `calibration`, `wifi_setup`,
+  `filament` (plus custom Main/Printing pages). Moving the rail outside the
+  left 62 px column also requires reflowing those page layouts; Industrial does this
+  with bottom numbered tabs and theme-owned Move/Settings/Language/About/
+  Calibration/Wi-Fi/Filament overrides.
 - An override must match the stock module/class name and constructor signature.
-  Resolution falls back per page to `screens/<module>.py`; missing override is
-  normal, import errors fall back with an inline note on the existing
-  `panel: page -> ...` log line (no extra warning spam).
+  Resolution falls back per page to the base theme, then `screens/<module>.py`;
+  missing override is normal, import errors fall back with an inline note on
+  the existing `panel: page -> ...` log line (no extra warning spam).
 - Custom canvas pages draw on stock page 1, set `display_page`, hide `t0`, use
   raw `TouchEvent`, and must avoid full-screen redraws every 0.5 s tick.
 - Theme selection is **Setup → Theme** (`screens/theme_select.py`), persisted

@@ -6,10 +6,10 @@ A modern, open-source touch UI for the **stock Sovol SV08 Max TJC panel**,
 running through **Moonraker** — no screen flashing, no Klipper plugin, and no
 Demon Tools required.
 
-Stock pages stay compatible, while the optional **Dark theme** turns the panel
-into a fast, custom canvas interface with live controls for printing,
-temperatures, files, Wi-Fi, calibration, filament and more. Pick **Stock** or
-**Dark** directly on the panel; pages never get stuck or leave you stranded.
+Stock pages stay compatible, while the optional **Dark** and derived themes turn
+the panel into a fast, custom canvas interface with live controls for printing,
+temperatures, files, Wi-Fi, calibration, filament and more. Pick a theme
+directly on the panel; pages never get stuck or leave you stranded.
 
 - Works with **stock Sovol Klipper** and **latest mainline Klipper**
 - **Demon Tools supported, never required**
@@ -22,8 +22,9 @@ temperatures, files, Wi-Fi, calibration, filament and more. Pick **Stock** or
 
 ## Highlights
 
-- **Two complete themes** — Stock styling for a familiar look, or the Dark
-  canvas UI with sidebar navigation and live redraws.
+- **Themes for every taste** — Stock, Dark and **Industrial**. Derived
+  themes recolor inherited Dark pages automatically, while each has its own
+  Main and Printing layouts and heat palette.
 - **Live dashboard** — nozzle, bed and chamber temperatures with a 30-minute
   thermal graph, heater power, heat colors and touch keypads.
 - **Handy temperature presets** — filament load/unload temperatures plus bed
@@ -61,6 +62,11 @@ Stock and Dark themes on the same 480×272 panel.
 - **Dark** theme adds custom canvas pages across Main, Printing, Adjust, Move,
   Files, Settings/System, Language, Theme, Wi-Fi, Calibration, About, Filament
   and related dialogs.
+- **Industrial** builds on Dark: it defines a palette, colors and heat
+  stops plus custom Main, Move and Printing dashboards and its own navigation,
+  and inherits all other pages with automatic palette remapping (including
+  overlays and heat/target colors). Industrial uses bottom numbered tabs across its
+  pages.
 - Switch themes on the panel from **Setup → Theme**. The choice is saved beside
   `printer.cfg` in `printer_data/config/crazycapy-sv08max-panel.cfg` and reloads
   automatically if edited in Mainsail.
@@ -260,12 +266,13 @@ CI runs the same checks on Python 3.9 and 3.12 for every pull request.
 
 ## Status
 
-The SV08 Max v1 feature set is complete: custom canvas Stock/Dark themes,
+The SV08 Max v1 feature set is complete: custom canvas Stock/Dark themes plus
+derived Industrial theme,
 dashboard and thermal graph, printing and calibration, filament controls,
 Files/USB/Recent browser, full on-panel Wi-Fi setup, macro prompts, live
 messages, PLR integration and safe stock fallback.
 
-**354 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.
+**373 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.
 
 ## Credits
 
