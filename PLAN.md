@@ -58,7 +58,8 @@
 | `compat/sv08max/pages.py`, `objects.py` | Stock page/widget IDs and object names |
 | `screens/*.py` | Per-page behavior and TFT writes; `themes/<theme>/theme.py` palette/base/heat metadata plus optional `<page>.py` overrides; derived themes inherit their base theme and recolor via `COLOR_MAP` |
 | `themes/__init__.py`, `themes/shared/` | Theme discovery/fallback and shared canvas primitives (`CoordinateCube`, `PrintPreview`, `ThermalGraph`, glyphs, touch/action helpers) |
-| `ui/app.py` | Main event loop, navigation, processing/calibration tasks, stock switch |
+| `ui/app.py` | Composition root, event loop, navigation, `ScreenContext` façade |
+| `ui/{theme,print,files}_controller.py`, `ui/screen_factory.py` | Theme/config/screen construction, print thumbnail/cancel controller, file-browser async actions |
 | `ui/message_overlay.py`, `ui/prompt_overlay.py` | Full-screen paged overlays and info-banner handling |
 | `system_info.py`, `formatting.py`, `theme.py` | Version/diagnostic strings, duration/distance formatting, colours |
 | `plr.py` | Autodetected stock-PLR controller, tiny runtime state, resume/cancel commands and prefix handling |

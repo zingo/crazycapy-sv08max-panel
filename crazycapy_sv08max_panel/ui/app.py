@@ -8,23 +8,11 @@ import os
 import signal
 import subprocess
 import time
-from typing import Dict, List, Optional, Union, cast
+from typing import Any, Dict, List, Optional, Union, cast
 
-from .. import themes
-from ..chamber import normalize_selection
 from ..compat.sv08max.pages import Page, describe_component
 from ..config import (
     Config,
-    ensure_ui_settings_file,
-    load_chamber_display,
-    load_ignored_errors_file,
-    load_language_file,
-    load_theme_file,
-    save_chamber_display,
-    save_ignored_errors_file,
-    save_language_file,
-    save_theme_file,
-    theme_file_mtime,
 )
 from ..dry_run import apply_dry_gcode
 from ..file_browser import FileBrowser
@@ -46,11 +34,11 @@ from ..panel.serial import Panel
 from ..plr import PlrController
 from ..screens.base import Screen
 from ..screens.placeholders import not_implemented
-from ..theme import set_heat_palette
-from .message_overlay import MessageOverlay
-from .overlay_style import DEFAULT_OVERLAY_STYLE
+from .files_controller import FilesController
 from .palette_panel import PalettePanel
-from .prompt_overlay import PromptOverlay
+from .print_controller import PrintController
+from .screen_factory import build_screens
+from .theme_controller import ThemeController
 
 log = logging.getLogger(__name__)
 _STOP = object()
@@ -76,6 +64,47 @@ _RETURN_PAGES = {
 
 
 class App:
+    main: Any
+    prompt_overlay: Any
+    message_overlay: Any
+    wifi: Any
+    network_ui: Any
+    wifi_list: Any
+    wifi_scanning: Any
+    wifi_keyboard: Any
+    wifi_connecting: Any
+    wifi_succeed: Any
+    wifi_failed: Any
+    wifi_dialog: Any
+    calibration: Any
+    auto_leveling: Any
+    vibration_calibrating: Any
+    pid_calibrating: Any
+    saving: Any
+    settings: Any
+    language: Any
+    about: Any
+    fan: Any
+    printing: Any
+    operate: Any
+    move: Any
+    move_error: Any
+    homing: Any
+    stopping: Any
+    finish: Any
+    filament: Any
+    filament_tools: Any
+    filament_error: Any
+    pause_tip: Any
+    stop_confirm: Any
+    plr_prompt: Any
+    keypad: Any
+    chamber_tip: Any
+    theme_select: Any
+    temp_setup: Any
+    files_screen: Any
+    _screens: Dict[Page, Screen]
+
     def __init__(
         self,
         config: Config,
@@ -86,9 +115,6 @@ class App:
         self.start_page = start_page
         self.state = state
         self.state.language = config.ui.language
-        self._default_language = config.ui.language
-        self._default_ignored_errors = list(config.ui.ignored_errors)
-        self._ignored_errors = list(self._default_ignored_errors)
         self.events: asyncio.Queue = asyncio.Queue()
         self.panel = cast(
             Panel,
@@ -104,315 +130,100 @@ class App:
         )
         self.moonraker = MoonrakerClient(config.moonraker.websocket, state, config.moonraker.url)
         self.file_browser = FileBrowser(self.moonraker)
-        theme_path = self.config.ui.theme_file
-        self._apply_file_settings(theme_path)
-        loaded_theme = load_theme_file(theme_path)
-        source_theme = loaded_theme or self.config.ui.theme
-        self._theme, self._theme_note = themes.resolve_theme_info(source_theme)
-        state.ui_theme = self._theme
-        state.chamber_selection = load_chamber_display(theme_path)
-        ensure_ui_settings_file(
-            theme_path,
-            theme=self._theme,
-            chamber_display=state.chamber_selection,
-            language=self.config.ui.language,
-            ignored_errors=self._ignored_errors,
-        )
-        self._theme_file_mtime = theme_file_mtime(theme_path)
-        self._theme_fallbacks: Dict[str, str] = {}
-        self._apply_theme_palette()
-        self._build_screens()
-        self._current_page: Optional[Page] = None
-        self._print_message_active = False
-        self._last_print_state = state.print_state
-        self._page_stack: list[Page] = []
         self._tasks: set[asyncio.Task] = set()
-        self._calibration_task: Optional[asyncio.Task] = None
-        self._print_thumb_for = ""
-        self._print_thumb_task: Optional[asyncio.Task] = None
-        self._print_start_until = 0.0
-        self._stop_task: Optional[asyncio.Task] = None
-        self._wifi_task: Optional[asyncio.Task] = None
+        self._current_page: Optional[Page] = None
         self._display_page: Optional[int] = None
         self._panel_session = getattr(self.panel, "session", 0)
-        self._switching_to_stock = False
         self._overlay_touch_guard_until = 0.0
+        self._switching_to_stock = False
+        self._last_print_state = state.print_state
+        self._page_stack: list[Page] = []
+        self._print_message_active = False
+        self._calibration_task: Optional[asyncio.Task] = None
+        self._wifi_task: Optional[asyncio.Task] = None
         self.plr = PlrController()
         self._plr_resume_pending = False
         self._plr_resume_until = 0.0
 
-    def _build_screens(self) -> None:
-        self._theme_fallbacks = {}
-
-        def make(module: str, name: str, *args, **kwargs):
-            cls = themes.load_screen_class(module, name, self._theme, self._theme_fallbacks)
-            try:
-                return cls(*args, **kwargs)
-            except Exception:
-                if self._theme == "stock":
-                    raise
-                self._theme_fallbacks[name] = f'"{self._theme}/{module}" init failed'
-                stock_cls = themes.load_screen_class(module, name, "stock")
-                return stock_cls(*args, **kwargs)
-
-        self.main = make(
-            "main",
-            "MainScreen",
-            self.panel,
-            self.state,
-            self.config.ui,
-            display_page=self.config.panel.canvas_page,
+        self._theme_controller = ThemeController(
+            config, state, self.panel, self._build_screens, self._redraw_current
         )
-        overlay_style = themes.load_overlay_style(self._theme) or DEFAULT_OVERLAY_STYLE
-        self.prompt_overlay = PromptOverlay(
-            self.panel,
-            overlay_style,
-            canvas_page=self.config.panel.canvas_page,
-        )
-        self.message_overlay = MessageOverlay(
-            self.panel,
-            overlay_style,
-            canvas_page=self.config.panel.canvas_page,
-        )
-        self.wifi = make("wifi", "WifiScreen", self.panel)
-        self.network_ui = make(
-            "wifi_setup",
-            "NetworkUi",
-        )
-        self.wifi_list = make(
-            "wifi_setup", "WifiListScreen", self.panel, self.state, self.network_ui
-        )
-        self.wifi_scanning = make("wifi_setup", "WifiScanningScreen", self.panel)
-        self.wifi_keyboard = make("wifi_setup", "WifiKeyboardScreen", self.panel, self.network_ui)
-        self.wifi_connecting = make("wifi_setup", "WifiConnectingScreen", self.panel)
-        self.wifi_succeed = make("wifi_setup", "WifiSucceedScreen", self.panel, self.network_ui)
-        self.wifi_failed = make("wifi_setup", "WifiFailedScreen", self.panel)
-        self.wifi_dialog = make(
-            "wifi_setup", "WifiDialogScreen", self.panel, self.state, self.network_ui
-        )
-        self.calibration = make("calibration", "CalibrationScreen", self.panel, self.state)
-        self.auto_leveling = make("calibration_status", "AutoLevelingScreen", self.panel)
-        self.vibration_calibrating = make(
-            "calibration_status", "VibrationCalibratingScreen", self.panel
-        )
-        self.pid_calibrating = make("calibration_status", "PidCalibratingScreen", self.panel)
-        self.saving = make("calibration_status", "SavingScreen", self.panel)
-        self.settings = make("settings", "SettingsScreen", self.panel, self.state)
-        self.language = make("language", "LanguageScreen", self.panel, self.state)
-        self.about = make("about", "AboutScreen", self.panel, self.state)
-        self.fan = make(
-            "fan",
-            "FanScreen",
-            self.panel,
-            self.state,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.printing = make(
-            "printing",
-            "PrintingScreen",
-            self.panel,
-            self.state,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.operate = make("operate", "OperateScreen", self.panel, self.state)
-        self.move = make("move", "MoveScreen", self.panel, self.state)
-        self.move_error = make(
-            "move_error",
-            "MoveErrorScreen",
-            self.panel,
-            self.state,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.homing = make(
-            "homing",
-            "HomingScreen",
-            self.panel,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.stopping = make(
-            "stopping",
-            "StoppingScreen",
-            self.panel,
-            self.state,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.finish = make(
-            "finish",
-            "FinishScreen",
-            self.panel,
-            self.state,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.filament = make("filament", "FilamentScreen", self.panel, self.state)
-        self.filament_tools = make("filament", "FilamentToolsScreen", self.panel, self.state)
-        self.filament_error = make(
-            "filament_error",
-            "FilamentErrorScreen",
-            self.panel,
-            self.state,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.pause_tip = make("pause_tip", "PauseTipScreen", self.panel)
-        self.stop_confirm = make(
-            "stop_confirm",
-            "StopConfirmScreen",
-            self.panel,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.plr_prompt = make(
-            "plr_prompt",
-            "PlrPromptScreen",
-            self.panel,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.keypad = make(
-            "keypad",
-            "KeypadScreen",
-            self.state,
-            self.panel,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.chamber_tip = make(
-            "chamber_tip",
-            "ChamberTipScreen",
-            self.panel,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.theme_select = make(
-            "theme_select",
-            "ThemeSelectScreen",
-            self.panel,
-            self.state,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.temp_setup = make(
-            "temp_setup",
-            "TempSetupScreen",
-            self.panel,
-            self.state,
-            display_page=self.config.panel.canvas_page,
-        )
-        self.files_screen = make(
-            "files",
-            "FilesScreen",
-            self.panel,
-            self.state,
+        self._build_screens()
+        self._print_controller = PrintController(
+            state,
             self.file_browser,
-            display_page=self.config.panel.canvas_page,
+            self.moonraker,
+            self.plr,
+            self.spawn_task,
+            lambda *args, **kwargs: self.show_page(*args, **kwargs),
+            lambda script: self.run_gcode(script),
         )
-        self._screens: Dict[Page, Screen] = {
-            screen.page: screen
-            for screen in (
-                self.main,
-                self.wifi,
-                self.wifi_list,
-                self.wifi_scanning,
-                self.wifi_keyboard,
-                self.wifi_connecting,
-                self.wifi_succeed,
-                self.wifi_failed,
-                self.wifi_dialog,
-                self.calibration,
-                self.auto_leveling,
-                self.vibration_calibrating,
-                self.pid_calibrating,
-                self.saving,
-                self.settings,
-                self.language,
-                self.about,
-                self.fan,
-                self.printing,
-                self.operate,
-                self.move,
-                self.move_error,
-                self.homing,
-                self.stopping,
-                self.finish,
-                self.filament,
-                self.filament_tools,
-                self.filament_error,
-                self.pause_tip,
-                self.stop_confirm,
-                self.plr_prompt,
-                self.keypad,
-                self.chamber_tip,
-                self.theme_select,
-                self.temp_setup,
-                self.files_screen,
-            )
-        }
+        self._files_controller = FilesController(
+            self.file_browser,
+            state,
+            self.spawn_task,
+            lambda: self._current_page,
+            lambda: self._current_screen(),
+            lambda: self.files_screen,
+            lambda screen: self._update_screen(screen),
+            lambda script: self.run_gcode(script),
+            lambda *args, **kwargs: self.show_page(*args, **kwargs),
+            self._print_controller.note_print_start,
+        )
+
+    def _build_screens(self) -> None:
+        built, page_screens = build_screens(
+            self.panel,
+            self.state,
+            self.config,
+            self.file_browser,
+            self._theme_controller.theme,
+            self._theme_controller.fallbacks,
+        )
+        for name, screen in built.items():
+            setattr(self, name, screen)
+        self._screens = page_screens
+
+    def spawn_task(self, coro) -> Optional[asyncio.Task]:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            coro.close()
+            return None
+        task = loop.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
+
+    @property
+    def _theme(self) -> str:
+        return self._theme_controller.theme
+
+    @property
+    def _theme_fallbacks(self) -> Dict[str, str]:
+        return self._theme_controller.fallbacks
+
+    @property
+    def _stop_task(self) -> Optional[asyncio.Task]:
+        return self._print_controller.stop_task
 
     def current_theme(self) -> str:
-        return self._theme
+        return self._theme_controller.theme
 
     def set_theme(self, theme: str) -> None:
-        selected, note = themes.resolve_theme_info(theme)
-        self.state.ui_theme = selected
-        self._theme_note = note
-        if selected != self._theme:
-            self._apply_theme(selected)
-        path = self.config.ui.theme_file
-        if save_theme_file(path, selected):
-            self._theme_file_mtime = theme_file_mtime(path)
-        else:
-            log.warning("panel: could not save theme to %s", path)
+        self._theme_controller.set_theme(theme)
 
     def set_chamber_display(self, selection: object) -> None:
-        normalized = normalize_selection(selection)
-        self.state.chamber_selection = normalized
-        path = self.config.ui.theme_file
-        if save_chamber_display(path, normalized):
-            self._theme_file_mtime = theme_file_mtime(path)
-        else:
-            log.warning("panel: could not save chamber display to %s", path)
+        self._theme_controller.set_chamber_display(selection)
 
     def _apply_file_settings(self, path: str) -> None:
-        language = load_language_file(path)
-        self.config.ui.language = language if language is not None else self._default_language
-        self.state.language = self.config.ui.language
-        ignored = load_ignored_errors_file(path)
-        self._ignored_errors = (
-            list(ignored) if ignored is not None else list(self._default_ignored_errors)
-        )
-        self.state.messages.configure(self._ignored_errors, self.config.ui.error_auto_dismiss_sec)
+        self._theme_controller.apply_file_settings(path)
 
     def set_language(self, language: str) -> None:
-        value = str(language).strip()
-        if not value:
-            return
-        self.config.ui.language = value
-        self.state.language = value
-        path = self.config.ui.theme_file
-        if save_language_file(path, value):
-            self._theme_file_mtime = theme_file_mtime(path)
-        else:
-            log.warning("panel: could not save language to %s", path)
+        self._theme_controller.set_language(language)
 
     def set_ignored_errors(self, errors: List[str]) -> None:
-        normalized = [
-            str(item).strip() for item in errors if isinstance(item, str) and item.strip()
-        ]
-        self._ignored_errors = normalized
-        self.state.messages.configure(normalized, self.config.ui.error_auto_dismiss_sec)
-        path = self.config.ui.theme_file
-        if save_ignored_errors_file(path, normalized):
-            self._theme_file_mtime = theme_file_mtime(path)
-        else:
-            log.warning("panel: could not save ignored errors to %s", path)
-
-    def _apply_theme_palette(self) -> None:
-        themes.set_active_theme(self._theme)
-        panel = self.panel
-        if isinstance(panel, PalettePanel):
-            panel.set_color_map(themes.load_theme_color_map(self._theme))
-        set_heat_palette(themes.load_heat_palette(self._theme))
-
-    def _apply_theme(self, theme: str) -> None:
-        self._theme = theme
-        self._apply_theme_palette()
-        self._build_screens()
-        if self._current_page is not None:
-            self._redraw_current()
+        self._theme_controller.set_ignored_errors(errors)
 
     def _sync_panel_session(self) -> None:
         session = getattr(self.panel, "session", 0)
@@ -429,34 +240,10 @@ class App:
             self._redraw_current()
 
     def _sync_theme(self) -> None:
-        path = self.config.ui.theme_file
-        mtime = theme_file_mtime(path)
-        if mtime != self._theme_file_mtime:
-            self._theme_file_mtime = mtime
-            loaded = load_theme_file(path)
-            self.state.ui_theme = loaded if loaded is not None else self.config.ui.theme
-            self.state.chamber_selection = load_chamber_display(path)
-            self._apply_file_settings(path)
-        requested = self.state.ui_theme or self.config.ui.theme
-        if requested == self._theme:
-            return
-        selected, note = themes.resolve_theme_info(requested)
-        self._theme_note = note
-        if selected != self.state.ui_theme:
-            self.state.ui_theme = selected
-        if selected != self._theme:
-            self._apply_theme(selected)
+        self._theme_controller.sync()
 
     def _page_log_info(self, screen: Optional[Screen]) -> tuple[str, Optional[str]]:
-        fallback = self._theme_fallbacks.get(type(screen).__name__) if screen is not None else None
-        theme = "stock" if fallback else self._theme
-        notes: list[str] = []
-        if self._theme_note:
-            notes.append(self._theme_note)
-        if fallback:
-            notes.append(fallback)
-        note = "; ".join(dict.fromkeys(notes)) if notes else None
-        return theme, note
+        return self._theme_controller.page_log_info(screen)
 
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
@@ -621,203 +408,17 @@ class App:
             target = Page.MAIN
         self.show_page(target, track=False)
 
-    @staticmethod
-    def _should_use_direct_cancel(error: str) -> bool:
-        lowered = error.lower()
-        if not lowered:
-            return False
-        if any(marker in lowered for marker in ("not connected", "timeout", "timed out")):
-            return False
-        return True
-
-    async def _gcode_cancel_request(self, script: str, timeout: float) -> tuple[bool, str]:
-        task = asyncio.create_task(self.moonraker.gcode_response(script, timeout=timeout))
-        try:
-            while not task.done():
-                if self.state.print_state not in ("printing", "paused"):
-                    task.cancel()
-                    try:
-                        await task
-                    except asyncio.CancelledError:
-                        pass
-                    return True, ""
-                await asyncio.wait({task}, timeout=0.5)
-            return task.result()
-        finally:
-            if not task.done():
-                task.cancel()
-                try:
-                    await task
-                except asyncio.CancelledError:
-                    pass
-
-    async def _stop_print_loop(self) -> None:
-        attempt = 0
-        direct_cancel = False
-        try:
-            while self.state.print_state in ("printing", "paused"):
-                attempt += 1
-                if direct_cancel:
-                    self.state.stop_status = "Stopping - using direct cancel..."
-                    script = "CANCEL_PRINT_BASE\nTURN_OFF_HEATERS"
-                else:
-                    if attempt == 1:
-                        self.state.stop_status = "Stopping, please wait..."
-                    else:
-                        self.state.stop_status = f"Still stopping - retrying (attempt {attempt})..."
-                    script = "CANCEL_PRINT"
-                ok, error = await self._gcode_cancel_request(script, CANCEL_TIMEOUT)
-                if self.state.print_state not in ("printing", "paused"):
-                    break
-                if not direct_cancel and self._should_use_direct_cancel(error):
-                    direct_cancel = True
-                    continue
-                if ok:
-                    self.state.stop_status = "Stopping, please wait..."
-                    await asyncio.sleep(1.0)
-                elif error == "timeout":
-                    self.state.stop_status = "Still stopping - Klipper is busy, please wait..."
-                    await asyncio.sleep(3.0)
-                elif direct_cancel:
-                    self.state.stop_status = (
-                        f"Direct stop pending - retrying (attempt {attempt + 1})..."
-                    )
-                    await asyncio.sleep(3.0)
-                else:
-                    self.state.stop_status = f"Stop failed - retrying (attempt {attempt + 1})..."
-                    await asyncio.sleep(3.0)
-        finally:
-            if self._stop_task is asyncio.current_task():
-                self._stop_task = None
-                self.state.stop_status = ""
-
     def request_files(self, tab: int, page: int) -> None:
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        self.file_browser.loading = True
-        self.file_browser.error = ""
-        task = loop.create_task(self._load_files_page(tab, page))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-
-    async def _load_files_page(self, tab: int, page: int) -> None:
-        await self.file_browser.load_page(tab, page)
-        if self._current_page == Page.FILES:
-            self._update_screen(self._current_screen())
-            if tab == 2 and self.files_screen.tab == 2 and self.files_screen.detail is None:
-                self._schedule_usb_metadata_scan()
-
-    def _schedule_usb_metadata_scan(self) -> None:
-        entries = [
-            entry
-            for entry in self.file_browser.page_entries(2, self.files_screen.page_index)
-            if entry.needs_metadata_scan
-        ]
-        if not entries:
-            return
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        task = loop.create_task(self._scan_usb_metadata(entries))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-
-    async def _scan_usb_metadata(self, entries: list) -> None:
-        changed = False
-        for entry in entries:
-            try:
-                if await self.file_browser.scan_entry_metadata(entry):
-                    changed = True
-            except Exception as exc:
-                log.debug(
-                    "files: USB metadata scan failed %s: %s",
-                    getattr(entry, "path", ""),
-                    exc,
-                )
-        if changed and self._current_page == Page.FILES:
-            self.file_browser.revision += 1
-            self._update_screen(self._current_screen())
+        self._files_controller.request_files(tab, page)
 
     def request_file_detail(self, entry: object) -> None:
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        task = loop.create_task(self._load_file_detail(entry))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-
-    async def _load_file_detail(self, entry: object) -> None:
-        await self.file_browser.load_large_thumbnail(entry)  # type: ignore[arg-type]
-        if self._current_page == Page.FILES:
-            self._update_screen(self._current_screen())
+        self._files_controller.request_file_detail(entry)
 
     def delete_file(self, entry: object) -> None:
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        task = loop.create_task(self._delete_file(entry))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-
-    async def _delete_file(self, entry: object) -> None:
-        path = str(getattr(entry, "path", ""))
-        error = ""
-        try:
-            await self.file_browser.delete_entry(entry)  # type: ignore[arg-type]
-        except Exception as exc:
-            error = str(exc) or exc.__class__.__name__
-            log.warning("files: delete failed %s: %s", path, error)
-            self.state.messages.warning(f"Delete failed: {error}", "Files")
-        else:
-            self.state.messages.info("File deleted", "Files", timeout=4.0)
-        self.files_screen.delete_finished(path, error)
-        if self._current_page == Page.FILES:
-            self._update_screen(self._current_screen())
+        self._files_controller.delete_file(entry)
 
     def copy_and_print_file(self, entry: object) -> None:
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        task = loop.create_task(self._copy_and_print_file(entry))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-
-    async def _copy_and_print_file(self, entry: object) -> None:
-        path = str(getattr(entry, "path", ""))
-        error = ""
-        prefix = ""
-        destination = ""
-        try:
-            if self.state.klippy_state != "ready" or self.state.print_state in (
-                "printing",
-                "paused",
-            ):
-                error = "Printer is not ready to print"
-            else:
-                destination = await self.file_browser.copy_entry_to_printer(
-                    entry  # type: ignore[arg-type]
-                )
-        except Exception as exc:
-            error = str(exc) or exc.__class__.__name__
-            prefix = "Copy failed: "
-            log.warning("files: copy failed %s: %s", path, error)
-        if error:
-            self.state.messages.warning(f"{prefix}{error}", "Files")
-            self.files_screen.copy_finished(path, error)
-            if self._current_page == Page.FILES:
-                self._update_screen(self._current_screen())
-            return
-        filename = destination.replace('"', "'")
-        self.run_gcode(f'SDCARD_PRINT_FILE FILENAME="{filename}"')
-        self.files_screen.copy_finished(path, "")
-        self._print_start_until = time.monotonic() + 60.0
-        self.show_page(Page.PRINTING)
+        self._files_controller.copy_and_print_file(entry)
 
     def resume_plr(self) -> None:
         self.plr.detect(self.state)
@@ -832,7 +433,7 @@ class App:
         self.run_gcode(self.plr.resume_script())
         self._plr_resume_pending = True
         self._plr_resume_until = time.monotonic() + 30.0
-        self._print_start_until = time.monotonic() + 60.0
+        self._print_controller.note_print_start()
         self.show_page(Page.PRINTING)
 
     def cancel_plr_prompt(self) -> None:
@@ -842,15 +443,7 @@ class App:
         self.show_page(Page.MAIN)
 
     def cancel_print(self) -> None:
-        for script in self.plr.request_cancel(self.state):
-            self.run_gcode(script)
-        self.state.stop_status = "Stopping, please wait..."
-        if self._stop_task is not None and not self._stop_task.done():
-            self._stop_task.cancel()
-        task = asyncio.create_task(self._stop_print_loop())
-        self._stop_task = task
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self._print_controller.cancel_print()
 
     def show_page(self, target: Union[Page, int], *, track: bool = True) -> None:
         try:
@@ -951,9 +544,7 @@ class App:
         if self.state.dry_run:
             log.info("dry-run gcode: %s", script)
             return
-        task = asyncio.create_task(self.moonraker.gcode(script))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self.spawn_task(self.moonraker.gcode(script))
 
     def switch_to_stock(self) -> None:
         if getattr(self, "_switching_to_stock", False):
@@ -990,10 +581,7 @@ class App:
         if self._wifi_task is not None and not self._wifi_task.done():
             self.state.messages.info("Wi-Fi connection already in progress", "Wi-Fi")
             return
-        task = asyncio.create_task(self._run_wifi_connect(ssid, password))
-        self._wifi_task = task
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self._wifi_task = self.spawn_task(self._run_wifi_connect(ssid, password))
 
     async def _run_wifi_connect(self, ssid: str, password: str) -> None:
         try:
@@ -1041,10 +629,7 @@ class App:
         if action == "gantry" and not (self.state.has_quad_gantry_level or self.state.has_z_tilt):
             self.state.messages.info("No gantry leveling configured", "Calibration")
             return
-        task = asyncio.create_task(self._run_calibration(action))
-        self._calibration_task = task
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self._calibration_task = self.spawn_task(self._run_calibration(action))
 
     async def _run_calibration(self, action: str) -> None:
         progress_started = False
@@ -1107,131 +692,85 @@ class App:
         finally:
             self._calibration_task = None
 
-    async def _sync_print_thumbnail(self, filename: str) -> None:
-        thumbnail = None
-        metadata: dict = {}
-        footprint = None
-        try:
-            thumbnail, metadata = await self.file_browser.load_print_thumbnail(filename)
-        except Exception as exc:
-            log.debug("panel: print thumbnail unavailable %s: %s", filename, exc)
-        try:
-            footprint = await self.file_browser.load_print_footprint(filename)
-        except Exception as exc:
-            log.debug("panel: print footprint unavailable %s: %s", filename, exc)
-        if self.state.filename == filename:
-            self.state.print_thumbnail = thumbnail
-            try:
-                self.state.print_object_height = float(metadata.get("object_height") or 0.0)
-            except (TypeError, ValueError):
-                self.state.print_object_height = 0.0
-            try:
-                self.state.print_layer_height = float(metadata.get("layer_height") or 0.0)
-            except (TypeError, ValueError):
-                self.state.print_layer_height = 0.0
-            self.state.print_material = str(metadata.get("filament_type") or "")
-            if footprint is not None:
-                self.state.print_object_min = (footprint[0], footprint[2])
-                self.state.print_object_max = (footprint[1], footprint[3])
-            else:
-                self.state.print_object_min = (0.0, 0.0)
-                self.state.print_object_max = (0.0, 0.0)
-        self._print_thumb_task = None
-
     async def _refresh_loop(self) -> None:
         while True:
             await asyncio.sleep(0.5)
             self._sync_panel_session()
             self._sync_theme()
-            filename = self.state.filename
-            if not filename:
-                if self._print_thumb_for:
-                    self._print_thumb_for = ""
-                    self.state.print_thumbnail = None
-            elif filename != self._print_thumb_for and (
-                self._print_thumb_task is None or self._print_thumb_task.done()
-            ):
-                previous = self._print_thumb_for
-                self._print_thumb_for = filename
-                self.state.print_thumbnail = None
-                self.state.print_object_height = 0.0
-                self.state.print_layer_height = 0.0
-                self.state.print_material = ""
-                self.state.print_object_min = (0.0, 0.0)
-                self.state.print_object_max = (0.0, 0.0)
-                if previous:
-                    self.state.print_mesh_min = (0.0, 0.0)
-                    self.state.print_mesh_max = (0.0, 0.0)
-                task = asyncio.create_task(self._sync_print_thumbnail(filename))
-                self._print_thumb_task = task
-                self._tasks.add(task)
-                task.add_done_callback(self._tasks.discard)
-            record_sample = getattr(self.main, "record_sample", None)
-            if record_sample is not None:
-                record_sample()
-            if getattr(self.panel, "splash_active", False):
-                update = getattr(self.panel, "update_splash", None)
-                if update is not None:
-                    update()
-            self.state.messages.tick(time.monotonic())
-            self._sync_plr()
-            self._sync_overlays()
-            if self._overlay_active():
+            self._print_controller.sync_thumbnail()
+            self._sync_activity()
+            if self._sync_route():
                 continue
-            if self.state.filament_error:
-                if self._current_page != Page.FILAMENT_ERROR:
-                    self.show_page(Page.FILAMENT_ERROR)
-                continue
-            if self.state.move_error:
-                if self._current_page != Page.MOVE_ERROR:
-                    self.show_page(Page.MOVE_ERROR)
-                continue
-            if (
-                self._last_print_state in ("printing", "paused")
-                and self.state.print_state in ("complete", "cancelled")
-            ) or (
-                self._current_page == Page.STOPPING
-                and self.state.print_state not in ("printing", "paused")
-            ):
-                if self._current_page != Page.PRINT_FINISH:
-                    self.show_page(Page.PRINT_FINISH)
-                self._last_print_state = self.state.print_state
-                self._update_screen(self._current_screen())
-                continue
+
+    def _sync_activity(self) -> None:
+        record_sample = getattr(self.main, "record_sample", None)
+        if record_sample is not None:
+            record_sample()
+        if getattr(self.panel, "splash_active", False):
+            update = getattr(self.panel, "update_splash", None)
+            if update is not None:
+                update()
+        self.state.messages.tick(time.monotonic())
+        self._sync_plr()
+        self._sync_overlays()
+
+    def _sync_route(self) -> bool:
+        if self._overlay_active():
+            return True
+        if self.state.filament_error:
+            if self._current_page != Page.FILAMENT_ERROR:
+                self.show_page(Page.FILAMENT_ERROR)
+            return True
+        if self.state.move_error:
+            if self._current_page != Page.MOVE_ERROR:
+                self.show_page(Page.MOVE_ERROR)
+            return True
+        if (
+            self._last_print_state in ("printing", "paused")
+            and self.state.print_state in ("complete", "cancelled")
+        ) or (
+            self._current_page == Page.STOPPING
+            and self.state.print_state not in ("printing", "paused")
+        ):
+            if self._current_page != Page.PRINT_FINISH:
+                self.show_page(Page.PRINT_FINISH)
             self._last_print_state = self.state.print_state
-            if self._current_page == Page.HOMING:
-                if (
-                    time.monotonic() - self.move.homing_started >= 1.5
-                    and self.state.idle_state != "Printing"
-                ):
-                    self.show_page(Page.MOVE)
-                continue
-            if self.state.klippy_state == "ready":
-                if self.state.print_state in ("printing", "paused") and self._current_page in (
-                    None,
-                    Page.STARTING,
-                    Page.MAIN,
-                ):
+            self._update_screen(self._current_screen())
+            return True
+        self._last_print_state = self.state.print_state
+        if self._current_page == Page.HOMING:
+            if (
+                time.monotonic() - self.move.homing_started >= 1.5
+                and self.state.idle_state != "Printing"
+            ):
+                self.show_page(Page.MOVE)
+            return True
+        if self.state.klippy_state == "ready":
+            if self.state.print_state in ("printing", "paused") and self._current_page in (
+                None,
+                Page.STARTING,
+                Page.MAIN,
+            ):
+                self._plr_resume_pending = False
+                self.show_page(Page.PRINTING)
+            elif (
+                self.state.print_state not in ("printing", "paused")
+                and self._current_page == Page.PRINTING
+                and self._print_controller.can_leave_printing()
+            ):
+                if not (self._plr_resume_pending and time.monotonic() < self._plr_resume_until):
                     self._plr_resume_pending = False
-                    self.show_page(Page.PRINTING)
-                elif (
-                    self.state.print_state not in ("printing", "paused")
-                    and self._current_page == Page.PRINTING
-                    and time.monotonic() >= self._print_start_until
-                ):
-                    if not (self._plr_resume_pending and time.monotonic() < self._plr_resume_until):
-                        self._plr_resume_pending = False
-                        self.show_page(Page.MAIN)
-                if self._current_page in (None, Page.STARTING):
-                    if self.plr.pending_prompt(self.state):
-                        target = Page.IF_REPRINT
-                    else:
-                        target = Page(self.start_page) if self.start_page is not None else Page.MAIN
-                    self.show_page(target)
-                self._update_screen(self._current_screen())
-            else:
-                if self._current_page in (None, Page.MAIN, Page.STARTING):
-                    self.show_page(Page.STARTING)
+                    self.show_page(Page.MAIN)
+            if self._current_page in (None, Page.STARTING):
+                if self.plr.pending_prompt(self.state):
+                    target = Page.IF_REPRINT
+                else:
+                    target = Page(self.start_page) if self.start_page is not None else Page.MAIN
+                self.show_page(target)
+            self._update_screen(self._current_screen())
+        elif self._current_page in (None, Page.MAIN, Page.STARTING):
+            self.show_page(Page.STARTING)
+        return False
 
     def _sync_plr(self) -> None:
         if self.state.fake_print or self.state.dry_run:
