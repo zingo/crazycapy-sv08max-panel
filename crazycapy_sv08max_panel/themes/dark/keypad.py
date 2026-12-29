@@ -15,7 +15,7 @@ from ...screens.keypad import (
 from ...screens.keypad import (
     keypad_presets,
 )
-from ...ui.draw import fill, text_font
+from ...ui.draw import BACK_RECT, fill, text_font
 from .common.dialogs import (
     draw_dialog_button,
     draw_dialog_chrome,
@@ -27,6 +27,7 @@ from .common.style import (
     PANEL,
     CachedText,
     contains,
+    draw_back_button,
     outline,
 )
 
@@ -100,9 +101,7 @@ class KeypadScreen(StockKeypadScreen):
         return 0.0
 
     def _range(self) -> Tuple[int, int]:
-        low, high = self.state.temp_ranges.get(
-            self.range_key, (0.0, 300.0)
-        )
+        low, high = self.state.temp_ranges.get(self.range_key, (0.0, 300.0))
         return int(round(low)), int(round(high))
 
     def update(self) -> None:
@@ -141,7 +140,9 @@ class KeypadScreen(StockKeypadScreen):
             "SET TEMPERATURE",
             accent=ACCENT,
             border=ACCENT,
+            title_x=88,
         )
+        draw_back_button(self.panel, BACK_RECT, pressed=self._pressed == "BACK")
         fill(self.panel, *_DISPLAY_RECT, PANEL)
         outline(self.panel, *_DISPLAY_RECT, BORDER)
         low, high = self._range()
@@ -179,6 +180,9 @@ class KeypadScreen(StockKeypadScreen):
         )
 
     def _draw_action(self, action: str, pressed: bool) -> None:
+        if action == "BACK":
+            draw_back_button(self.panel, BACK_RECT, pressed=pressed)
+            return
         if action.startswith("preset:"):
             index = int(action.split(":", 1)[1])
             if index >= len(self._presets):
@@ -236,7 +240,7 @@ class KeypadScreen(StockKeypadScreen):
         elif action == "CLEAR":
             self._input = "0"
             self._sync_value()
-        elif action == "CANCEL":
+        elif action in ("BACK", "CANCEL"):
             ctx.return_page()
         elif action == "OK":
             self.handle_slider(0, int(self._input or "0"), ctx)
@@ -250,10 +254,10 @@ class KeypadScreen(StockKeypadScreen):
                 self._pressed = None
                 self._draw_action(action, False)
             return False
-        items = [
-            (rect, f"preset:{index}")
-            for index, (rect, _label, _value) in enumerate(self._presets)
-        ]
+        items = [(BACK_RECT, "BACK")]
+        items.extend(
+            (rect, f"preset:{index}") for index, (rect, _label, _value) in enumerate(self._presets)
+        )
         items.extend((rect, action) for action, rect in KEY_RECTS.items())
         for rect, action in items:
             if contains(rect, event.x, event.y):

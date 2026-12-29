@@ -86,6 +86,7 @@ def draw_back_button(
     color: int,
     font: int = 1,
     height: int = 12,
+    label: str = "BACK",
 ) -> None:
     x, y, w, h = rect
     fill(panel, x, y, w, h, button)
@@ -99,7 +100,7 @@ def draw_back_button(
         y + (h - height) // 2,
         w - 4,
         height,
-        "BACK",
+        label,
         color,
         button,
         font,

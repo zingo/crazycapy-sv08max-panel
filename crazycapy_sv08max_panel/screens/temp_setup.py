@@ -30,6 +30,7 @@ class TempSetupPalette:
     row: int
     row_selected: int
     badge: int
+    back_label: str = "BACK"
 
 
 STOCK_PALETTE = TempSetupPalette(
@@ -254,6 +255,7 @@ class TempSetupScreen(BaseScreen):
             button=p.button,
             border=p.border,
             color=p.text,
+            label=p.back_label,
         )
         self._buttons.append((BACK_RECT, "back"))
         self._drawn = True

@@ -8,7 +8,7 @@ import os
 import signal
 import subprocess
 import time
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Union, cast
 
 from .. import themes
 from ..chamber import normalize_selection
@@ -46,18 +46,32 @@ from ..panel.serial import Panel
 from ..plr import PlrController
 from ..screens.base import Screen
 from ..screens.placeholders import not_implemented
+from ..theme import set_heat_palette
 from .message_overlay import MessageOverlay
 from .overlay_style import DEFAULT_OVERLAY_STYLE
+from .palette_panel import PalettePanel
 from .prompt_overlay import PromptOverlay
 
 log = logging.getLogger(__name__)
 _STOP = object()
 CANCEL_TIMEOUT = 600.0
 _RETURN_PAGES = {
-    Page.TEMP_KEYPAD, Page.WIFI, Page.FAN_LED, Page.CHAMBER_TIP,
-    Page.TEMP_SETUP, Page.WIFI_DIALOG, Page.IF_STOP, Page.OPERATE,
-    Page.STOPPING, Page.PAUSE_TIP, Page.PRINT_FILAMENT, Page.FILES,
+    Page.TEMP_KEYPAD,
+    Page.WIFI,
+    Page.FAN_LED,
+    Page.CHAMBER_TIP,
+    Page.TEMP_SETUP,
+    Page.WIFI_DIALOG,
+    Page.IF_STOP,
+    Page.OPERATE,
+    Page.STOPPING,
+    Page.PAUSE_TIP,
+    Page.PRINT_FILAMENT,
+    Page.FILES,
     Page.THEME_SELECT,
+    Page.AUTO_LEVELING,
+    Page.VIBRATION_CALIBRATING,
+    Page.PID_CALIBRATING,
 }
 
 
@@ -76,16 +90,19 @@ class App:
         self._default_ignored_errors = list(config.ui.ignored_errors)
         self._ignored_errors = list(self._default_ignored_errors)
         self.events: asyncio.Queue = asyncio.Queue()
-        self.panel = Panel(
-            config.panel.port,
-            config.panel.baud,
-            self.events,
-            fast_baud=config.panel.fast_baud,
-            state=state,
+        self.panel = cast(
+            Panel,
+            PalettePanel(
+                Panel(
+                    config.panel.port,
+                    config.panel.baud,
+                    self.events,
+                    fast_baud=config.panel.fast_baud,
+                    state=state,
+                )
+            ),
         )
-        self.moonraker = MoonrakerClient(
-            config.moonraker.websocket, state, config.moonraker.url
-        )
+        self.moonraker = MoonrakerClient(config.moonraker.websocket, state, config.moonraker.url)
         self.file_browser = FileBrowser(self.moonraker)
         theme_path = self.config.ui.theme_file
         self._apply_file_settings(theme_path)
@@ -103,6 +120,7 @@ class App:
         )
         self._theme_file_mtime = theme_file_mtime(theme_path)
         self._theme_fallbacks: Dict[str, str] = {}
+        self._apply_theme_palette()
         self._build_screens()
         self._current_page: Optional[Page] = None
         self._print_message_active = False
@@ -124,31 +142,25 @@ class App:
         self._theme_fallbacks = {}
 
         def make(module: str, name: str, *args, **kwargs):
-            cls = themes.load_screen_class(
-                module, name, self._theme, self._theme_fallbacks
-            )
+            cls = themes.load_screen_class(module, name, self._theme, self._theme_fallbacks)
             try:
                 return cls(*args, **kwargs)
             except Exception:
                 if self._theme == "stock":
                     raise
-                self._theme_fallbacks[name] = (
-                    f'"{self._theme}/{module}" init failed'
-                )
-                stock_cls = themes.load_screen_class(
-                    module, name, "stock"
-                )
+                self._theme_fallbacks[name] = f'"{self._theme}/{module}" init failed'
+                stock_cls = themes.load_screen_class(module, name, "stock")
                 return stock_cls(*args, **kwargs)
 
-        self.main = make("main", "MainScreen",
+        self.main = make(
+            "main",
+            "MainScreen",
             self.panel,
             self.state,
             self.config.ui,
             display_page=self.config.panel.canvas_page,
         )
-        overlay_style = (
-            themes.load_overlay_style(self._theme) or DEFAULT_OVERLAY_STYLE
-        )
+        overlay_style = themes.load_overlay_style(self._theme) or DEFAULT_OVERLAY_STYLE
         self.prompt_overlay = PromptOverlay(
             self.panel,
             overlay_style,
@@ -160,40 +172,27 @@ class App:
             canvas_page=self.config.panel.canvas_page,
         )
         self.wifi = make("wifi", "WifiScreen", self.panel)
-        self.network_ui = make("wifi_setup", "NetworkUi", )
-        self.wifi_list = make("wifi_setup", "WifiListScreen",
-            self.panel, self.state, self.network_ui
+        self.network_ui = make(
+            "wifi_setup",
+            "NetworkUi",
         )
-        self.wifi_scanning = make(
-            "wifi_setup", "WifiScanningScreen", self.panel
+        self.wifi_list = make(
+            "wifi_setup", "WifiListScreen", self.panel, self.state, self.network_ui
         )
-        self.wifi_keyboard = make("wifi_setup", "WifiKeyboardScreen",
-            self.panel, self.network_ui
+        self.wifi_scanning = make("wifi_setup", "WifiScanningScreen", self.panel)
+        self.wifi_keyboard = make("wifi_setup", "WifiKeyboardScreen", self.panel, self.network_ui)
+        self.wifi_connecting = make("wifi_setup", "WifiConnectingScreen", self.panel)
+        self.wifi_succeed = make("wifi_setup", "WifiSucceedScreen", self.panel, self.network_ui)
+        self.wifi_failed = make("wifi_setup", "WifiFailedScreen", self.panel)
+        self.wifi_dialog = make(
+            "wifi_setup", "WifiDialogScreen", self.panel, self.state, self.network_ui
         )
-        self.wifi_connecting = make(
-            "wifi_setup", "WifiConnectingScreen", self.panel
-        )
-        self.wifi_succeed = make("wifi_setup", "WifiSucceedScreen",
-            self.panel, self.network_ui
-        )
-        self.wifi_failed = make(
-            "wifi_setup", "WifiFailedScreen", self.panel
-        )
-        self.wifi_dialog = make("wifi_setup", "WifiDialogScreen",
-            self.panel, self.state, self.network_ui
-        )
-        self.calibration = make("calibration", "CalibrationScreen",
-            self.panel, self.state
-        )
-        self.auto_leveling = make(
-            "calibration_status", "AutoLevelingScreen", self.panel
-        )
+        self.calibration = make("calibration", "CalibrationScreen", self.panel, self.state)
+        self.auto_leveling = make("calibration_status", "AutoLevelingScreen", self.panel)
         self.vibration_calibrating = make(
             "calibration_status", "VibrationCalibratingScreen", self.panel
         )
-        self.pid_calibrating = make(
-            "calibration_status", "PidCalibratingScreen", self.panel
-        )
+        self.pid_calibrating = make("calibration_status", "PidCalibratingScreen", self.panel)
         self.saving = make("calibration_status", "SavingScreen", self.panel)
         self.settings = make("settings", "SettingsScreen", self.panel, self.state)
         self.language = make("language", "LanguageScreen", self.panel, self.state)
@@ -242,9 +241,7 @@ class App:
             display_page=self.config.panel.canvas_page,
         )
         self.filament = make("filament", "FilamentScreen", self.panel, self.state)
-        self.filament_tools = make("filament", "FilamentToolsScreen",
-            self.panel, self.state
-        )
+        self.filament_tools = make("filament", "FilamentToolsScreen", self.panel, self.state)
         self.filament_error = make(
             "filament_error",
             "FilamentErrorScreen",
@@ -252,9 +249,7 @@ class App:
             self.state,
             display_page=self.config.panel.canvas_page,
         )
-        self.pause_tip = make(
-            "pause_tip", "PauseTipScreen", self.panel
-        )
+        self.pause_tip = make("pause_tip", "PauseTipScreen", self.panel)
         self.stop_confirm = make(
             "stop_confirm",
             "StopConfirmScreen",
@@ -370,19 +365,13 @@ class App:
 
     def _apply_file_settings(self, path: str) -> None:
         language = load_language_file(path)
-        self.config.ui.language = (
-            language if language is not None else self._default_language
-        )
+        self.config.ui.language = language if language is not None else self._default_language
         self.state.language = self.config.ui.language
         ignored = load_ignored_errors_file(path)
         self._ignored_errors = (
-            list(ignored)
-            if ignored is not None
-            else list(self._default_ignored_errors)
+            list(ignored) if ignored is not None else list(self._default_ignored_errors)
         )
-        self.state.messages.configure(
-            self._ignored_errors, self.config.ui.error_auto_dismiss_sec
-        )
+        self.state.messages.configure(self._ignored_errors, self.config.ui.error_auto_dismiss_sec)
 
     def set_language(self, language: str) -> None:
         value = str(language).strip()
@@ -398,22 +387,26 @@ class App:
 
     def set_ignored_errors(self, errors: List[str]) -> None:
         normalized = [
-            str(item).strip()
-            for item in errors
-            if isinstance(item, str) and item.strip()
+            str(item).strip() for item in errors if isinstance(item, str) and item.strip()
         ]
         self._ignored_errors = normalized
-        self.state.messages.configure(
-            normalized, self.config.ui.error_auto_dismiss_sec
-        )
+        self.state.messages.configure(normalized, self.config.ui.error_auto_dismiss_sec)
         path = self.config.ui.theme_file
         if save_ignored_errors_file(path, normalized):
             self._theme_file_mtime = theme_file_mtime(path)
         else:
             log.warning("panel: could not save ignored errors to %s", path)
 
+    def _apply_theme_palette(self) -> None:
+        themes.set_active_theme(self._theme)
+        panel = self.panel
+        if isinstance(panel, PalettePanel):
+            panel.set_color_map(themes.load_theme_color_map(self._theme))
+        set_heat_palette(themes.load_heat_palette(self._theme))
+
     def _apply_theme(self, theme: str) -> None:
         self._theme = theme
+        self._apply_theme_palette()
         self._build_screens()
         if self._current_page is not None:
             self._redraw_current()
@@ -438,9 +431,7 @@ class App:
         if mtime != self._theme_file_mtime:
             self._theme_file_mtime = mtime
             loaded = load_theme_file(path)
-            self.state.ui_theme = (
-                loaded if loaded is not None else self.config.ui.theme
-            )
+            self.state.ui_theme = loaded if loaded is not None else self.config.ui.theme
             self.state.chamber_selection = load_chamber_display(path)
             self._apply_file_settings(path)
         requested = self.state.ui_theme or self.config.ui.theme
@@ -453,14 +444,8 @@ class App:
         if selected != self._theme:
             self._apply_theme(selected)
 
-    def _page_log_info(
-        self, screen: Optional[Screen]
-    ) -> tuple[str, Optional[str]]:
-        fallback = (
-            self._theme_fallbacks.get(type(screen).__name__)
-            if screen is not None
-            else None
-        )
+    def _page_log_info(self, screen: Optional[Screen]) -> tuple[str, Optional[str]]:
+        fallback = self._theme_fallbacks.get(type(screen).__name__) if screen is not None else None
         theme = "stock" if fallback else self._theme
         notes: list[str] = []
         if self._theme_note:
@@ -516,11 +501,7 @@ class App:
             log.debug("panel: ignoring input during overlay dismissal guard")
             return
         if self.prompt_overlay.active:
-            if (
-                isinstance(event, ComponentEvent)
-                and event.pressed
-                and event.page == 5
-            ):
+            if isinstance(event, ComponentEvent) and event.pressed and event.page == 5:
                 self.state.prompt.end()
                 self._sync_overlays()
             elif isinstance(event, TouchEvent) and event.pressed:
@@ -534,11 +515,7 @@ class App:
                     self._sync_overlays()
             return
         if self.message_overlay.active:
-            if (
-                isinstance(event, ComponentEvent)
-                and event.pressed
-                and event.page == 5
-            ):
+            if isinstance(event, ComponentEvent) and event.pressed and event.page == 5:
                 self.state.messages.dismiss()
                 self._sync_overlays()
             elif isinstance(event, TouchEvent) and event.pressed:
@@ -592,9 +569,7 @@ class App:
             event.page,
             event.component,
         )
-        not_implemented(
-            self.state, describe_component(event.page, event.component)
-        )
+        not_implemented(self.state, describe_component(event.page, event.component))
 
     def _handle_component_release(self, event: ComponentEvent) -> None:
         screen = self._screen_for(event.page)
@@ -606,9 +581,7 @@ class App:
     def keypad_uses_stock_objects(self) -> bool:
         return bool(getattr(self.keypad, "uses_stock_objects", True))
 
-    def set_keypad_target(
-        self, heater: str, range_key: str, label: str
-    ) -> None:
+    def set_keypad_target(self, heater: str, range_key: str, label: str) -> None:
         self.keypad.configure(heater, range_key, label)
 
     def _handle_slider(self, event: SliderEvent) -> None:
@@ -617,9 +590,7 @@ class App:
         ):
             return
         screen = self._screen_for(event.page)
-        if screen is not None and screen.handle_slider(
-            event.component, event.value, self
-        ):
+        if screen is not None and screen.handle_slider(event.component, event.value, self):
             return
         log.debug(
             "panel: unhandled slider page=%s widget=%s",
@@ -638,9 +609,7 @@ class App:
             target = self._page_stack.pop()
         else:
             target = (
-                Page.PRINTING
-                if self.state.print_state in ("printing", "paused")
-                else Page.MAIN
+                Page.PRINTING if self.state.print_state in ("printing", "paused") else Page.MAIN
             )
         if target == Page.PRINTING and self.state.print_state not in (
             "printing",
@@ -654,19 +623,12 @@ class App:
         lowered = error.lower()
         if not lowered:
             return False
-        if any(
-            marker in lowered
-            for marker in ("not connected", "timeout", "timed out")
-        ):
+        if any(marker in lowered for marker in ("not connected", "timeout", "timed out")):
             return False
         return True
 
-    async def _gcode_cancel_request(
-        self, script: str, timeout: float
-    ) -> tuple[bool, str]:
-        task = asyncio.create_task(
-            self.moonraker.gcode_response(script, timeout=timeout)
-        )
+    async def _gcode_cancel_request(self, script: str, timeout: float) -> tuple[bool, str]:
+        task = asyncio.create_task(self.moonraker.gcode_response(script, timeout=timeout))
         try:
             while not task.done():
                 if self.state.print_state not in ("printing", "paused"):
@@ -699,13 +661,9 @@ class App:
                     if attempt == 1:
                         self.state.stop_status = "Stopping, please wait..."
                     else:
-                        self.state.stop_status = (
-                            f"Still stopping - retrying (attempt {attempt})..."
-                        )
+                        self.state.stop_status = f"Still stopping - retrying (attempt {attempt})..."
                     script = "CANCEL_PRINT"
-                ok, error = await self._gcode_cancel_request(
-                    script, CANCEL_TIMEOUT
-                )
+                ok, error = await self._gcode_cancel_request(script, CANCEL_TIMEOUT)
                 if self.state.print_state not in ("printing", "paused"):
                     break
                 if not direct_cancel and self._should_use_direct_cancel(error):
@@ -715,9 +673,7 @@ class App:
                     self.state.stop_status = "Stopping, please wait..."
                     await asyncio.sleep(1.0)
                 elif error == "timeout":
-                    self.state.stop_status = (
-                        "Still stopping - Klipper is busy, please wait..."
-                    )
+                    self.state.stop_status = "Still stopping - Klipper is busy, please wait..."
                     await asyncio.sleep(3.0)
                 elif direct_cancel:
                     self.state.stop_status = (
@@ -725,9 +681,7 @@ class App:
                     )
                     await asyncio.sleep(3.0)
                 else:
-                    self.state.stop_status = (
-                        f"Stop failed - retrying (attempt {attempt + 1})..."
-                    )
+                    self.state.stop_status = f"Stop failed - retrying (attempt {attempt + 1})..."
                     await asyncio.sleep(3.0)
         finally:
             if self._stop_task is asyncio.current_task():
@@ -749,19 +703,13 @@ class App:
         await self.file_browser.load_page(tab, page)
         if self._current_page == Page.FILES:
             self._update_screen(self._current_screen())
-            if (
-                tab == 2
-                and self.files_screen.tab == 2
-                and self.files_screen.detail is None
-            ):
+            if tab == 2 and self.files_screen.tab == 2 and self.files_screen.detail is None:
                 self._schedule_usb_metadata_scan()
 
     def _schedule_usb_metadata_scan(self) -> None:
         entries = [
             entry
-            for entry in self.file_browser.page_entries(
-                2, self.files_screen.page_index
-            )
+            for entry in self.file_browser.page_entries(2, self.files_screen.page_index)
             if entry.needs_metadata_scan
         ]
         if not entries:
@@ -875,9 +823,7 @@ class App:
         problem = self.plr.resume_error()
         if problem is not None:
             log.warning("plr: refusing resume: %s", problem)
-            self.state.messages.warning(
-                f"PLR resume data is {problem}", "PLR"
-            )
+            self.state.messages.warning(f"PLR resume data is {problem}", "PLR")
             return
         self.run_gcode(self.plr.resume_script())
         self._plr_resume_pending = True
@@ -901,9 +847,7 @@ class App:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    def show_page(
-        self, target: Union[Page, int], *, track: bool = True
-    ) -> None:
+    def show_page(self, target: Union[Page, int], *, track: bool = True) -> None:
         try:
             page = Page(target)
         except ValueError:
@@ -932,17 +876,14 @@ class App:
         if track:
             if page in _RETURN_PAGES:
                 if self._current_page is not None and not (
-                    page == Page.STOPPING
-                    and self._current_page == Page.IF_STOP
+                    page == Page.STOPPING and self._current_page == Page.IF_STOP
                 ):
                     self._page_stack.append(self._current_page)
             else:
                 self._page_stack.clear()
         screen = self._screens.get(page)
         display_page = (
-            getattr(screen, "display_page", page.value)
-            if screen is not None
-            else page.value
+            getattr(screen, "display_page", page.value) if screen is not None else page.value
         )
         if display_page != self._display_page:
             if not self.panel.send(page_command(display_page)):
@@ -963,9 +904,7 @@ class App:
             return
         screen.reset()
         if page == Page.FILES:
-            self.request_files(
-                self.files_screen.tab, self.files_screen.page_index
-            )
+            self.request_files(self.files_screen.tab, self.files_screen.page_index)
             self._update_screen(screen)
         else:
             self._update_screen(screen)
@@ -1019,9 +958,7 @@ class App:
         self.panel.close()
         commands = [["systemctl", "start", "makerbase-client"]]
         if os.geteuid() != 0:
-            commands.append(
-                ["sudo", "-n", "systemctl", "start", "makerbase-client"]
-            )
+            commands.append(["sudo", "-n", "systemctl", "start", "makerbase-client"])
         ok = False
         for command in commands:
             try:
@@ -1046,9 +983,7 @@ class App:
 
     def start_wifi_connect(self, ssid: str, password: str) -> None:
         if self._wifi_task is not None and not self._wifi_task.done():
-            self.state.messages.info(
-                "Wi-Fi connection already in progress", "Wi-Fi"
-            )
+            self.state.messages.info("Wi-Fi connection already in progress", "Wi-Fi")
             return
         task = asyncio.create_task(self._run_wifi_connect(ssid, password))
         self._wifi_task = task
@@ -1058,9 +993,7 @@ class App:
     async def _run_wifi_connect(self, ssid: str, password: str) -> None:
         try:
             try:
-                ok, message = await asyncio.to_thread(
-                    wifi_connect, ssid, password
-                )
+                ok, message = await asyncio.to_thread(wifi_connect, ssid, password)
             except Exception as exc:
                 log.warning("panel: Wi-Fi connect failed: %s", exc)
                 ok, message = False, str(exc) or "Connection failed"
@@ -1070,58 +1003,38 @@ class App:
                 if self._current_page == Page.WIFI_CONNECTING:
                     self.show_page(Page.WIFI_SUCCEED)
                 else:
-                    self.state.messages.info(
-                        f"Connected to {ssid}", "Wi-Fi"
-                    )
+                    self.state.messages.info(f"Connected to {ssid}", "Wi-Fi")
             else:
                 if self._current_page == Page.WIFI_CONNECTING:
                     self.show_page(Page.WIFI_FAILED)
                 else:
                     detail = f": {message}" if message else ""
-                    self.state.messages.warning(
-                        f"Could not connect to {ssid}{detail}", "Wi-Fi"
-                    )
+                    self.state.messages.warning(f"Could not connect to {ssid}{detail}", "Wi-Fi")
         finally:
             if self._wifi_task is asyncio.current_task():
                 self._wifi_task = None
 
     def start_calibration(self, action: str) -> None:
         if action not in ("gantry", "vibration", "pid", "save"):
-            self.state.messages.info(
-                "Unknown calibration action", "Calibration"
-            )
+            self.state.messages.info("Unknown calibration action", "Calibration")
             return
         if self._calibration_task is not None and not self._calibration_task.done():
-            self.state.messages.info(
-                "Calibration already running", "Calibration"
-            )
+            self.state.messages.info("Calibration already running", "Calibration")
             return
         if self.state.klippy_state != "ready" or self.state.print_state in (
             "printing",
             "paused",
         ):
-            self.state.messages.info(
-                "Calibration needs a ready, idle printer", "Calibration"
-            )
+            self.state.messages.info("Calibration needs a ready, idle printer", "Calibration")
             return
         if action == "vibration" and not self.state.has_resonance_tester:
-            self.state.messages.info(
-                "No resonance tester configured", "Calibration"
-            )
+            self.state.messages.info("No resonance tester configured", "Calibration")
             return
-        if action == "pid" and not (
-            self.state.has_extruder and self.state.has_heater_bed
-        ):
-            self.state.messages.info(
-                "PID calibration needs extruder and bed", "Calibration"
-            )
+        if action == "pid" and not (self.state.has_extruder and self.state.has_heater_bed):
+            self.state.messages.info("PID calibration needs extruder and bed", "Calibration")
             return
-        if action == "gantry" and not (
-            self.state.has_quad_gantry_level or self.state.has_z_tilt
-        ):
-            self.state.messages.info(
-                "No gantry leveling configured", "Calibration"
-            )
+        if action == "gantry" and not (self.state.has_quad_gantry_level or self.state.has_z_tilt):
+            self.state.messages.info("No gantry leveling configured", "Calibration")
             return
         task = asyncio.create_task(self._run_calibration(action))
         self._calibration_task = task
@@ -1129,24 +1042,19 @@ class App:
         task.add_done_callback(self._tasks.discard)
 
     async def _run_calibration(self, action: str) -> None:
+        progress_started = False
         try:
             if action == "save":
                 if not self.calibration.completed:
-                    self.state.messages.info(
-                        "Nothing to save", "Calibration"
-                    )
+                    self.state.messages.info("Nothing to save", "Calibration")
                     return
                 self.show_page(Page.SAVING)
-                ok = await self.moonraker.gcode(
-                    "SAVE_CONFIG", timeout=240.0
-                )
+                ok = await self.moonraker.gcode("SAVE_CONFIG", timeout=240.0)
                 if ok:
                     self.calibration.clear()
                     self.show_page(Page.SYSTEM)
                 else:
-                    self.state.messages.error(
-                        "Saving calibration failed", "Calibration"
-                    )
+                    self.state.messages.error("Saving calibration failed", "Calibration")
                     self.show_page(Page.CALIBRATION)
                 return
             commands = {
@@ -1168,29 +1076,29 @@ class App:
                 elif self.state.has_z_tilt:
                     script = "G28\nZ_TILT_ADJUST"
                 else:
-                    self.state.messages.info(
-                        "No gantry leveling configured", "Calibration"
-                    )
+                    self.state.messages.info("No gantry leveling configured", "Calibration")
                     self.show_page(Page.CALIBRATION)
                     return
                 progress, timeout = Page.AUTO_LEVELING, 1200.0
             else:
                 progress, script, timeout = commands[action]
             self.show_page(progress)
+            progress_started = True
             ok = await self.moonraker.gcode(script, timeout=timeout)
             if ok and self.state.klippy_state != "ready":
                 ok = False
             if ok:
                 self.calibration.mark_success(action)
             else:
-                self.state.messages.error(
-                    "Calibration failed", "Calibration"
-                )
-            self.show_page(Page.CALIBRATION)
+                self.state.messages.error("Calibration failed", "Calibration")
+            self.return_page()
         except Exception:
             log.exception("calibration action failed: %s", action)
             self.state.messages.error("Calibration failed", "Calibration")
-            self.show_page(Page.CALIBRATION)
+            if progress_started:
+                self.return_page()
+            else:
+                self.show_page(Page.CALIBRATION)
         finally:
             self._calibration_task = None
 
@@ -1251,21 +1159,14 @@ class App:
                     self.state.print_state not in ("printing", "paused")
                     and self._current_page == Page.PRINTING
                 ):
-                    if not (
-                        self._plr_resume_pending
-                        and time.monotonic() < self._plr_resume_until
-                    ):
+                    if not (self._plr_resume_pending and time.monotonic() < self._plr_resume_until):
                         self._plr_resume_pending = False
                         self.show_page(Page.MAIN)
                 if self._current_page in (None, Page.STARTING):
                     if self.plr.pending_prompt(self.state):
                         target = Page.IF_REPRINT
                     else:
-                        target = (
-                            Page(self.start_page)
-                            if self.start_page is not None
-                            else Page.MAIN
-                        )
+                        target = Page(self.start_page) if self.start_page is not None else Page.MAIN
                     self.show_page(target)
                 self._update_screen(self._current_screen())
             else:
@@ -1285,10 +1186,7 @@ class App:
         if prompt.visible:
             if self.message_overlay.active:
                 self.message_overlay.clear()
-            if (
-                not self.prompt_overlay.active
-                or self.prompt_overlay.revision != prompt.revision
-            ):
+            if not self.prompt_overlay.active or self.prompt_overlay.revision != prompt.revision:
                 self.prompt_overlay.draw(prompt)
             self._display_page = None
             return
@@ -1297,11 +1195,7 @@ class App:
             if self.message_overlay.active:
                 self.message_overlay.clear()
             self._redraw_current()
-        if (
-            message is not None
-            and message.severity == "info"
-            and is_layer_message(message.text)
-        ):
+        if message is not None and message.severity == "info" and is_layer_message(message.text):
             if self.message_overlay.active:
                 self.message_overlay.clear()
                 self._redraw_current()
@@ -1321,15 +1215,8 @@ class App:
             self._print_message_active = False
         if message is not None:
             inline = self.message_overlay.can_inline(message)
-            if (
-                not self.message_overlay.active
-                or self.message_overlay.revision != message.revision
-            ):
-                if (
-                    self.message_overlay.active
-                    and not self.message_overlay.inline
-                    and inline
-                ):
+            if not self.message_overlay.active or self.message_overlay.revision != message.revision:
+                if self.message_overlay.active and not self.message_overlay.inline and inline:
                     self._redraw_current()
                 self.message_overlay.draw(message, inline=inline)
                 if not inline:
@@ -1344,11 +1231,7 @@ class App:
             return
         screen.update()
         message = self.state.messages.current
-        if (
-            self.message_overlay.active
-            and self.message_overlay.inline
-            and message is not None
-        ):
+        if self.message_overlay.active and self.message_overlay.inline and message is not None:
             self.message_overlay.draw(message, inline=True)
 
     def _overlay_active(self) -> bool:

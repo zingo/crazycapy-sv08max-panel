@@ -265,6 +265,16 @@ class DarkSpecialScreenTests(unittest.TestCase):
         self.assertEqual(self.ctx.gcode[-1], "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=310")
         self.assertEqual(self.ctx.pages, [Page.MAIN])
 
+    def test_keypad_back_button_returns(self) -> None:
+        state = PrinterState()
+        screen = DarkKeypadScreen(state, self.panel)
+        screen.configure("extruder", "extruder", "Nozzle")
+        screen.reset()
+        screen.update()
+        self.assertIn(b'"BACK"', b"".join(self.panel.sent))
+        self.assertTrue(_tap(screen, dark_keypad.BACK_RECT, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.MAIN])
+
     def test_keypad_nozzle_presets_use_load_temperatures(self) -> None:
         state = PrinterState()
         state.temp_ranges["extruder"] = (0.0, 310.0)

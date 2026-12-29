@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Tuple
+from dataclasses import dataclass
+from typing import Optional, Tuple
 
 RGB = Tuple[int, int, int]
 
@@ -11,7 +12,7 @@ def rgb565(r: int, g: int, b: int) -> int:
     return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
 
 
-OFF = rgb565(140, 150, 166)        # heater off / target 0
+OFF = rgb565(140, 150, 166)  # heater off / target 0
 TARGET_IDLE = rgb565(236, 239, 244)  # target set, but not heating
 
 # Target heating scale: close -> orange, far -> red.
@@ -45,31 +46,66 @@ def _rgb_lerp(a: RGB, b: RGB, t: float) -> RGB:
     return (_lerp(a[0], b[0], t), _lerp(a[1], b[1], t), _lerp(a[2], b[2], t))
 
 
-def heat_rgb(temperature: float, temp_range: Tuple[float, float]) -> RGB:
+@dataclass(frozen=True)
+class HeatPalette:
+    off: int = OFF
+    target_idle: int = TARGET_IDLE
+    heating_near: RGB = _HEATING_NEAR_RGB
+    heating_far: RGB = _HEATING_FAR_RGB
+    heat_stops: Tuple[Tuple[float, RGB], ...] = _HEAT_STOPS
+
+
+DEFAULT_HEAT_PALETTE = HeatPalette()
+_active_heat_palette = DEFAULT_HEAT_PALETTE
+
+
+def set_heat_palette(palette: Optional[HeatPalette]) -> None:
+    global _active_heat_palette
+    _active_heat_palette = palette or DEFAULT_HEAT_PALETTE
+
+
+def get_heat_palette() -> HeatPalette:
+    return _active_heat_palette
+
+
+def heat_rgb(
+    temperature: float,
+    temp_range: Tuple[float, float],
+    palette: Optional[HeatPalette] = None,
+) -> RGB:
+    active = palette or _active_heat_palette
+    stops = active.heat_stops
     low, high = temp_range
     span = max(high - low, 1.0)
     value = max(0.0, min(1.0, (temperature - low) / span))
 
-    for (pos_a, rgb_a), (pos_b, rgb_b) in zip(_HEAT_STOPS, _HEAT_STOPS[1:]):
+    for (pos_a, rgb_a), (pos_b, rgb_b) in zip(stops, stops[1:]):
         if value <= pos_b:
             t = (value - pos_a) / max(pos_b - pos_a, 1e-9)
             return _rgb_lerp(rgb_a, rgb_b, max(0.0, min(1.0, t)))
-    return _HEAT_STOPS[-1][1]
+    return stops[-1][1]
 
 
-def heat_color(temperature: float, temp_range: Tuple[float, float]) -> int:
-    return rgb565(*heat_rgb(temperature, temp_range))
+def heat_color(
+    temperature: float,
+    temp_range: Tuple[float, float],
+    palette: Optional[HeatPalette] = None,
+) -> int:
+    return rgb565(*heat_rgb(temperature, temp_range, palette))
 
 
 def target_color(
-    temperature: float, target: float, tolerance: float = 2.0
+    temperature: float,
+    target: float,
+    tolerance: float = 2.0,
+    palette: Optional[HeatPalette] = None,
 ) -> int:
+    active = palette or _active_heat_palette
     if target <= 0:
-        return OFF
+        return active.off
     delta = target - temperature
     if delta <= tolerance:
-        return TARGET_IDLE
-    # Close to target -> orange, far below -> red.
+        return active.target_idle
     fraction = max(0.0, min(1.0, delta / max(target, 1.0)))
-    rgb = _rgb_lerp(_HEATING_NEAR_RGB, _HEATING_FAR_RGB, fraction)
+    rgb = _rgb_lerp(active.heating_near, active.heating_far, fraction)
     return rgb565(*rgb)
