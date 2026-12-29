@@ -112,12 +112,8 @@ class OverlayTests(unittest.TestCase):
         style = load_overlay_style("dark")
         self.assertIsNotNone(style)
         overlay = MessageOverlay(FakePanel(), style)
-        multiline = Message(
-            "word " * 28 + "tail", INFO, "Klipper", expires_at=10.0, revision=1
-        )
-        too_long = Message(
-            "word " * 90, INFO, "Klipper", expires_at=10.0, revision=2
-        )
+        multiline = Message("word " * 28 + "tail", INFO, "Klipper", expires_at=10.0, revision=1)
+        too_long = Message("word " * 90, INFO, "Klipper", expires_at=10.0, revision=2)
         persistent = Message("Check bed", WARNING, "Klipper", revision=3)
         self.assertTrue(overlay.can_inline(multiline))
         self.assertFalse(overlay.can_inline(too_long))
@@ -154,9 +150,7 @@ class OverlayTests(unittest.TestCase):
 
         custom = replace(
             STOCK_OVERLAY_STYLE,
-            error_modal=OverlaySeverityStyle(
-                accent=1, panel=2, border=3, body=4, border_width=3
-            ),
+            error_modal=OverlaySeverityStyle(accent=1, panel=2, border=3, body=4, border_width=3),
         )
         self.assertEqual(overlay_severity_style(custom, ERROR).border, 3)
         panel = FakePanel()
@@ -196,11 +190,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(directory.cleanup)
         env = patch.dict(
             os.environ,
-            {
-                "CRAZYCAPY_SV08MAX_PANEL_THEME_FILE": str(
-                    Path(directory.name) / "theme.cfg"
-                )
-            },
+            {"CRAZYCAPY_SV08MAX_PANEL_THEME_FILE": str(Path(directory.name) / "theme.cfg")},
         )
         env.start()
         self.addCleanup(env.stop)
@@ -279,15 +269,10 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             fake = FakePanel()
             app.panel = fake
             app.main.panel = fake
-            with self.assertLogs(
-                "crazycapy_sv08max_panel.ui.app", level="INFO"
-            ) as logs:
+            with self.assertLogs("crazycapy_sv08max_panel.ui.app", level="INFO") as logs:
                 app.show_page(Page.MAIN)
             self.assertTrue(
-                any(
-                    'page -> 10 "stock" (unknown theme' in line
-                    for line in logs.output
-                )
+                any('page -> 10 "stock" (unknown theme' in line for line in logs.output)
             )
 
     async def test_theme_switch_rebuilds_screen_and_writes_file(self):
@@ -321,8 +306,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             config = Config()
             path = Path(directory) / "crazycapy-sv08max-panel.cfg"
             path.write_text(
-                '[ui]\ntheme = "dark"\nlanguage = "de"\n'
-                'ignored_errors = ["Known"]\n',
+                '[ui]\ntheme = "dark"\nlanguage = "de"\nignored_errors = ["Known"]\n',
                 encoding="utf-8",
             )
             config.ui.theme_file = str(path)
@@ -346,8 +330,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
                 text,
             )
             path.write_text(
-                '[ui]\ntheme = "dark"\nlanguage = "it"\n'
-                'ignored_errors = []\n',
+                '[ui]\ntheme = "dark"\nlanguage = "it"\nignored_errors = []\n',
                 encoding="utf-8",
             )
             future = os.stat(path).st_mtime + 5
@@ -361,20 +344,14 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
             config.ui.theme = "stock"
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
             state = PrinterState()
             app = App(config, state)
             app.panel = FakePanel()
             app.show_page(Page.MAIN)
-            app._handle_event(
-                ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, True)
-            )
+            app._handle_event(ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, True))
             self.assertEqual(app._current_page, Page.MAIN)
-            app._handle_event(
-                ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, False)
-            )
+            app._handle_event(ComponentEvent(Page.MAIN.value, MainWidget.CHAMBER_TEMP, False))
             self.assertEqual(app._current_page, Page.CHAMBER_TIP)
 
     async def test_startup_splash_then_shows_main_without_waiting(self):
@@ -397,9 +374,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
             state = PrinterState()
             state.klippy_state = "ready"
             state.print_state = "standby"
@@ -438,9 +413,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
     async def test_startup_shows_main_despite_inline_info_toast(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
             state = PrinterState()
             state.klippy_state = "ready"
             state.print_state = "standby"
@@ -477,9 +450,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
     async def test_refresh_auto_switches_main_and_printing(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
             state = PrinterState()
             state.klippy_state = "ready"
             state.print_state = "standby"
@@ -513,9 +484,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
     async def test_back_stack_from_main_and_printing_roots(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
             state = PrinterState()
             app = App(config, state)
             app.panel = FakePanel()
@@ -556,12 +525,45 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(app._current_page, root, (root, page))
                     self.assertEqual(app._page_stack, [], (root, page))
 
+    async def test_calibration_progress_returns_to_previous_page(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
+            state = PrinterState()
+            state.klippy_state = "ready"
+            state.has_quad_gantry_level = True
+            app = App(config, state)
+            app.panel = FakePanel()
+            sent_scripts = []
+
+            async def fake_gcode(script, timeout=None):
+                sent_scripts.append(script)
+                return True
+
+            app.moonraker.gcode = fake_gcode
+            app.show_page(Page.MOVE)
+            app.start_calibration("gantry")
+            task = app._calibration_task
+            self.assertIsNotNone(task)
+            assert task is not None
+            await task
+            self.assertEqual(sent_scripts, ["G28\nQUAD_GANTRY_LEVEL"])
+            self.assertEqual(app._current_page, Page.MOVE)
+            self.assertEqual(app._page_stack, [])
+            self.assertIn("gantry", app.calibration.completed)
+
+            app.show_page(Page.CALIBRATION)
+            app.start_calibration("gantry")
+            task = app._calibration_task
+            assert task is not None
+            await task
+            self.assertEqual(app._current_page, Page.CALIBRATION)
+            self.assertEqual(app._page_stack, [])
+
     async def test_back_stack_nested_and_clear_on_root_navigation(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
             state = PrinterState()
             state.print_state = "printing"
             app = App(config, state)
@@ -649,55 +651,35 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             fake = FakePanel()
             app.panel = fake
             app.main.panel = fake
-            with self.assertLogs(
-                "crazycapy_sv08max_panel.ui.app", level="INFO"
-            ) as logs:
+            with self.assertLogs("crazycapy_sv08max_panel.ui.app", level="INFO") as logs:
                 app.show_page(Page.MAIN)
-            self.assertTrue(
-                any('panel: page -> 10 "dark"' in line for line in logs.output)
-            )
+            self.assertTrue(any('panel: page -> 10 "dark"' in line for line in logs.output))
             app.set_theme("stock")
             fake.sent.clear()
             app.show_page(Page.SYSTEM)
-            with self.assertLogs(
-                "crazycapy_sv08max_panel.ui.app", level="INFO"
-            ) as logs:
+            with self.assertLogs("crazycapy_sv08max_panel.ui.app", level="INFO") as logs:
                 app.show_page(Page.MAIN)
-            self.assertTrue(
-                any('panel: page -> 10 "stock"' in line for line in logs.output)
-            )
+            self.assertTrue(any('panel: page -> 10 "stock"' in line for line in logs.output))
             app.set_theme("dark")
             fake.sent.clear()
-            with self.assertLogs(
-                "crazycapy_sv08max_panel.ui.app", level="INFO"
-            ) as logs:
+            with self.assertLogs("crazycapy_sv08max_panel.ui.app", level="INFO") as logs:
                 app.show_page(Page.SYSTEM)
-            self.assertTrue(
-                any(
-                    'panel: page -> 48 "dark"' in line
-                    for line in logs.output
-                )
-            )
+            self.assertTrue(any('panel: page -> 48 "dark"' in line for line in logs.output))
 
     async def test_theme_fallback_note_is_added_to_page_log(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
             config.ui.theme_file = str(Path(directory) / "panel.cfg")
             app = App(config, PrinterState())
-            app._theme_fallbacks["MainScreen"] = (
-                '"dark/main" import failed'
-            )
+            app._theme_fallbacks["MainScreen"] = '"dark/main" import failed'
             fake = FakePanel()
             app.panel = fake
             app.main.panel = fake
-            with self.assertLogs(
-                "crazycapy_sv08max_panel.ui.app", level="INFO"
-            ) as logs:
+            with self.assertLogs("crazycapy_sv08max_panel.ui.app", level="INFO") as logs:
                 app.show_page(Page.MAIN)
             self.assertTrue(
                 any(
-                    'page -> 10 "stock" ("dark/main" import failed)' in line
-                    for line in logs.output
+                    'page -> 10 "stock" ("dark/main" import failed)' in line for line in logs.output
                 )
             )
 
@@ -737,15 +719,12 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             ):
                 stack.enter_context(
                     patch(
-                        "crazycapy_sv08max_panel.screens.wifi_setup."
-                        + name,
+                        "crazycapy_sv08max_panel.screens.wifi_setup." + name,
                         return_value=value,
                     )
                 )
             config = Config()
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
             state = PrinterState()
             app = App(config, state)
             fake = FakePanel()
@@ -767,9 +746,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(app._current_page, Page.WIFI_LIST)
             self.assertTrue(app.network_ui.reload)
             self.assertIsNone(app.network_ui.selected)
-            self.assertIn(
-                "Connected to Home", state.messages.current.text
-            )
+            self.assertIn("Connected to Home", state.messages.current.text)
             fake.sent.clear()
             app.show_page(Page.WIFI_LIST)
             self.assertNotIn(b"page 1", b"".join(fake.sent))
@@ -786,15 +763,12 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             ):
                 stack.enter_context(
                     patch(
-                        "crazycapy_sv08max_panel.screens.wifi_setup."
-                        + name,
+                        "crazycapy_sv08max_panel.screens.wifi_setup." + name,
                         return_value=value,
                     )
                 )
             config = Config()
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
             state = PrinterState()
             app = App(config, state)
             fake = FakePanel()
@@ -817,9 +791,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
     async def test_wifi_connect_exception_navigates_to_failed(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Config()
-            config.ui.theme_file = str(
-                Path(directory) / "crazycapy-sv08max-panel.cfg"
-            )
+            config.ui.theme_file = str(Path(directory) / "crazycapy-sv08max-panel.cfg")
             app = App(config, PrinterState())
             app.panel = FakePanel()
             app.show_page(Page.WIFI_CONNECTING)
@@ -842,6 +814,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
 
         def broken_loader(module, name, theme, fallbacks=None):
             if module == "fan" and theme == "dark":
+
                 class BrokenFanScreen:
                     def __init__(self, *args, **kwargs):
                         raise TypeError("old constructor")
@@ -856,9 +829,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             config = Config()
             app = App(config, PrinterState())
         self.assertIsInstance(app.fan, FanScreen)
-        self.assertEqual(
-            app._theme_fallbacks["FanScreen"], '"dark/fan" init failed'
-        )
+        self.assertEqual(app._theme_fallbacks["FanScreen"], '"dark/fan" init failed')
 
     async def test_page5_component_dismisses_prompt(self):
         state = PrinterState()
@@ -879,16 +850,12 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         app.panel = fake
         app.main.panel = fake
         app.show_page(Page.MAIN)
-        open_temperature_keypad(
-            fake, state, app, "extruder", "extruder", "Nozzle"
-        )
+        open_temperature_keypad(fake, state, app, "extruder", "extruder", "Nozzle")
         self.assertEqual(app._current_page, Page.TEMP_KEYPAD)
         calls = []
         app.run_gcode = calls.append
         app._handle_event(SliderEvent(0, 0, 35, 0))
-        self.assertEqual(
-            calls, ["SET_HEATER_TEMPERATURE HEATER=extruder TARGET=35"]
-        )
+        self.assertEqual(calls, ["SET_HEATER_TEMPERATURE HEATER=extruder TARGET=35"])
         self.assertEqual(app._current_page, Page.MAIN)
 
     async def test_cancel_print_retries_until_print_state_changes(self):
@@ -898,9 +865,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         calls = []
         statuses = []
 
-        async def gcode_response(
-            script: str, timeout: float = 10.0
-        ) -> tuple[bool, str]:
+        async def gcode_response(script: str, timeout: float = 10.0) -> tuple[bool, str]:
             calls.append((script, timeout))
             statuses.append(state.stop_status)
             if len(calls) == 1:
@@ -935,9 +900,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         calls = []
         release = asyncio.Event()
 
-        async def gcode_response(
-            script: str, timeout: float = 10.0
-        ) -> tuple[bool, str]:
+        async def gcode_response(script: str, timeout: float = 10.0) -> tuple[bool, str]:
             calls.append((script, timeout))
             await release.wait()
             return True, ""
@@ -966,9 +929,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         calls = []
         statuses = []
 
-        async def gcode_response(
-            script: str, timeout: float = 10.0
-        ) -> tuple[bool, str]:
+        async def gcode_response(script: str, timeout: float = 10.0) -> tuple[bool, str]:
             calls.append((script, timeout))
             statuses.append(state.stop_status)
             if script == "CANCEL_PRINT":
@@ -997,9 +958,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         app = App(Config(), state)
         calls = []
 
-        async def gcode_response(
-            script: str, timeout: float = 10.0
-        ) -> tuple[bool, str]:
+        async def gcode_response(script: str, timeout: float = 10.0) -> tuple[bool, str]:
             calls.append(script)
             state.print_state = "cancelled"
             return True, ""
@@ -1026,9 +985,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         release = asyncio.Event()
         calls = []
 
-        async def gcode_response(
-            script: str, timeout: float = 10.0
-        ) -> tuple[bool, str]:
+        async def gcode_response(script: str, timeout: float = 10.0) -> tuple[bool, str]:
             calls.append(script)
             await release.wait()
             state.print_state = "cancelled"
@@ -1039,9 +996,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         task = app._stop_task
         self.assertIsNotNone(task)
         app.show_page(Page.STOPPING)
-        self.assertTrue(
-            app.stopping.handle_touch(TouchEvent(240, 236, True), app)
-        )
+        self.assertTrue(app.stopping.handle_touch(TouchEvent(240, 236, True), app))
         self.assertEqual(app._current_page, Page.PRINTING)
         self.assertFalse(task.cancelled())
         self.assertIs(app._stop_task, task)
@@ -1057,9 +1012,7 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
         app = App(Config(), state)
         calls = []
 
-        async def gcode_response(
-            script: str, timeout: float = 10.0
-        ) -> tuple[bool, str]:
+        async def gcode_response(script: str, timeout: float = 10.0) -> tuple[bool, str]:
             calls.append(script)
             if script == "CANCEL_PRINT":
                 return False, 'Unknown command: "_DEMON_CANCEL"'

@@ -867,6 +867,7 @@ class ScreenTests(unittest.TestCase):
             b'"part.gcode"',
             b'"PRINTING"',
             b'"MESSAGES"',
+            b'"3D PREVIEW"',
             b'"Nozzle"',
             b'"Bed"',
             b'"Chamber"',
@@ -916,7 +917,7 @@ class ScreenTests(unittest.TestCase):
         self.panel.sent.clear()
         screen.show_message("Layer 3 of 100", "Klipper")
         sent = b"".join(self.panel.sent)
-        self.assertIn(b"fill 11,85,380,110,", sent)
+        self.assertIn(b"fill 191,85,200,110,", sent)
         self.assertIn(b"Layer 3 of 100", sent)
         self.assertNotIn(b"Klipper: Layer 3 of 100", sent)
         self.panel.sent.clear()

@@ -128,6 +128,9 @@ class App:
         self._page_stack: list[Page] = []
         self._tasks: set[asyncio.Task] = set()
         self._calibration_task: Optional[asyncio.Task] = None
+        self._print_thumb_for = ""
+        self._print_thumb_task: Optional[asyncio.Task] = None
+        self._print_start_until = 0.0
         self._stop_task: Optional[asyncio.Task] = None
         self._wifi_task: Optional[asyncio.Task] = None
         self._display_page: Optional[int] = None
@@ -813,6 +816,7 @@ class App:
         filename = destination.replace('"', "'")
         self.run_gcode(f'SDCARD_PRINT_FILE FILENAME="{filename}"')
         self.files_screen.copy_finished(path, "")
+        self._print_start_until = time.monotonic() + 60.0
         self.show_page(Page.PRINTING)
 
     def resume_plr(self) -> None:
@@ -828,6 +832,7 @@ class App:
         self.run_gcode(self.plr.resume_script())
         self._plr_resume_pending = True
         self._plr_resume_until = time.monotonic() + 30.0
+        self._print_start_until = time.monotonic() + 60.0
         self.show_page(Page.PRINTING)
 
     def cancel_plr_prompt(self) -> None:
@@ -1102,11 +1107,65 @@ class App:
         finally:
             self._calibration_task = None
 
+    async def _sync_print_thumbnail(self, filename: str) -> None:
+        thumbnail = None
+        metadata: dict = {}
+        footprint = None
+        try:
+            thumbnail, metadata = await self.file_browser.load_print_thumbnail(filename)
+        except Exception as exc:
+            log.debug("panel: print thumbnail unavailable %s: %s", filename, exc)
+        try:
+            footprint = await self.file_browser.load_print_footprint(filename)
+        except Exception as exc:
+            log.debug("panel: print footprint unavailable %s: %s", filename, exc)
+        if self.state.filename == filename:
+            self.state.print_thumbnail = thumbnail
+            try:
+                self.state.print_object_height = float(metadata.get("object_height") or 0.0)
+            except (TypeError, ValueError):
+                self.state.print_object_height = 0.0
+            try:
+                self.state.print_layer_height = float(metadata.get("layer_height") or 0.0)
+            except (TypeError, ValueError):
+                self.state.print_layer_height = 0.0
+            self.state.print_material = str(metadata.get("filament_type") or "")
+            if footprint is not None:
+                self.state.print_object_min = (footprint[0], footprint[2])
+                self.state.print_object_max = (footprint[1], footprint[3])
+            else:
+                self.state.print_object_min = (0.0, 0.0)
+                self.state.print_object_max = (0.0, 0.0)
+        self._print_thumb_task = None
+
     async def _refresh_loop(self) -> None:
         while True:
             await asyncio.sleep(0.5)
             self._sync_panel_session()
             self._sync_theme()
+            filename = self.state.filename
+            if not filename:
+                if self._print_thumb_for:
+                    self._print_thumb_for = ""
+                    self.state.print_thumbnail = None
+            elif filename != self._print_thumb_for and (
+                self._print_thumb_task is None or self._print_thumb_task.done()
+            ):
+                previous = self._print_thumb_for
+                self._print_thumb_for = filename
+                self.state.print_thumbnail = None
+                self.state.print_object_height = 0.0
+                self.state.print_layer_height = 0.0
+                self.state.print_material = ""
+                self.state.print_object_min = (0.0, 0.0)
+                self.state.print_object_max = (0.0, 0.0)
+                if previous:
+                    self.state.print_mesh_min = (0.0, 0.0)
+                    self.state.print_mesh_max = (0.0, 0.0)
+                task = asyncio.create_task(self._sync_print_thumbnail(filename))
+                self._print_thumb_task = task
+                self._tasks.add(task)
+                task.add_done_callback(self._tasks.discard)
             record_sample = getattr(self.main, "record_sample", None)
             if record_sample is not None:
                 record_sample()
@@ -1158,6 +1217,7 @@ class App:
                 elif (
                     self.state.print_state not in ("printing", "paused")
                     and self._current_page == Page.PRINTING
+                    and time.monotonic() >= self._print_start_until
                 ):
                     if not (self._plr_resume_pending and time.monotonic() < self._plr_resume_until):
                         self._plr_resume_pending = False
@@ -1203,7 +1263,7 @@ class App:
         if (
             self._current_page == Page.PRINTING
             and message is not None
-            and message.severity == "info"
+            and message.severity != "error"
         ):
             if self.message_overlay.active:
                 self.message_overlay.clear()
@@ -1215,6 +1275,12 @@ class App:
             self._print_message_active = False
         if message is not None:
             inline = self.message_overlay.can_inline(message)
+            if (
+                inline
+                and self._current_page == Page.MOVE
+                and time.monotonic() - getattr(self.move, "homing_started", 0.0) < 30.0
+            ):
+                return
             if not self.message_overlay.active or self.message_overlay.revision != message.revision:
                 if self.message_overlay.active and not self.message_overlay.inline and inline:
                     self._redraw_current()

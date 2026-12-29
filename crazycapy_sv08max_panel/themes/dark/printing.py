@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List, Optional, Tuple
 
 from ...chamber import format_temp
@@ -15,6 +16,7 @@ from ...screens.keypad import open_chamber_action
 from ...screens.press import LongPress
 from ...theme import heat_color, target_color
 from ...ui.draw import fill, text_font, wrap_lines
+from ..print_preview import PrintPreview
 from .common.heaters import (
     HEATERS,
     heater_state,
@@ -26,6 +28,7 @@ from .common.style import (
     BG,
     BORDER,
     BUTTON_BG,
+    CUBE_STYLE,
     HEADER,
     MUTED,
     PANEL,
@@ -49,14 +52,24 @@ _HEADER_Y = 38
 _HEADER_W = 460
 _HEADER_H = 26
 
-_MSG_X = 10
+_PREVIEW_PANEL = (10, 68, 176, 128)
+_PREVIEW_RECT = (12, 85, 172, 109)
+_PREVIEW_STYLE = replace(
+    CUBE_STYLE,
+    grid_local=True,
+    fit_floor=True,
+    projection="orca",
+    padding=3,
+)
+
+_MSG_X = 190
 _MSG_Y = 68
-_MSG_W = 382
+_MSG_W = 202
 _MSG_H = 128
 _MSG_HEADER_H = 16
-_MSG_BODY_X = 11
+_MSG_BODY_X = 191
 _MSG_BODY_Y = 85
-_MSG_BODY_W = 380
+_MSG_BODY_W = 200
 _MSG_BODY_H = 110
 
 _CARD_X = 400
@@ -118,16 +131,16 @@ class PrintingScreen:
         self._redraw_message = False
         self._pressed: Optional[str] = None
         self._chamber_pressed = False
-        self._chamber_press = LongPress(
-            self._long_chamber, self._short_chamber
-        )
+        self._chamber_press = LongPress(self._long_chamber, self._short_chamber)
         self._chamber_layout: Optional[Tuple[object, ...]] = None
         self._chamber_kind = "empty"
         self._chamber_names: List[str] = []
         self._chamber_title = "Chamber"
+        self._preview = PrintPreview(panel, state, _PREVIEW_RECT, _PREVIEW_STYLE)
 
     def reset(self) -> None:
         self._drawn = False
+        self._preview.reset()
         self._text.reset()
         self._bars.reset()
         self._message_key = ""
@@ -152,6 +165,7 @@ class PrintingScreen:
         self._sync_heaters()
         self._sync_buttons()
         self._sync_progress()
+        self._preview.sync()
         if self._redraw_message:
             self._draw_messages()
             self._redraw_message = False
@@ -162,7 +176,7 @@ class PrintingScreen:
             return
         self._message_key = key
         entry = _message_text(value, source)
-        self._message_lines.extend(wrap_lines(entry, 62))
+        self._message_lines.extend(wrap_lines(entry, 32))
         self._message_lines = self._message_lines[-32:]
         self._redraw_message = True
 
@@ -187,11 +201,7 @@ class PrintingScreen:
                 continue
             label = _ACTIONS[index][1]
             if action == "pause":
-                label = (
-                    "RESUME"
-                    if self.state.print_state == "paused"
-                    else "PAUSE"
-                )
+                label = "RESUME" if self.state.print_state == "paused" else "PAUSE"
             stop = action == "stop"
             draw_button(
                 self.panel,
@@ -312,15 +322,11 @@ class PrintingScreen:
             ctx.show_page(Page.WIFI_DIALOG)
 
     def _toggle_pause(self, ctx: ScreenContext) -> None:
-        ctx.run_gcode(
-            "PAUSE" if self.state.print_state == "printing" else "RESUME"
-        )
+        ctx.run_gcode("PAUSE" if self.state.print_state == "printing" else "RESUME")
 
     def _open_filament(self, ctx: ScreenContext) -> None:
         ctx.show_page(
-            Page.PAUSE_TIP
-            if self.state.print_state == "printing"
-            else Page.PRINT_FILAMENT
+            Page.PAUSE_TIP if self.state.print_state == "printing" else Page.PRINT_FILAMENT
         )
 
     def _draw_chrome(self) -> None:
@@ -329,8 +335,23 @@ class PrintingScreen:
         fill(self.panel, 0, 0, SCREEN_W, SCREEN_H, BG)
 
         fill(self.panel, _HEADER_X, _HEADER_Y, _HEADER_W, _HEADER_H, PANEL)
-        outline(self.panel,
-            _HEADER_X, _HEADER_Y, _HEADER_W, _HEADER_H, BORDER
+        outline(self.panel, _HEADER_X, _HEADER_Y, _HEADER_W, _HEADER_H, BORDER)
+
+        px, py, pw, ph = _PREVIEW_PANEL
+        fill(self.panel, px, py, pw, ph, PANEL)
+        outline(self.panel, px, py, pw, ph, BORDER)
+        fill(self.panel, px + 1, py + 1, pw - 2, _MSG_HEADER_H - 1, HEADER)
+        text_font(
+            self.panel,
+            px + 8,
+            py + 3,
+            140,
+            12,
+            "3D PREVIEW",
+            TEXT,
+            HEADER,
+            1,
+            0,
         )
 
         fill(self.panel, _MSG_X, _MSG_Y, _MSG_W, _MSG_H, PANEL)
@@ -392,7 +413,8 @@ class PrintingScreen:
             _PROGRESS_H,
             TRACK,
         )
-        outline(self.panel,
+        outline(
+            self.panel,
             _PROGRESS_X,
             _PROGRESS_Y,
             _PROGRESS_W,
@@ -404,9 +426,8 @@ class PrintingScreen:
         filename = self.state.filename or "-"
         if len(filename) > 34:
             filename = "..." + filename[-31:]
-        self._text.set(self.panel,
-            "filename", 18, _HEADER_Y + 5, 304, 18, filename,
-            TEXT, PANEL, 2, 0
+        self._text.set(
+            self.panel, "filename", 18, _HEADER_Y + 5, 304, 18, filename, TEXT, PANEL, 2, 0
         )
         state = self.state.print_state
         if state == "paused":
@@ -415,23 +436,14 @@ class PrintingScreen:
             status, color = "PRINTING", ACCENT
         else:
             status, color = state.upper() or "IDLE", MUTED
-        self._text.set(self.panel,
-            "status", 330, _HEADER_Y + 5, 134, 18, status,
-            color, PANEL, 2, 1
+        self._text.set(
+            self.panel, "status", 330, _HEADER_Y + 5, 134, 18, status, color, PANEL, 2, 1
         )
 
     def _ensure_chamber_layout(self) -> None:
         mode, names = self.state.chamber_display_mode()
-        kind = (
-            "heater"
-            if mode == "heater"
-            else ("sensors" if names else "empty")
-        )
-        title = (
-            self.state.chamber_display_title(10)
-            if kind == "sensors"
-            else "Chamber"
-        )
+        kind = "heater" if mode == "heater" else ("sensors" if names else "empty")
+        title = self.state.chamber_display_title(10) if kind == "sensors" else "Chamber"
         layout_key = (kind, tuple(names), title)
         if layout_key == self._chamber_layout:
             return
@@ -461,7 +473,8 @@ class PrintingScreen:
         for card, y in zip(HEATERS, _CARD_YS):
             key = card.key
             if key == "chamber":
-                self._text.set(self.panel,
+                self._text.set(
+                    self.panel,
                     "chamber:label",
                     _CARD_X + 5,
                     y + 2,
@@ -514,9 +527,7 @@ class PrintingScreen:
                     ACCENT,
                 )
                 continue
-            temp_range = self.state.temp_ranges.get(
-                card.range_key, card.default_range
-            )
+            temp_range = self.state.temp_ranges.get(card.range_key, card.default_range)
             self._text.set(
                 self.panel,
                 f"{key}:cur",
@@ -563,7 +574,8 @@ class PrintingScreen:
             values = [self.state.temp_sensors.get(name) for name in names]
             if len(names) == 1:
                 temp = values[0]
-                self._text.set(self.panel,
+                self._text.set(
+                    self.panel,
                     "chamber:left",
                     _CARD_X + 5,
                     y + 12,
@@ -580,7 +592,8 @@ class PrintingScreen:
                 key = "chamber:left" if index == 0 else "chamber:right"
                 x = _CARD_X + 4 if index == 0 else _CARD_X + 35
                 width = 30 if index == 0 else 31
-                self._text.set(self.panel,
+                self._text.set(
+                    self.panel,
                     key,
                     x,
                     y + 12,
@@ -607,7 +620,8 @@ class PrintingScreen:
             target_color_value = target_color(heater.temperature, heater.target)
             power = max(0.0, min(1.0, heater.power))
             power_width = int(round((_CARD_W - 10) * power))
-        self._text.set(self.panel,
+        self._text.set(
+            self.panel,
             "chamber:cur",
             _CARD_X + 5,
             y + 12,
@@ -619,7 +633,8 @@ class PrintingScreen:
             2,
             0,
         )
-        self._text.set(self.panel,
+        self._text.set(
+            self.panel,
             "chamber:target",
             _CARD_X + 34,
             y + 15,
@@ -631,7 +646,8 @@ class PrintingScreen:
             1,
             1,
         )
-        self._bars.set(self.panel,
+        self._bars.set(
+            self.panel,
             "chamber",
             _CARD_X + 5,
             y + 33,
@@ -645,12 +661,9 @@ class PrintingScreen:
         for index, (x, y, w, h, action) in enumerate(_BUTTONS):
             label = _ACTIONS[index][1]
             if action == "pause":
-                label = (
-                    "RESUME"
-                    if self.state.print_state == "paused"
-                    else "PAUSE"
-                )
-            self._text.set(self.panel,
+                label = "RESUME" if self.state.print_state == "paused" else "PAUSE"
+            self._text.set(
+                self.panel,
                 f"btn:{action}",
                 x + 2,
                 y + 6,
@@ -669,28 +682,14 @@ class PrintingScreen:
         elapsed = format_duration_compact(state.print_duration)
         total_seconds = state.estimated_total or state.total_duration
         total = format_duration_compact(total_seconds)
-        layer = (
-            f"{state.layer_current}/{state.layer_total}"
-            if state.layer_total
-            else ""
-        )
+        layer = f"{state.layer_current}/{state.layer_total}" if state.layer_total else ""
         percent = int(round(max(0.0, min(100.0, state.progress))))
-        self._text.set(self.panel,
-            "speed", 12, 204, 120, 18, f"{int(round(speed))}mm/s",
-            TEXT, BG, 2, 0
+        self._text.set(
+            self.panel, "speed", 12, 204, 120, 18, f"{int(round(speed))}mm/s", TEXT, BG, 2, 0
         )
-        self._text.set(self.panel,
-            "time", 136, 204, 140, 18, f"{elapsed}/{total}",
-            TEXT, BG, 2, 1
-        )
-        self._text.set(self.panel,
-            "layer", 280, 204, 100, 18, layer,
-            MUTED, BG, 2, 1
-        )
-        self._text.set(self.panel,
-            "percent", 384, 204, 86, 18, f"{percent}%",
-            ACCENT, BG, 2, 1
-        )
+        self._text.set(self.panel, "time", 136, 204, 140, 18, f"{elapsed}/{total}", TEXT, BG, 2, 1)
+        self._text.set(self.panel, "layer", 280, 204, 100, 18, layer, MUTED, BG, 2, 1)
+        self._text.set(self.panel, "percent", 384, 204, 86, 18, f"{percent}%", ACCENT, BG, 2, 1)
         width = int(round((_PROGRESS_W - 2) * percent / 100.0))
         self._bars.set(
             self.panel,
@@ -756,8 +755,6 @@ def _message_text(value: str, source: str) -> str:
     return text
 
 
-def _in_rect(
-    rect: Tuple[int, int, int, int], x: int, y: int
-) -> bool:
+def _in_rect(rect: Tuple[int, int, int, int], x: int, y: int) -> bool:
     left, top, width, height = rect
     return left <= x < left + width and top <= y < top + height
