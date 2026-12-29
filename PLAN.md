@@ -56,8 +56,8 @@
 | `messages.py`, `prompt.py` | Transient/persistent messages and Demon/Moonraker prompts |
 | `network.py` | NetworkManager (`nmcli`) Wi-Fi scans/connect/forget/switch |
 | `compat/sv08max/pages.py`, `objects.py` | Stock page/widget IDs and object names |
-| `screens/*.py` | Per-page behavior and TFT writes; `themes/<theme>/<page>.py` optional theme overrides (e.g. `themes/dark/main.py` vs stock `screens/main.py`) |
-| `themes/__init__.py` | Theme discovery from `themes/` folders, `<theme>/<page>.py` resolution with stock `screens/` fallback, and theme names |
+| `screens/*.py` | Per-page behavior and TFT writes; `themes/<theme>/theme.py` palette/base/heat metadata plus optional `<page>.py` overrides; derived themes inherit their base theme and recolor via `COLOR_MAP` |
+| `themes/__init__.py` | Theme discovery from `themes/` folders, `<theme>/<page>.py` resolution (selected → base → stock fallback), palette/color-map/heat-palette loading with partial overrides |
 | `ui/app.py` | Main event loop, navigation, processing/calibration tasks, stock switch |
 | `ui/message_overlay.py`, `ui/prompt_overlay.py` | Full-screen paged overlays and info-banner handling |
 | `system_info.py`, `formatting.py`, `theme.py` | Version/diagnostic strings, duration/distance formatting, colours |
@@ -76,7 +76,8 @@
 
 - Themes
   stock theme - Stock style with some nice surprise improvements
-  dark theme - Custom canvas Main dashboard, printing page, Adjust page, Move page and special pages (keypad with Demon load-temp material presets and Cool/Normal bed-plate presets, stop confirm, stopping, print finished, filament/move errors, fan/light, homing, chamber tip, filament load/tools, pause prompt, full Settings/System incl. Chamber/3D-box display entry, About, Language, Theme selection, Calibration progress/save, Wi-Fi setup and legacy Wi-Fi/IP popup); themed Klipper/Moonraker popups (inline transient toast up to 6 lines / severity-styled full-screen modal for stock and dark palettes; 300 ms touch-through guard); stopping page retries cancel, falls back to direct base cancel on cold-extrude macro errors, and dark page has Back
+  dark theme - Base custom canvas theme: Main dashboard, printing page, Adjust page, Move page and special pages (keypad with Demon load-temp material presets and Cool/Normal bed-plate presets, stop confirm, stopping, print finished, filament/move errors, fan/light, homing, chamber tip, filament load/tools, pause prompt, full Settings/System incl. Chamber/3D-box display entry, About, Language, Theme selection, Calibration progress/save, Wi-Fi setup and legacy Wi-Fi/IP popup); themed Klipper/Moonraker popups (inline transient toast up to 6 lines / severity-styled full-screen modal for stock and dark palettes; 300 ms touch-through guard); stopping page retries cancel, falls back to direct base cancel on cold-extrude macro errors, and dark page has Back
+  industrial theme - Industrial: warm dark canvas with cream/orange accents, segmented power bars and bottom numbered navigation across Move/Settings/Language/About/Calibration/Wi-Fi/Filament; custom Main/Printing, reflowed bottom-nav pages and per-theme heat stops
 
 ### Main, printing, and controls
 
@@ -140,8 +141,8 @@
   for the current boot without changing systemd enable state.
 - Editable config defaults match a stock SV08 Max; UI theme/language/
   ignored-error options; no config edits normally needed. Per-page theme
-  overrides use `themes/<theme>/<page>.py` with `screens/<page>.py` fallback;
-  `theme = "stock"` forces stock screens. The UI settings file beside
+  overrides use `themes/<theme>/<page>.py` with base-theme then
+  `screens/<page>.py` fallback; `theme = "stock"` forces stock screens. The UI settings file beside
   `printer.cfg` stores commented theme, chamber_display, language, and
   ignored_errors values with atomic writes, a `.bak` mirror, and sync;
   in-app selection is available from
@@ -181,7 +182,7 @@
 
 ### Tests and CI
 
-- 354 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 373 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 
