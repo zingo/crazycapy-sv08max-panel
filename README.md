@@ -35,6 +35,10 @@ directly on the panel; pages never get stuck or leave you stranded.
   with confirmation, and USB **Copy + Print**.
 - **Complete printing controls** — pause/resume, stop, print-finished summary,
   calibration routines, filament load/unload and error handling.
+- **3D Move and Printing views** — isometric bed preview with a live print-head
+  marker, scaled print thumbnails, KAMP mesh bounds, buildplate outline/tab,
+  local coordinate labels and front indicator on both Move and Printing pages
+  (Dark and Industrial themes).
 - **Clean notifications** — inline toasts for short messages, full-screen
   dialogs for important ones, and native Moonraker/Klipper macro prompts.
 - **Power-loss recovery** — integrates with stock Sovol PLR when present.
@@ -88,6 +92,8 @@ Stock and Dark themes on the same 480×272 panel.
 
 - Printing dashboard with progress, ETA, layer HUD, temperatures, fan shortcuts,
   pause/resume, stop confirmation and a scrolling message log.
+- **3D print telemetry** — cached thumbnail and KAMP-bounded mesh preview,
+  moving head marker, buildplate orientation cues and Klipper log lines.
 - Print-finished summary with duration, **Print again** and **Done**.
 - Calibration page runs **Gantry Level**, **Vibration** and **Temp PID** one at
   a time, marks successful steps and saves with `SAVE_CONFIG`. Eddy
