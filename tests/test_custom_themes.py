@@ -267,7 +267,7 @@ class CustomThemeSharedGraphTests(unittest.TestCase):
         panel = PalettePanel(base, load_theme_color_map("industrial"))
         screen = IndustrialMainScreen(panel, state, UiConfig())
         screen.reset()
-        clock = "crazycapy_sv08max_panel.themes.thermal_graph.time.monotonic"
+        clock = "crazycapy_sv08max_panel.themes.shared.thermal_graph.time.monotonic"
         with patch(clock, return_value=1000.0):
             screen.update()
         base.sent.clear()

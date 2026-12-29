@@ -19,12 +19,18 @@ crazycapy_sv08max_panel/
 │   └── ...
 └── themes/
     ├── __init__.py          # discovery + metadata/page loader
-    ├── custom_common.py     # shared helpers for derived custom pages
+    ├── shared/              # shared helpers used by canvas themes
+    │   ├── coordinate_cube.py
+    │   ├── print_preview.py
+    │   ├── move_glyphs.py
+    │   ├── thermal_graph.py
+    │   ├── custom_common.py # base classes + heater readouts
+    │   └── touch.py         # pressed-action touch helper
     ├── dark/                # base custom canvas theme
     │   ├── __init__.py
     │   ├── main.py
     │   └── ...
-    └── industrial/               # derived theme example
+    └── industrial/          # derived theme example
         ├── theme.py         # BASE, PALETTE, COLOR_MAP, HEAT_PALETTE
         ├── common/nav.py    # optional theme navigation override
         ├── main.py
@@ -63,7 +69,8 @@ crazycapy_sv08max_panel/
   `style.py`, `heaters.py`, `nav.py`) so page override files stay visually
   separate. The loader only looks for page modules directly in
   `themes/<theme>/`.
-- Thermal history graphs should reuse `themes/thermal_graph.py` (`ThermalGraph`)
+- Shared canvas primitives live in `themes/shared/`: `CoordinateCube` / `PrintPreview` for 3D views, `ThermalGraph` for history plots, move/button glyphs, and `TouchActionMixin` for pressed-action screens. Use them instead of copying layout/redraw logic.
+- Thermal history graphs should reuse `themes/shared/thermal_graph.py` (`ThermalGraph`)
   so custom Main/Printing pages get the same incremental 30-minute updates as
   Dark instead of repainting the whole graph each tick. Shared canvas pages can
   also set palette fields such as `TempSetupPalette.back_label` (defaults to
@@ -98,8 +105,9 @@ crazycapy_sv08max_panel/
 - Prefer subclassing the stock or base screen class in theme overrides and
   reusing its `handle_component`/`handle_slider`/action helpers; override only
   drawing and touch handling so behavior stays shared and disk/code size stays
-  small. `themes/custom_common.py` holds shared helpers for derived custom
-  Main/Printing pages (heater readouts, thermal graph, hotspots, buttons).
+  small. `themes/shared/custom_common.py` holds shared helpers and base classes
+  for derived custom Main/Printing pages (heater readouts, thermal graph,
+  hotspots, buttons).
 
 ## Screen contract
 

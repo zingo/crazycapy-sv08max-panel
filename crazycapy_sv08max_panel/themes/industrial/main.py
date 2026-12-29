@@ -7,13 +7,13 @@ from typing import Dict, List, Tuple
 
 from ...compat.sv08max.pages import Page
 from ...ui.draw import fill, line, text_font
-from .. import load_theme_palette
-from ..custom_common import (
+from .. import load_theme_palette, theme_for_package
+from ..shared.custom_common import (
     CustomMainBase,
     heater_readouts,
 )
 
-P = load_theme_palette(__package__.rsplit(".", 1)[-1])
+P = load_theme_palette(theme_for_package(__package__))
 _CARD_XS = (8, 164, 320)
 _CARD_Y = 58
 _CARD_W = 148

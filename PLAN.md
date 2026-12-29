@@ -57,7 +57,7 @@
 | `network.py` | NetworkManager (`nmcli`) Wi-Fi scans/connect/forget/switch |
 | `compat/sv08max/pages.py`, `objects.py` | Stock page/widget IDs and object names |
 | `screens/*.py` | Per-page behavior and TFT writes; `themes/<theme>/theme.py` palette/base/heat metadata plus optional `<page>.py` overrides; derived themes inherit their base theme and recolor via `COLOR_MAP` |
-| `themes/__init__.py` | Theme discovery from `themes/` folders, `<theme>/<page>.py` resolution (selected → base → stock fallback), palette/color-map/heat-palette loading with partial overrides |
+| `themes/__init__.py`, `themes/shared/` | Theme discovery/fallback and shared canvas primitives (`CoordinateCube`, `PrintPreview`, `ThermalGraph`, glyphs, touch/action helpers) |
 | `ui/app.py` | Main event loop, navigation, processing/calibration tasks, stock switch |
 | `ui/message_overlay.py`, `ui/prompt_overlay.py` | Full-screen paged overlays and info-banner handling |
 | `system_info.py`, `formatting.py`, `theme.py` | Version/diagnostic strings, duration/distance formatting, colours |
@@ -182,7 +182,7 @@
 
 ### Tests and CI
 
-- 373 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
+- 377 unit tests; CI on Python 3.9 and 3.12 (Ruff, Mypy, unittest).
 - Hardware-verified: install, reboot, logging, rollback, stock restoration,
   UI navigation/calibration/network on the SV08 Max.
 

@@ -3,23 +3,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
-from ..chamber import format_temp
-from ..compat.sv08max.pages import Page
-from ..moonraker.state import PrinterState
-from ..panel.protocol import TouchEvent, visibility
-from ..screens.base import ScreenContext
-from ..theme import heat_color, target_color
-from ..ui.draw import fill, text_font
-from .dark.common.heaters import (
+from ...chamber import format_temp
+from ...compat.sv08max.pages import Page
+from ...moonraker.state import PrinterState
+from ...panel.protocol import TouchEvent, visibility
+from ...screens.base import ScreenContext
+from ...theme import heat_color, target_color
+from ...ui.draw import fill, text_font
+from ..dark.common.heaters import (
     HEATERS,
     heater_state,
     open_heater_keypad,
 )
-from .dark.common.nav import _ICON_BITMAPS
-from .dark.main import MainScreen as DarkMainScreen
-from .dark.printing import PrintingScreen as DarkPrintingScreen
+from ..dark.common.nav import _ICON_BITMAPS
+from ..dark.main import MainScreen as DarkMainScreen
+from ..dark.printing import PrintingScreen as DarkPrintingScreen
 from .thermal_graph import ThermalGraph
 
 Rect = Tuple[int, int, int, int]
@@ -90,9 +90,7 @@ def heater_readouts(state: PrinterState, chamber_title_chars: int = 14) -> List[
     return readings
 
 
-def draw_icon(
-    panel, name: str, left: int, top: int, color: int, size: int = 24
-) -> None:
+def draw_icon(panel, name: str, left: int, top: int, color: int, size: int = 24) -> None:
     rows = _ICON_BITMAPS.get(name, ())
     if not rows:
         return
@@ -144,24 +142,39 @@ def draw_button_box(
     )
 
 
-class CustomMainBase(DarkMainScreen):
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        self._thermal_graph_rect: Optional[Rect] = None
+class CustomScreenMixin:
+    panel: Any
+    state: PrinterState
+    _drawn: bool
+    _thermal_graph: Any
+    _thermal_graph_rect: Optional[Rect]
+    _chamber_pressed: bool
+    _chamber_press: Any
 
-    def reset(self) -> None:
-        super().reset()
-        self._drawn = False
-        if getattr(self, "_thermal_graph_rect", None) is not None:
-            self._thermal_graph.reset_view()
+    def _activate(self, action: str, ctx: ScreenContext) -> None:
+        raise NotImplementedError
 
-    def update(self) -> None:
+    def _snapshot(self) -> Tuple[float, float, Optional[float]]:
+        return (
+            self.state.extruder.temperature,
+            self.state.bed.temperature,
+            self.state.chamber_display_temperature(),
+        )
+
+    def _update_screen(self) -> None:
         if not self._drawn:
             self.panel.send(visibility("t0", 0))
             self._draw_chrome()
             self._drawn = True
         self._sync_values()
         self._sync_graph()
+
+    def _reset_graph_view(self) -> None:
+        if (
+            getattr(self, "_thermal_graph_rect", None) is not None
+            and self._thermal_graph is not None
+        ):
+            self._thermal_graph.reset_view()
 
     def _draw_chrome(self) -> None:
         raise NotImplementedError
@@ -172,18 +185,18 @@ class CustomMainBase(DarkMainScreen):
     def _graph_spec(self) -> Optional[Tuple[Rect, Tuple[int, ...], int, int]]:
         return None
 
+    def _make_graph(self, rect, colors, bg, grid) -> ThermalGraph:
+        return ThermalGraph(self.panel, self._snapshot, rect, colors, bg, grid)
+
     def _sync_graph(self) -> None:
         spec = self._graph_spec()
         if spec is None:
             return
         rect, colors, bg, grid = spec
-        if self._thermal_graph_rect != rect:
+        if self._thermal_graph is None or self._thermal_graph_rect != rect:
             self._thermal_graph = self._make_graph(rect, colors, bg, grid)
             self._thermal_graph_rect = rect
         self._thermal_graph.sync()
-
-    def _make_graph(self, rect, colors, bg, grid) -> ThermalGraph:
-        return ThermalGraph(self.panel, self._snapshot, rect, colors, bg, grid)
 
     def _hotspots(self) -> List[Tuple[Rect, str]]:
         return []
@@ -205,7 +218,7 @@ class CustomMainBase(DarkMainScreen):
     def _redraw_action(self, action: str, pressed: bool) -> None:
         pass
 
-    def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
+    def _handle_screen_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
         if not event.valid():
             return False
         if not event.pressed:
@@ -229,7 +242,41 @@ class CustomMainBase(DarkMainScreen):
             return True
         return False
 
+    def _activate_common(self, action: str, ctx: ScreenContext) -> bool:
+        if action == "chamber":
+            from ...screens.keypad import open_chamber_action
+
+            open_chamber_action(self.panel, self.state, ctx)
+        elif action in ("nozzle", "bed"):
+            open_heater_keypad(self.panel, self.state, ctx, action)
+        elif action in ("fan", "light"):
+            ctx.show_page(Page.FAN_LED)
+        elif action == "wifi":
+            ctx.show_page(Page.WIFI_DIALOG)
+        else:
+            return False
+        return True
+
+
+class CustomMainBase(CustomScreenMixin, DarkMainScreen):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._thermal_graph_rect: Optional[Rect] = None
+
+    def reset(self) -> None:
+        super().reset()
+        self._drawn = False
+        self._reset_graph_view()
+
+    def update(self) -> None:
+        self._update_screen()
+
+    def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
+        return self._handle_screen_touch(event, ctx)
+
     def _activate(self, action: str, ctx: ScreenContext) -> None:
+        if self._activate_common(action, ctx):
+            return
         if action in ("home", "main"):
             ctx.show_page(Page.MAIN)
         elif action == "move":
@@ -238,19 +285,9 @@ class CustomMainBase(DarkMainScreen):
             ctx.show_page(Page.FILES)
         elif action in ("settings", "setup"):
             ctx.show_page(Page.SYSTEM)
-        elif action in ("fan", "light"):
-            ctx.show_page(Page.FAN_LED)
-        elif action == "wifi":
-            ctx.show_page(Page.WIFI_DIALOG)
-        elif action == "chamber":
-            from ..screens.keypad import open_chamber_action
-
-            open_chamber_action(self.panel, self.state, ctx)
-        elif action in ("nozzle", "bed"):
-            open_heater_keypad(self.panel, self.state, ctx, action)
 
 
-class CustomPrintingBase(DarkPrintingScreen):
+class CustomPrintingBase(CustomScreenMixin, DarkPrintingScreen):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._thermal_graph: Optional[ThermalGraph] = None
@@ -259,15 +296,7 @@ class CustomPrintingBase(DarkPrintingScreen):
     def reset(self) -> None:
         super().reset()
         self._drawn = False
-        if self._thermal_graph is not None:
-            self._thermal_graph.reset_view()
-
-    def _snapshot(self) -> Tuple[float, float, Optional[float]]:
-        return (
-            self.state.extruder.temperature,
-            self.state.bed.temperature,
-            self.state.chamber_display_temperature(),
-        )
+        self._reset_graph_view()
 
     def append_message(self, value: str, source: str = "") -> None:
         key = f"{source}:{value}"
@@ -288,88 +317,15 @@ class CustomPrintingBase(DarkPrintingScreen):
         self._message_lines = []
 
     def update(self) -> None:
-        if not self._drawn:
-            self.panel.send(visibility("t0", 0))
-            self._draw_chrome()
-            self._drawn = True
-        self._sync_values()
-        self._sync_graph()
-
-    def _draw_chrome(self) -> None:
-        raise NotImplementedError
-
-    def _sync_values(self) -> None:
-        raise NotImplementedError
-
-    def _graph_spec(self) -> Optional[Tuple[Rect, Tuple[int, ...], int, int]]:
-        return None
-
-    def _sync_graph(self) -> None:
-        spec = self._graph_spec()
-        if spec is None:
-            return
-        rect, colors, bg, grid = spec
-        if self._thermal_graph is None or self._thermal_graph_rect != rect:
-            self._thermal_graph = ThermalGraph(self.panel, self._snapshot, rect, colors, bg, grid)
-            self._thermal_graph_rect = rect
-        self._thermal_graph.sync()
-
-    def _hotspots(self) -> List[Tuple[Rect, str]]:
-        return []
-
-    def _rect_for(self, action: str) -> Optional[Rect]:
-        for rect, candidate in self._hotspots():
-            if candidate == action:
-                return rect
-        return None
-
-    def _long_chamber(self, ctx: ScreenContext) -> None:
-        self._chamber_pressed = False
-        ctx.show_page(Page.TEMP_SETUP)
-
-    def _short_chamber(self, ctx: ScreenContext) -> None:
-        self._chamber_pressed = False
-        self._activate("chamber", ctx)
-
-    def _redraw_action(self, action: str, pressed: bool) -> None:
-        pass
+        self._update_screen()
 
     def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
-        if not event.valid():
-            return False
-        if not event.pressed:
-            if self._chamber_pressed:
-                self._chamber_pressed = False
-                chamber_rect = self._rect_for("chamber")
-                if chamber_rect is not None and contains(chamber_rect, event.x, event.y):
-                    self._chamber_press.release(ctx)
-                else:
-                    self._chamber_press.cancel()
-                return True
-            return False
-        for rect, action in self._hotspots():
-            if not contains(rect, event.x, event.y):
-                continue
-            if action == "chamber":
-                self._chamber_pressed = True
-                self._chamber_press.start(ctx)
-            else:
-                self._activate(action, ctx)
-            return True
-        return False
+        return self._handle_screen_touch(event, ctx)
 
     def _activate(self, action: str, ctx: ScreenContext) -> None:
-        if action == "chamber":
-            from ..screens.keypad import open_chamber_action
-
-            open_chamber_action(self.panel, self.state, ctx)
-        elif action in ("nozzle", "bed"):
-            open_heater_keypad(self.panel, self.state, ctx, action)
-        elif action in ("fan", "light"):
-            ctx.show_page(Page.FAN_LED)
-        elif action == "wifi":
-            ctx.show_page(Page.WIFI_DIALOG)
-        elif action == "operate":
+        if self._activate_common(action, ctx):
+            return
+        if action == "operate":
             ctx.show_page(Page.OPERATE)
         elif action == "filament":
             self._open_filament(ctx)

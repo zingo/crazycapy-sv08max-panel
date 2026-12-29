@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..ui.draw import fill
+from ...ui.draw import fill
 from .custom_common import draw_icon
 
 MOVE_ICONS = {

@@ -9,14 +9,14 @@ from ...panel.protocol import TouchEvent, visibility
 from ...screens.base import ScreenContext
 from ...theme import rgb565
 from ...ui.draw import fill, text_font
-from .. import load_theme_palette
-from ..coordinate_cube import CoordinateCube, CubeStyle
-from ..custom_common import draw_button_box
+from .. import load_theme_palette, theme_for_package
 from ..dark.common.nav import draw_sidebar, nav_hotspots, redraw_nav_button
 from ..dark.move import MoveScreen as DarkMoveScreen
-from ..move_glyphs import draw_move_icon
+from ..shared.coordinate_cube import CoordinateCube, CubeStyle
+from ..shared.custom_common import draw_button_box
+from ..shared.move_glyphs import draw_move_icon
 
-P = load_theme_palette("industrial")
+P = load_theme_palette(theme_for_package(__package__))
 
 _HEADER = (0, 0, 480, 40)
 _TABLE_RECT = (150, 4, 140, 32)

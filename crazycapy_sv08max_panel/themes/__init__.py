@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import logging
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -13,6 +14,7 @@ from ..theme import DEFAULT_HEAT_PALETTE, HeatPalette
 _THEME_RE = re.compile(r"^[A-Za-z0-9_]+$")
 _THEMES_DIR = Path(__file__).resolve().parent
 _PACKAGE = __package__ or "crazycapy_sv08max_panel.themes"
+log = logging.getLogger(__name__)
 
 
 def normalize_theme(value: str) -> str:
@@ -61,6 +63,11 @@ def resolve_theme(value: str) -> str:
     return resolve_theme_info(value)[0]
 
 
+def theme_for_package(package: str) -> str:
+    parts = package.split(".")
+    return parts[-2] if len(parts) >= 2 and parts[-1] == "common" else parts[-1]
+
+
 def _load_theme_metadata(theme: str):
     name = normalize_theme(theme)
     if name == "stock":
@@ -71,7 +78,8 @@ def _load_theme_metadata(theme: str):
     candidate = f"{_PACKAGE}.{name}.theme"
     try:
         return importlib.import_module(candidate)
-    except Exception:
+    except Exception as exc:
+        log.warning("theme: metadata load failed for %s: %s", name, exc)
         return None
 
 
@@ -205,7 +213,8 @@ def load_overlay_style(theme: str):
         candidate = f"{_PACKAGE}.{owner}.common.overlays"
         try:
             module = importlib.import_module(candidate)
-        except Exception:
+        except Exception as exc:
+            log.warning("theme: overlay load failed for %s: %s", owner, exc)
             continue
         style = getattr(module, "OVERLAY_STYLE", None)
         if style is not None:
@@ -236,7 +245,8 @@ def load_nav_module(theme: Optional[str] = None):
         candidate = f"{_PACKAGE}.{owner}.common.nav"
         try:
             module = importlib.import_module(candidate)
-        except Exception:
+        except Exception as exc:
+            log.warning("theme: nav load failed for %s: %s", owner, exc)
             continue
         return module
     return None
@@ -264,7 +274,8 @@ def load_screen_class(
             candidate = f"{_PACKAGE}.{owner}.{module_name}"
             try:
                 module = importlib.import_module(candidate)
-            except Exception:
+            except Exception as exc:
+                log.warning("theme: page load failed for %s/%s: %s", owner, module_name, exc)
                 if index == 0 and fallbacks is not None:
                     fallbacks[class_name] = f'"{name}/{module_name}" import failed'
                 continue
