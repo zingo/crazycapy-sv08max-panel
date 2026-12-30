@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from typing import Dict, Iterable, Optional
@@ -11,6 +12,12 @@ WARNING = "warning"
 ERROR = "error"
 
 _RANK = {INFO: 1, WARNING: 2, ERROR: 3}
+
+
+def _normalize_error_text(text: str) -> str:
+    cleaned = text.lower().replace('"', "").replace("'", "")
+    cleaned = re.sub(r"\s*:\s*", ":", cleaned)
+    return " ".join(cleaned.split())
 
 
 @dataclass
@@ -34,7 +41,9 @@ class MessageCenter:
     ) -> None:
         self._messages: Dict[str, Message] = {}
         self._ignored = tuple(
-            item.lower() for item in ignored_errors if item
+            normalized
+            for item in ignored_errors
+            if (normalized := _normalize_error_text(str(item)))
         )
         self._error_auto_dismiss = max(0, int(error_auto_dismiss_sec))
         self.revision = 0
@@ -43,7 +52,9 @@ class MessageCenter:
         self, ignored_errors: Iterable[str], error_auto_dismiss_sec: int
     ) -> None:
         self._ignored = tuple(
-            item.lower() for item in ignored_errors if item
+            normalized
+            for item in ignored_errors
+            if (normalized := _normalize_error_text(str(item)))
         )
         self._error_auto_dismiss = max(0, int(error_auto_dismiss_sec))
 
@@ -138,7 +149,7 @@ class MessageCenter:
         return False
 
     def _ignored_error(self, text: str) -> bool:
-        lowered = text.lower()
+        lowered = _normalize_error_text(text)
         return any(item in lowered for item in self._ignored)
 
     def _persistent(

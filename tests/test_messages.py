@@ -54,6 +54,12 @@ class MessageCenterTests(unittest.TestCase):
         center = MessageCenter(ignored_errors=["known"])
         self.assertFalse(center.error("Known issue"))
         self.assertIsNone(center.current)
+        center = MessageCenter(ignored_errors=["Unknown command: LOG_Z"])
+        self.assertFalse(center.error('Unknown command:"LOG_Z"'))
+        self.assertIsNone(center.current)
+        center = MessageCenter()
+        center.configure(["Unknown command: LOG_Z"], 0)
+        self.assertFalse(center.error('Unknown command:"LOG_Z"'))
 
     def test_transient_errors_auto_dismiss(self):
         center = MessageCenter(error_auto_dismiss_sec=5)
