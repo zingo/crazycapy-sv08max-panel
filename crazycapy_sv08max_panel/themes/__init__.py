@@ -12,6 +12,7 @@ from typing import Dict, List, Mapping, Optional, Tuple, cast
 from ..theme import DEFAULT_HEAT_PALETTE, HeatPalette
 
 _THEME_RE = re.compile(r"^[A-Za-z0-9_]+$")
+_RESERVED_THEME_NAMES = {"stock", "shared"}
 _THEMES_DIR = Path(__file__).resolve().parent
 _PACKAGE = __package__ or "crazycapy_sv08max_panel.themes"
 log = logging.getLogger(__name__)
@@ -19,7 +20,7 @@ log = logging.getLogger(__name__)
 
 def normalize_theme(value: str) -> str:
     name = str(value or "").strip()
-    if not name or name.lower() == "stock":
+    if not name or name.lower() in _RESERVED_THEME_NAMES:
         return "stock"
     if not _THEME_RE.match(name):
         return "stock"
@@ -33,7 +34,12 @@ def available_themes() -> List[str]:
     except OSError:
         return ["stock"]
     for path in paths:
-        if not path.is_dir() or path.name.startswith("_") or not _THEME_RE.match(path.name):
+        if (
+            not path.is_dir()
+            or path.name.startswith("_")
+            or path.name in _RESERVED_THEME_NAMES
+            or not _THEME_RE.match(path.name)
+        ):
             continue
         try:
             has_page = any(
