@@ -36,6 +36,8 @@ class PrintController:
         self.thumb_task: Optional[asyncio.Task] = None
         self.start_until = 0.0
         self.stop_task: Optional[asyncio.Task] = None
+        self._seen_empty = False
+        self._was_printing = False
 
     def note_print_start(self) -> None:
         self.start_until = time.monotonic() + 60.0
@@ -44,17 +46,28 @@ class PrintController:
         return time.monotonic() >= self.start_until
 
     def sync_thumbnail(self) -> None:
+        printing = self.state.print_state in ("printing", "paused")
+        if self._was_printing and not printing:
+            self.state.print_mesh_min = (0.0, 0.0)
+            self.state.print_mesh_max = (0.0, 0.0)
+        self._was_printing = printing
         filename = self.state.filename
         if not filename:
             if self.thumb_for:
                 self.thumb_for = ""
                 self.state.print_thumbnail = None
+            self.state.print_mesh_min = (0.0, 0.0)
+            self.state.print_mesh_max = (0.0, 0.0)
+            self._seen_empty = True
             return
         if filename == self.thumb_for or (
             self.thumb_task is not None and not self.thumb_task.done()
         ):
             return
         previous = self.thumb_for
+        reset_bounds = bool(previous) or self._seen_empty
+        self._seen_empty = False
+        self._was_printing = False
         self.thumb_for = filename
         self.state.print_thumbnail = None
         self.state.print_object_height = 0.0
@@ -62,7 +75,7 @@ class PrintController:
         self.state.print_material = ""
         self.state.print_object_min = (0.0, 0.0)
         self.state.print_object_max = (0.0, 0.0)
-        if previous:
+        if reset_bounds:
             self.state.print_mesh_min = (0.0, 0.0)
             self.state.print_mesh_max = (0.0, 0.0)
         self.thumb_task = self._spawn(self._sync_thumbnail(filename))
