@@ -34,9 +34,6 @@ from crazycapy_sv08max_panel.themes.industrial.calibration import (
 from crazycapy_sv08max_panel.themes.industrial.filament import (
     FilamentToolsScreen as IndustrialFilamentToolsScreen,
 )
-from crazycapy_sv08max_panel.themes.industrial.language import (
-    LanguageScreen as IndustrialLanguageScreen,
-)
 from crazycapy_sv08max_panel.themes.industrial.main import (
     MainScreen as IndustrialMainScreen,
 )
@@ -69,7 +66,6 @@ class FakeContext:
         self.pages: list[object] = []
         self.gcode: list[str] = []
         self.keypad: list[object] = []
-        self.languages: list[str] = []
         self.calibrations: list[str] = []
 
     def show_page(self, page: object) -> None:
@@ -83,9 +79,6 @@ class FakeContext:
 
     def set_keypad_target(self, *args: object) -> None:
         self.keypad.append(args)
-
-    def set_language(self, language: str) -> None:
-        self.languages.append(language)
 
     def start_calibration(self, action: str) -> None:
         self.calibrations.append(action)
@@ -232,12 +225,6 @@ class IndustrialBottomNavigationTests(unittest.TestCase):
             screen.reset()
             return screen
 
-        screen = make(IndustrialLanguageScreen)
-        ctx = FakeContext()
-        self.assertTrue(screen.handle_touch(TouchEvent(358, 60, True), ctx))
-        screen.handle_touch(TouchEvent(358, 60, False), ctx)
-        self.assertEqual(ctx.languages, ["zh"])
-
         screen = make(IndustrialAboutScreen)
         ctx = FakeContext()
         self.assertTrue(screen.handle_touch(TouchEvent(41, 21, True), ctx))
@@ -265,7 +252,6 @@ class IndustrialBottomNavigationTests(unittest.TestCase):
         cases = (
             (IndustrialMoveScreen, (state,), Page.FILES, "files"),
             (IndustrialSettingsScreen, (state,), Page.MOVE, "move"),
-            (IndustrialLanguageScreen, (state,), Page.MAIN, "home"),
             (IndustrialAboutScreen, (state,), Page.MOVE, "move"),
             (IndustrialCalibrationScreen, (state,), Page.FILES, "files"),
             (IndustrialFilamentToolsScreen, (state,), Page.MAIN, "home"),

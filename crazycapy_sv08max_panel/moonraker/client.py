@@ -47,6 +47,8 @@ PLR_OBJECTS = {
     "gcode_macro save_last_file",
     "gcode_macro clear_last_file",
 }
+RESUBSCRIBE_ATTEMPTS = 3
+RESUBSCRIBE_RETRY_DELAY = 1.0
 
 
 def discover_devices(available: set[str]) -> tuple[list[str], list[str]]:
@@ -183,12 +185,24 @@ class MoonrakerClient:
         self._resubscribe_task = asyncio.create_task(self._resubscribe())
 
     async def _resubscribe(self) -> None:
-        try:
-            await self._subscribe(None)
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            log.warning("moonraker: resubscribe failed: %s", exc)
+        delay = RESUBSCRIBE_RETRY_DELAY
+        for attempt in range(1, RESUBSCRIBE_ATTEMPTS + 1):
+            try:
+                await self._subscribe(None)
+                return
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                if attempt >= RESUBSCRIBE_ATTEMPTS:
+                    log.warning("moonraker: resubscribe failed: %s", exc)
+                    return
+                log.debug(
+                    "moonraker: resubscribe attempt %d failed: %s",
+                    attempt,
+                    exc,
+                )
+                await asyncio.sleep(delay)
+                delay = min(delay * 2.0, 5.0)
 
     async def _fetch_metadata(self) -> None:
         filename = self.state.filename

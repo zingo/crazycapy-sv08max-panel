@@ -45,7 +45,7 @@ driven through Moonraker. It replaces the original Sovol `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `crazycapy_sv08max_panel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 385 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 387 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping, themes/screens, overlay/app behavior).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - CI runs unit tests, Ruff, and Mypy on Python 3.9 and 3.12; on-printer
@@ -147,7 +147,7 @@ Short rules (full workflow, screen contracts, hints and checklist:
   `redraw_nav_button`, `hit_nav`, `activate_nav`, `draw_nav_button`). The app
   sets the active theme; `themes/dark/common/nav.py` dispatches to the active
   theme override or falls back to `nav_base.py`. Sidebar pages are `main`,
-  `move`, `settings`, `language`, `about`, `calibration`, `wifi_setup`,
+  `move`, `settings`, `about`, `calibration`, `wifi_setup`,
   `filament` (plus custom Main/Printing pages). Moving the rail outside the
   left 62 px column also requires reflowing those page layouts; Industrial does this
   with bottom numbered tabs and theme-owned Move/Settings/About/
