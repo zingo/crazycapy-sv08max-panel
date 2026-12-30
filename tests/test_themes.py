@@ -145,6 +145,8 @@ class ThemeTests(unittest.TestCase):
                 "", encoding="utf-8"
             )
             (root / "stale" / "__pycache__").mkdir(parents=True)
+            (root / "shared").mkdir()
+            (root / "shared" / "touch.py").write_text("", encoding="utf-8")
             with patch(
                 "crazycapy_sv08max_panel.themes._THEMES_DIR", root
             ):
@@ -159,6 +161,7 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(normalize_theme(""), "stock")
         self.assertEqual(normalize_theme("STOCK"), "stock")
         self.assertEqual(normalize_theme("dark"), "dark")
+        self.assertEqual(normalize_theme("shared"), "stock")
         self.assertEqual(normalize_theme("../dark"), "stock")
         self.assertEqual(resolve_theme("dark"), "dark")
         self.assertEqual(resolve_theme("missing"), "stock")
@@ -167,6 +170,9 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(resolved, "stock")
         self.assertIn("unknown theme", note or "")
         resolved, note = resolve_theme_info("../bad")
+        self.assertEqual(resolved, "stock")
+        self.assertIn("invalid theme", note or "")
+        resolved, note = resolve_theme_info("shared")
         self.assertEqual(resolved, "stock")
         self.assertIn("invalid theme", note or "")
 
