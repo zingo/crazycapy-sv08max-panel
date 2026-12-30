@@ -59,6 +59,7 @@ def build_screens(
         "pid_calibrating": make("calibration_status", "PidCalibratingScreen", panel),
         "saving": make("calibration_status", "SavingScreen", panel),
         "settings": make("settings", "SettingsScreen", panel, state),
+        "language": make("language", "LanguageScreen", panel, state),
         "about": make("about", "AboutScreen", panel, state),
         "fan": make("fan", "FanScreen", panel, state, display_page=canvas_page),
         "printing": make("printing", "PrintingScreen", panel, state, display_page=canvas_page),

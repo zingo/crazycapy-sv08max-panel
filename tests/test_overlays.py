@@ -7,7 +7,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from crazycapy_sv08max_panel.compat.sv08max.pages import MainWidget, Page
+from crazycapy_sv08max_panel.compat.sv08max.pages import LanguageWidget, MainWidget, Page
 from crazycapy_sv08max_panel.config import Config
 from crazycapy_sv08max_panel.messages import ERROR, INFO, WARNING, Message
 from crazycapy_sv08max_panel.moonraker.state import PrinterState
@@ -586,6 +586,22 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
             app.run_gcode("G28")
             await asyncio.sleep(0)
             self.assertEqual(calls, [("G28", RUN_GCODE_TIMEOUT)])
+
+    async def test_stock_language_screen_is_available(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme = "stock"
+            config.ui.theme_file = str(Path(directory) / "theme.cfg")
+            app = App(config, PrinterState())
+            fake = FakePanel()
+            app.panel = fake
+            app.main.panel = fake
+            app.show_page(Page.LANGUAGE)
+            screen = app._screens.get(Page.LANGUAGE)
+            self.assertIsNotNone(screen)
+            assert screen is not None
+            self.assertTrue(screen.handle_component(LanguageWidget.BACK, app))
+            self.assertEqual(app._current_page, Page.SYSTEM)
 
     async def test_calibration_progress_returns_to_previous_page(self):
         with tempfile.TemporaryDirectory() as directory:
