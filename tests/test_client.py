@@ -87,6 +87,32 @@ class MoonrakerClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state.display_name, "TestPrinter")
 
 
+    async def test_resonance_tester_detected_from_gcode_help(self):
+        for commands, expected in (
+            ({"SHAPER_CALIBRATE": "Calibrate shaper"}, True),
+            ({"G28": "Home"}, False),
+        ):
+            state = PrinterState()
+            client = MoonrakerClient("ws://localhost:7125/websocket", state)
+
+            async def request(method, params=None, timeout=10.0, _commands=commands):
+                if method == "printer.objects.list":
+                    return {"result": {"objects": ["extruder", "heater_bed"]}}
+                if method == "printer.gcode.help":
+                    return {"result": _commands}
+                if method == "printer.objects.subscribe":
+                    return {"result": {"status": {}}}
+                return {"result": {}}
+
+            async def noop(*args, **kwargs):
+                return None
+
+            client._request = request  # type: ignore[method-assign]
+            client._fetch_metadata = noop  # type: ignore[method-assign]
+            client._fetch_versions = noop  # type: ignore[method-assign]
+            await client._subscribe(None)
+            self.assertEqual(state.has_resonance_tester, expected)
+
     async def test_gcode_response_reports_error_message(self):
         state = PrinterState()
         client = MoonrakerClient("ws://localhost:7125/websocket", state)

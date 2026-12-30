@@ -234,6 +234,16 @@ class MoonrakerClient:
         self.state.has_z_tilt = "z_tilt" in available
         self.state.has_bed_mesh = "bed_mesh" in available
         self.state.has_resonance_tester = "resonance_tester" in available
+        try:
+            help_response = await self._request("printer.gcode.help", timeout=10.0)
+            commands = (help_response.get("result") or {})
+            if isinstance(commands, dict) and commands:
+                self.state.has_resonance_tester = (
+                    self.state.has_resonance_tester
+                    or "SHAPER_CALIBRATE" in commands
+                )
+        except Exception as exc:
+            log.debug("moonraker: gcode help unavailable: %s", exc)
         self.state.has_extruder = "extruder" in available
         self.state.has_heater_bed = "heater_bed" in available
         self.state.has_chamber_heater = (
