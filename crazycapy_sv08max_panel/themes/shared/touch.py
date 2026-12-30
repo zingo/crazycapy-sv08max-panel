@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from ...panel.protocol import TouchEvent
 from ...screens.base import ScreenContext
@@ -14,14 +14,12 @@ Rect = Tuple[int, int, int, int]
 class TouchActionMixin:
     _pressed: Optional[str]
 
-    def _touch_items(self) -> List[Tuple[Rect, str]]:
-        raise NotImplementedError
+    if TYPE_CHECKING:
+        def _touch_items(self) -> List[Tuple[Rect, str]]: ...
 
-    def _redraw_action(self, action: str, pressed: bool) -> None:
-        raise NotImplementedError
+        def _redraw_action(self, action: str, pressed: bool) -> None: ...
 
-    def _activate(self, action: str, ctx: ScreenContext) -> None:
-        raise NotImplementedError
+        def _activate(self, action: str, ctx: ScreenContext) -> None: ...
 
     def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
         if not event.valid():
