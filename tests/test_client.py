@@ -146,6 +146,28 @@ class MoonrakerClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls, [True])
         self.assertEqual(state.klippy_state, "ready")
 
+    async def test_resubscribe_retries_transient_failure(self):
+        state = PrinterState()
+        client = MoonrakerClient("ws://localhost:7125/websocket", state)
+        calls = []
+
+        async def subscribe(_ws):
+            calls.append(True)
+            if len(calls) == 1:
+                raise RuntimeError("busy")
+
+        client._subscribe = subscribe  # type: ignore[method-assign]
+        client._subscribed = True
+        with patch(
+            "crazycapy_sv08max_panel.moonraker.client.RESUBSCRIBE_RETRY_DELAY",
+            0.0,
+        ):
+            client._schedule_resubscribe()
+            task = client._resubscribe_task
+            assert task is not None
+            await task
+        self.assertEqual(len(calls), 2)
+
     async def test_gcode_response_reports_error_message(self):
         state = PrinterState()
         client = MoonrakerClient("ws://localhost:7125/websocket", state)

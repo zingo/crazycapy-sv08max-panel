@@ -41,6 +41,7 @@ from .screen_factory import build_screens
 from .theme_controller import ThemeController
 
 log = logging.getLogger(__name__)
+RUN_GCODE_TIMEOUT = 120.0
 _STOP = object()
 CANCEL_TIMEOUT = 600.0
 _RETURN_PAGES = {
@@ -535,7 +536,7 @@ class App:
         if self.state.dry_run:
             log.info("dry-run gcode: %s", script)
             return
-        self.spawn_task(self.moonraker.gcode(script))
+        self.spawn_task(self.moonraker.gcode(script, timeout=RUN_GCODE_TIMEOUT))
 
     def switch_to_stock(self) -> None:
         if getattr(self, "_switching_to_stock", False):

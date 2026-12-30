@@ -4,7 +4,6 @@ from unittest.mock import patch
 from crazycapy_sv08max_panel.compat.sv08max.pages import (
     AboutWidget,
     CalibrationWidget,
-    LanguageWidget,
     Page,
     SystemWidget,
     WifiDialogWidget,
@@ -33,9 +32,6 @@ from crazycapy_sv08max_panel.themes.dark.calibration_status import (
 )
 from crazycapy_sv08max_panel.themes.dark.calibration_status import (
     VibrationCalibratingScreen as DarkVibrationCalibratingScreen,
-)
-from crazycapy_sv08max_panel.themes.dark.language import (
-    LanguageScreen as DarkLanguageScreen,
 )
 from crazycapy_sv08max_panel.themes.dark.settings import (
     SettingsScreen as DarkSettingsScreen,
@@ -79,7 +75,6 @@ class FakeContext:
     def __init__(self) -> None:
         self.pages: list[Page] = []
         self.gcode: list[str] = []
-        self.languages: list[str] = []
         self.calibrations: list[str] = []
         self.switched_to_stock = False
         self.state: PrinterState | None = None
@@ -98,11 +93,6 @@ class FakeContext:
 
     def switch_to_stock(self) -> None:
         self.switched_to_stock = True
-
-    def set_language(self, language: str) -> None:
-        self.languages.append(language)
-        if self.state is not None:
-            self.state.language = language
 
 
 class AsyncConnectContext(FakeContext):
@@ -126,7 +116,6 @@ class DarkSettingsThemeTests(unittest.TestCase):
         fallbacks: dict[str, str] = {}
         for module, name, cls in (
             ("settings", "SettingsScreen", DarkSettingsScreen),
-            ("language", "LanguageScreen", DarkLanguageScreen),
             ("about", "AboutScreen", DarkAboutScreen),
             ("calibration", "CalibrationScreen", DarkCalibrationScreen),
             (
@@ -220,35 +209,6 @@ class DarkSettingsScreenTests(unittest.TestCase):
             screen.reset()
             screen.update()
         self.assertIn(b'"Wi-Fi: OFF"', panel.text())
-
-    def test_dark_language_screen_selects_and_navigates(self) -> None:
-        panel = FakePanel()
-        state = PrinterState()
-        screen = DarkLanguageScreen(panel, state)
-        screen.reset()
-        screen.update()
-        sent = panel.text()
-        for value in (
-            b'"LANGUAGE"',
-            b'"English"',
-            b'"Chinese"',
-            b'"French"',
-            b"NOTE: LANGUAGE APPLIES TO STOCK THEME ONLY",
-            b'"CURRENT: EN"',
-        ):
-            self.assertIn(value, sent)
-        ctx = FakeContext()
-        ctx.state = state
-        self.assertTrue(_tap(screen, 372, 108, ctx))
-        self.assertEqual(ctx.languages, ["de"])
-        self.assertEqual(state.language, "de")
-        self.assertIn(b'"CURRENT: DE"', panel.text())
-        ctx = FakeContext()
-        self.assertTrue(_tap(screen, 97, 21, ctx))
-        self.assertEqual(ctx.pages, [Page.SYSTEM])
-        ctx = FakeContext()
-        self.assertTrue(screen.handle_component(LanguageWidget.MENU_FILES, ctx))
-        self.assertEqual(ctx.pages, [Page.FILES])
 
     def test_dark_about_screen_versions_and_actions(self) -> None:
         panel = FakePanel()

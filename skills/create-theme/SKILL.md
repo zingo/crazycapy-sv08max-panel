@@ -83,10 +83,10 @@ crazycapy_sv08max_panel/
   nav modules can reuse `themes/dark/common/nav_base.py` for `NAV_BUTTONS`,
   `NAV_PAGES`, geometry, and `_ICON_BITMAPS`. The default sidebar slots are
   `x=4..56`, `y=8/72/136/200`, `h=58`; the pages using it are `main`, `move`,
-  `settings`, `language`, `about`, `calibration`, `wifi_setup`, `filament`.
+  `settings`, `about`, `calibration`, `wifi_setup`, `filament`.
   Restyling the rail is drop-in; moving it outside the left 62 px column also
   requires overriding/reflowing those pages' layouts. See `themes/industrial/common/nav.py`
-  (bottom numbered tabs) and `themes/industrial/{move,settings,language,about,calibration,wifi_setup,filament}.py`
+  (bottom numbered tabs) and `themes/industrial/{move,settings,about,calibration,wifi_setup,filament}.py`
   for the reflowed pages and relocated Back button.
 - Optional Klipper/Moonraker popup theming: add
   `themes/<theme>/common/overlays.py` exporting `OVERLAY_STYLE = OverlayStyle(...)`
