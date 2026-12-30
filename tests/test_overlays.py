@@ -26,8 +26,10 @@ from crazycapy_sv08max_panel.ui.prompt_overlay import PromptOverlay
 class FakePanel:
     def __init__(self) -> None:
         self.sent: list[bytes] = []
+        self.write_count = 0
 
     def send(self, data: bytes) -> bool:
+        self.write_count += 1
         self.sent.append(data)
         return True
 
@@ -525,6 +527,25 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
                     app.return_page()
                     self.assertEqual(app._current_page, root, (root, page))
                     self.assertEqual(app._page_stack, [], (root, page))
+
+    async def test_idle_screen_update_does_not_redraw_inline_toast(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme = "industrial"
+            config.ui.theme_file = str(Path(directory) / "theme.cfg")
+            state = PrinterState()
+            app = App(config, state)
+            fake = FakePanel()
+            app.panel = fake
+            app.main.panel = fake
+            app.message_overlay.panel = fake
+            app.show_page(Page.CALIBRATION)
+            state.messages.info("Heating", "Klipper", timeout=5.0)
+            app._sync_overlays()
+            fake.sent.clear()
+            fake.write_count = 0
+            app._update_screen(app.calibration)
+            self.assertEqual(fake.sent, [])
 
     async def test_inline_toast_expiry_keeps_calibration_completed(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -825,9 +825,15 @@ class App:
     def _update_screen(self, screen: Optional[Screen]) -> None:
         if screen is None:
             return
+        writes = getattr(self.panel, "write_count", None)
         screen.update()
         message = self.state.messages.current
-        if self.message_overlay.active and self.message_overlay.inline and message is not None:
+        if (
+            self.message_overlay.active
+            and self.message_overlay.inline
+            and message is not None
+            and (writes is None or getattr(self.panel, "write_count", writes) != writes)
+        ):
             self.message_overlay.draw(message, inline=True)
 
     def _overlay_active(self) -> bool:
@@ -857,10 +863,10 @@ class App:
             if screen is not None
             else page.value
         )
-        self._display_page = None
-        if not self.panel.send(page_command(display_page)):
-            return
-        self._display_page = display_page
+        if display_page != self._display_page:
+            if not self.panel.send(page_command(display_page)):
+                return
+            self._display_page = display_page
         self._log_page(page, screen)
         if screen is None:
             return

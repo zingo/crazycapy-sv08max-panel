@@ -53,6 +53,7 @@ class Panel:
         self._current_baud = baud
         self._lock = threading.Lock()
         self._session = 0
+        self._writes = 0
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -393,6 +394,11 @@ class Panel:
         with self._lock:
             return self._session
 
+    @property
+    def write_count(self) -> int:
+        with self._lock:
+            return self._writes
+
     def send(self, data: bytes) -> bool:
         with self._lock:
             self._splash_active = False
@@ -401,6 +407,7 @@ class Panel:
                 return False
             try:
                 ser.write(data)
+                self._writes += 1
                 return True
             except Exception as exc:
                 log.warning("panel: write failed: %s", exc)
