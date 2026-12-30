@@ -113,6 +113,39 @@ class MoonrakerClientTests(unittest.IsolatedAsyncioTestCase):
             await client._subscribe(None)
             self.assertEqual(state.has_resonance_tester, expected)
 
+    async def test_klippy_ready_resubscribes_active_connection(self):
+        state = PrinterState()
+        client = MoonrakerClient("ws://localhost:7125/websocket", state)
+        calls = []
+        subscribed = asyncio.Event()
+
+        async def subscribe(_ws):
+            calls.append(True)
+            subscribed.set()
+
+        class FakeWebSocket:
+            def __init__(self):
+                self.sent = False
+
+            def __aiter__(self):
+                return self
+
+            async def __anext__(self):
+                if self.sent:
+                    raise StopAsyncIteration
+                self.sent = True
+                return '{"method": "notify_klippy_ready", "params": []}'
+
+        client._subscribe = subscribe  # type: ignore[method-assign]
+        client._subscribed = True
+        await client._receive(FakeWebSocket())
+        await asyncio.wait_for(subscribed.wait(), 1.0)
+        task = client._resubscribe_task
+        if task is not None:
+            await task
+        self.assertEqual(calls, [True])
+        self.assertEqual(state.klippy_state, "ready")
+
     async def test_gcode_response_reports_error_message(self):
         state = PrinterState()
         client = MoonrakerClient("ws://localhost:7125/websocket", state)
