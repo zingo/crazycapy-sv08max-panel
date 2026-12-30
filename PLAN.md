@@ -77,8 +77,8 @@
 
 - Themes
   stock theme - Stock style with some nice surprise improvements
-  dark theme - Base custom canvas theme: Main dashboard, printing page, Adjust page, Move page and special pages (keypad with Demon load-temp material presets and Cool/Normal bed-plate presets, stop confirm, stopping, print finished, filament/move errors, fan/light, homing, chamber tip, filament load/tools, pause prompt, full Settings/System incl. Chamber/3D-box display entry, About, Language, Theme selection, Calibration progress/save, Wi-Fi setup and legacy Wi-Fi/IP popup); themed Klipper/Moonraker popups (inline transient toast up to 6 lines / severity-styled full-screen modal for stock and dark palettes; 300 ms touch-through guard); stopping page retries cancel, falls back to direct base cancel on cold-extrude macro errors, and dark page has Back
-  industrial theme - Industrial: warm dark canvas with cream/orange accents, segmented power bars and bottom numbered navigation across Move/Settings/Language/About/Calibration/Wi-Fi/Filament; custom Main/Printing, reflowed bottom-nav pages and per-theme heat stops
+  dark theme - Base custom canvas theme: Main dashboard, printing page, Adjust page, Move page and special pages (keypad with Demon load-temp material presets and Cool/Normal bed-plate presets, stop confirm, stopping, print finished, filament/move errors, fan/light, homing, chamber tip, filament load/tools, pause prompt, full Settings/System incl. Chamber/3D-box display entry, About, Theme selection, Calibration progress/save, Wi-Fi setup and legacy Wi-Fi/IP popup); themed Klipper/Moonraker popups (inline transient toast up to 6 lines / severity-styled full-screen modal for stock and dark palettes; 300 ms touch-through guard); stopping page retries cancel, falls back to direct base cancel on cold-extrude macro errors, and dark page has Back
+  industrial theme - Industrial: warm dark canvas with cream/orange accents, segmented power bars and bottom numbered navigation across Move/Settings/About/Calibration/Wi-Fi/Filament; custom Main/Printing, reflowed bottom-nav pages and per-theme heat stops
 
 ### Main, printing, and controls
 

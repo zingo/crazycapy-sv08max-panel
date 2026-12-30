@@ -174,12 +174,13 @@ class DarkSettingsScreenTests(unittest.TestCase):
         sent = panel.text()
         for value in (
             b'"Home"', b'"Move"', b'"Files"', b'"Setup"',
-            b'"SETTINGS"', b'"Language"', b'"Theme"',
+            b'"SETTINGS"', b'"Theme"',
             b'"Current: dark"', b'"Chamber"', b'"3D box / sensor display"',
             b'"Network"', b'"Wi-Fi: ON"', b'"Calibration"',
             b'"About"', b'"Jump to Stock"',
         ):
             self.assertIn(value, sent)
+        self.assertNotIn(b'"Language"', sent)
         self.assertEqual(screen.display_page, 1)
         panel.sent.clear()
         with patch(
@@ -191,12 +192,11 @@ class DarkSettingsScreenTests(unittest.TestCase):
 
         ctx = FakeContext()
         for point, expected in (
-            ((164, 67), Page.LANGUAGE),
-            ((372, 67), Page.WIFI_LIST),
-            ((164, 113), Page.THEME_SELECT),
-            ((372, 113), Page.TEMP_SETUP),
-            ((164, 159), Page.CALIBRATION),
-            ((372, 159), Page.ABOUT),
+            ((164, 67), Page.WIFI_LIST),
+            ((372, 67), Page.THEME_SELECT),
+            ((164, 113), Page.TEMP_SETUP),
+            ((372, 113), Page.CALIBRATION),
+            ((164, 159), Page.ABOUT),
             ((30, 165), Page.FILES),
         ):
             point_ctx = FakeContext()
