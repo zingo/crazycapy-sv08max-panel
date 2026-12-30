@@ -238,7 +238,7 @@ class PrinterState:
             if line.startswith(prefix):
                 line = line[len(prefix) :].lstrip()
                 break
-        if not line or line.startswith("action:"):
+        if not line or line.startswith("action:") or self.messages.is_ignored(line):
             return
         self.gcode_log.append(line)
         if len(self.gcode_log) > 16:
