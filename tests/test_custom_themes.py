@@ -69,6 +69,8 @@ class FakeContext:
         self.pages: list[object] = []
         self.gcode: list[str] = []
         self.keypad: list[object] = []
+        self.languages: list[str] = []
+        self.calibrations: list[str] = []
 
     def show_page(self, page: object) -> None:
         self.pages.append(page)
@@ -81,6 +83,12 @@ class FakeContext:
 
     def set_keypad_target(self, *args: object) -> None:
         self.keypad.append(args)
+
+    def set_language(self, language: str) -> None:
+        self.languages.append(language)
+
+    def start_calibration(self, action: str) -> None:
+        self.calibrations.append(action)
 
 
 def _state() -> PrinterState:
@@ -212,6 +220,38 @@ class IndustrialBottomNavigationTests(unittest.TestCase):
             self.assertEqual(h, 48)
             self.assertEqual(w, 108)
             self.assertLessEqual(x + w, 480)
+
+    def test_industrial_action_pages_use_inherited_activations(self) -> None:
+        set_active_theme("industrial")
+        state = _state()
+
+        def make(cls):
+            base = FakePanel()
+            panel = PalettePanel(base, load_theme_color_map("industrial"))
+            screen = cls(panel, state)
+            screen.reset()
+            return screen
+
+        screen = make(IndustrialLanguageScreen)
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(358, 60, True), ctx))
+        screen.handle_touch(TouchEvent(358, 60, False), ctx)
+        self.assertEqual(ctx.languages, ["zh"])
+
+        screen = make(IndustrialAboutScreen)
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(41, 21, True), ctx))
+        self.assertEqual(ctx.pages, [Page.SYSTEM])
+
+        screen = make(IndustrialCalibrationScreen)
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(240, 58, True), ctx))
+        self.assertEqual(ctx.calibrations, ["gantry"])
+
+        screen = make(IndustrialFilamentToolsScreen)
+        ctx = FakeContext()
+        self.assertTrue(screen.handle_touch(TouchEvent(41, 21, True), ctx))
+        self.assertEqual(ctx.pages, [Page.MOVE])
 
     def test_industrial_sidebar_pages_render_and_navigate_from_bottom(self) -> None:
         set_active_theme("industrial")
