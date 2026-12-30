@@ -6,10 +6,10 @@ from typing import Tuple
 
 from ...panel.protocol import visibility
 from ...ui.draw import fill, text_font
-from .. import load_theme_palette
+from .. import load_theme_palette, theme_for_package
 from ..dark.settings import SettingsScreen as DarkSettingsScreen
 
-P = load_theme_palette("industrial")
+P = load_theme_palette(theme_for_package(__package__))
 
 _TILE_XS = (8, 244)
 _TILE_YS = (38, 76, 114)

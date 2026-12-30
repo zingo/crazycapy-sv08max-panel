@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Tuple
 
-from ...panel.protocol import TouchEvent, visibility
-from ...screens.base import ScreenContext
+from ...panel.protocol import visibility
 from ...ui.draw import fill, text_font
-from .. import load_theme_palette
-from ..custom_common import draw_button_box
+from .. import load_theme_palette, theme_for_package
 from ..dark.calibration import _ROWS
 from ..dark.calibration import CalibrationScreen as DarkCalibrationScreen
-from ..dark.common.style import draw_back_button
+from ..dark.common.style import draw_back_button, outline
+from ..shared.custom_common import draw_button_box
+from ..shared.touch import TouchActionMixin
 
-P = load_theme_palette("industrial")
+P = load_theme_palette(theme_for_package(__package__))
 
 _BACK_RECT = (8, 8, 66, 26)
 _TITLE_RECT = (84, 12, 190, 18)
@@ -26,7 +26,7 @@ _ROW_STEP = 32
 _SAVE_RECT = (8, 174, 464, 28)
 
 
-class CalibrationScreen(DarkCalibrationScreen):
+class CalibrationScreen(TouchActionMixin, DarkCalibrationScreen):
     page = DarkCalibrationScreen.page
 
     def _row_rects(self) -> Dict[str, Tuple[int, int, int, int]]:
@@ -48,7 +48,7 @@ class CalibrationScreen(DarkCalibrationScreen):
         bg = P["button_active"] if pressed else P["panel"]
         border = P["accent"] if (pressed or done) else P["border"]
         fill(self.panel, x, y, w, h, bg)
-        _outline(self.panel, x, y, w, h, border)
+        outline(self.panel, x, y, w, h, border)
         color = P["warning"] if warning else (P["accent"] if done else P["text"])
         text_font(
             self.panel,
@@ -116,48 +116,10 @@ class CalibrationScreen(DarkCalibrationScreen):
                 self._draw_row(action, label, warning, pressed)
                 return
 
-    def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
-        if not event.valid():
-            return False
-        if self._sidebar.handle_touch(event, ctx):
-            return True
-        if not event.pressed:
-            if self._pressed is not None:
-                pressed_action = self._pressed
-                self._pressed = None
-                self._redraw_action(pressed_action, False)
-            return False
-        action: Optional[str] = None
-        if _contains(_BACK_RECT, event.x, event.y):
-            action = "back"
-        elif _contains(_SAVE_RECT, event.x, event.y):
-            action = "save"
-        else:
-            action = next(
-                (
-                    candidate
-                    for candidate, rect in self._row_rects().items()
-                    if _contains(rect, event.x, event.y)
-                ),
-                None,
-            )
-        if action is None:
-            return False
-        if self._pressed is not None:
-            self._redraw_action(self._pressed, False)
-        self._pressed = action
-        self._redraw_action(action, True)
-        self._activate(action, ctx)
-        return True
-
-
-def _contains(rect: Tuple[int, int, int, int], x: int, y: int) -> bool:
-    left, top, width, height = rect
-    return left <= x < left + width and top <= y < top + height
-
-
-def _outline(panel, x: int, y: int, w: int, h: int, color: int) -> None:
-    fill(panel, x, y, w, 1, color)
-    fill(panel, x, y + h - 1, w, 1, color)
-    fill(panel, x, y, 1, h, color)
-    fill(panel, x + w - 1, y, 1, h, color)
+    def _touch_items(self) -> List[Tuple[Tuple[int, int, int, int], str]]:
+        items: List[Tuple[Tuple[int, int, int, int], str]] = [
+            (_BACK_RECT, "back"),
+            (_SAVE_RECT, "save"),
+        ]
+        items.extend((rect, action) for action, rect in self._row_rects().items())
+        return items

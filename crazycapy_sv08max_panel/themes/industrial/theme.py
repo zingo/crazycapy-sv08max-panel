@@ -4,32 +4,10 @@ from __future__ import annotations
 
 from ...theme import HeatPalette, rgb565
 from ..dark.common import overlays as dark_overlays
-from ..dark.common import style as dark
 
 BASE = "dark"
 
 COLOR_MAP = {
-    dark.BG: rgb565(30, 31, 29),
-    dark.PANEL: rgb565(41, 42, 39),
-    dark.PANEL_DARK: rgb565(22, 23, 21),
-    dark.HEADER: rgb565(50, 51, 47),
-    dark.BORDER: rgb565(85, 86, 79),
-    dark.TEXT: rgb565(226, 214, 184),
-    dark.MUTED: rgb565(154, 150, 138),
-    dark.ACCENT: rgb565(255, 90, 31),
-    dark.GRID: rgb565(58, 59, 54),
-    dark.PLOT_BG: rgb565(20, 21, 19),
-    dark.BUTTON_BG: rgb565(52, 53, 48),
-    dark.BUTTON_ACTIVE: rgb565(68, 69, 62),
-    dark.ICON_MUTED: rgb565(184, 179, 166),
-    dark.HEATER_BG: rgb565(32, 33, 30),
-    dark.TRACK: rgb565(59, 60, 54),
-    dark.STOP_BG: rgb565(138, 43, 18),
-    dark.STOP_BORDER: rgb565(255, 90, 31),
-    dark.WARNING: rgb565(255, 200, 87),
-    dark.NOZZLE_COLOR: rgb565(255, 90, 31),
-    dark.BED_COLOR: rgb565(230, 225, 211),
-    dark.CHAMBER_COLOR: rgb565(168, 198, 134),
     dark_overlays.INFO_PANEL: rgb565(58, 42, 30),
     dark_overlays.WARNING_PANEL: rgb565(59, 51, 36),
     dark_overlays.ERROR_PANEL: rgb565(59, 30, 23),

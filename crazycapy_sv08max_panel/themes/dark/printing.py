@@ -16,7 +16,7 @@ from ...screens.keypad import open_chamber_action
 from ...screens.press import LongPress
 from ...theme import heat_color, target_color
 from ...ui.draw import fill, text_font, wrap_lines
-from ..print_preview import PrintPreview
+from ..shared.print_preview import PrintPreview
 from .common.heaters import (
     HEATERS,
     heater_state,

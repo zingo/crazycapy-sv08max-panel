@@ -64,8 +64,8 @@ Stock, Dark and **Industrial** themes on the same 480×272 panel.
 
 - **Stock** theme keeps the familiar Sovol layout with live data and fixes.
 - **Dark** theme adds custom canvas pages across Main, Printing, Adjust, Move,
-  Files, Settings/System, Language, Theme, Wi-Fi, Calibration, About, Filament
-  and related dialogs.
+  Files, Settings/System, Theme, Wi-Fi, Calibration, About, Filament and
+  related dialogs.
 - **Industrial** builds on Dark: it defines a palette, colors and heat
   stops plus custom Main, Move and Printing dashboards and its own navigation,
   and inherits all other pages with automatic palette remapping (including
@@ -146,7 +146,7 @@ Stock, Dark and **Industrial** themes on the same 480×272 panel.
   in `crazycapy-sv08max-panel.cfg` beside `printer.cfg`, with backup and atomic
   writes.
 - Fast serial link negotiates **512000 baud** and falls back safely to 115200.
-- Language selection applies to the **Stock** theme only.
+- Language selection is only shown in **Stock** Settings and applies to the Stock theme only; Dark and Industrial labels are English-only.
 
 ## Supported hardware
 
@@ -278,7 +278,7 @@ dashboard and thermal graph, printing and calibration, filament controls,
 Files/USB/Recent browser, full on-panel Wi-Fi setup, macro prompts, live
 messages, PLR integration and safe stock fallback.
 
-**373 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.
+**378 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.
 
 ## Credits
 

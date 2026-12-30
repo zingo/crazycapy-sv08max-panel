@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
-from ...panel.protocol import TouchEvent, visibility
-from ...screens.base import ScreenContext
+from ...panel.protocol import visibility
 from ...ui.draw import fill, text_font
-from .. import load_theme_palette
+from .. import load_theme_palette, theme_for_package
 from ..dark.common.style import draw_back_button, outline
 from ..dark.filament import FilamentScreen, _draw_action, _long_available
 from ..dark.filament import FilamentToolsScreen as DarkFilamentToolsScreen
+from ..shared.touch import TouchActionMixin
 
-P = load_theme_palette("industrial")
+P = load_theme_palette(theme_for_package(__package__))
 
 _BACK_RECT = (8, 8, 66, 26)
 _TITLE_RECT = (84, 12, 220, 18)
@@ -25,7 +25,7 @@ _HINT_RECT = (8, 188, 464, 12)
 __all__ = ["FilamentScreen", "FilamentToolsScreen"]
 
 
-class FilamentToolsScreen(DarkFilamentToolsScreen):
+class FilamentToolsScreen(TouchActionMixin, DarkFilamentToolsScreen):
     page = DarkFilamentToolsScreen.page
 
     def update(self) -> None:
@@ -87,35 +87,10 @@ class FilamentToolsScreen(DarkFilamentToolsScreen):
                 _long_available(self.state),
             )
 
-    def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
-        if not event.valid():
-            return False
-        if self._sidebar.handle_touch(event, ctx):
-            return True
-        if not event.pressed:
-            if self._pressed is not None:
-                pressed_action = self._pressed
-                self._pressed = None
-                self._redraw_action(pressed_action, False)
-            return False
-        items: List[Tuple[Tuple[int, int, int, int], str]] = [
+    def _touch_items(self) -> List[Tuple[Tuple[int, int, int, int], str]]:
+        return [
             (_BACK_RECT, "back"),
             (_LOAD_RECT, "load"),
             (_UNLOAD_RECT, "unload"),
             (_LONG_RECT, "long"),
         ]
-        action = next(
-            (candidate for rect, candidate in items if _contains(rect, event.x, event.y)),
-            None,
-        )
-        if action is None:
-            return False
-        self._pressed = action
-        self._redraw_action(action, True)
-        self._activate(action, ctx)
-        return True
-
-
-def _contains(rect: Tuple[int, int, int, int], x: int, y: int) -> bool:
-    left, top, width, height = rect
-    return left <= x < left + width and top <= y < top + height

@@ -10,7 +10,7 @@ from ...network import saved_wifi_connections
 from ...panel.protocol import TouchEvent, visibility
 from ...screens.base import ScreenContext
 from ...ui.draw import fill, text_font
-from .. import load_theme_palette
+from .. import load_theme_palette, theme_for_package
 from ..dark.common.style import draw_back_button, draw_button, outline
 from ..dark.wifi_setup import (
     WifiConnectingScreen,
@@ -22,7 +22,7 @@ from ..dark.wifi_setup import (
 )
 from ..dark.wifi_setup import WifiListScreen as DarkWifiListScreen
 
-P = load_theme_palette("industrial")
+P = load_theme_palette(theme_for_package(__package__))
 
 _BACK_RECT = (8, 8, 66, 26)
 _TITLE_RECT = (84, 12, 220, 18)

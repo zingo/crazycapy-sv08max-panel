@@ -84,7 +84,6 @@ class SettingsScreen(StockSettingsScreen):
     def _tiles(self) -> list[Tuple[Tuple[int, int, int, int], str, str, str, bool]]:
         theme = normalize_theme(self.state.ui_theme)
         specs = (
-            ("language", "Language", "Panel / TFT language", False),
             ("network", "Network", self._network_subtitle(), False),
             ("theme", "Theme", f"Current: {theme}", False),
             ("chamber", "Chamber", "3D box / sensor display", False),
@@ -165,9 +164,7 @@ class SettingsScreen(StockSettingsScreen):
         self._draw_tile(rect, title, subtitle, pressed, warning)
 
     def _activate(self, action: str, ctx: ScreenContext) -> None:
-        if action == "language":
-            ctx.show_page(Page.LANGUAGE)
-        elif action == "theme":
+        if action == "theme":
             ctx.show_page(Page.THEME_SELECT)
         elif action == "chamber":
             ctx.show_page(Page.TEMP_SETUP)
@@ -182,7 +179,6 @@ class SettingsScreen(StockSettingsScreen):
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         actions: dict[int, str] = {
-            SystemWidget.LANGUAGE: "language",
             SystemWidget.RESET: "theme",
             SystemWidget.ABOUT: "about",
             SystemWidget.CALIBRATION: "calibration",

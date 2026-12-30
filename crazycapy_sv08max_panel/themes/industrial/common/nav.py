@@ -7,10 +7,10 @@ from typing import List, Optional, Tuple
 from ....panel.serial import Panel
 from ....screens.base import ScreenContext
 from ....ui.draw import fill, text_font
-from ... import load_theme_palette
+from ... import load_theme_palette, theme_for_package
 from ...dark.common.nav_base import NAV_BUTTONS, NAV_PAGES
 
-P = load_theme_palette("industrial")
+P = load_theme_palette(theme_for_package(__package__))
 NAV_XS = (8, 126, 244, 362)
 NAV_Y = 214
 NAV_W = 108

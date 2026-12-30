@@ -6,7 +6,7 @@ import time
 from collections import deque
 from typing import Callable, Deque, List, Optional, Tuple
 
-from ..ui.draw import fill, line
+from ...ui.draw import fill, line
 
 Snapshot = Tuple[float, float, Optional[float]]
 Point = Optional[Tuple[int, int]]

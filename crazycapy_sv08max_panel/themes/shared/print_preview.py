@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Optional, Tuple
 
-from ..moonraker.state import PrinterState
+from ...moonraker.state import PrinterState
 from .coordinate_cube import CoordinateCube, CubeStyle
 
 Bounds = Tuple[float, float, float, float, float]
@@ -20,11 +20,15 @@ class PrintPreview:
     ) -> None:
         self.state = state
         self.cube = CoordinateCube(panel, rect, style)
-        self._key: object = None
+        self._thumb_ref: object = None
+        self._bounds_ref: object = None
+        self._object_bounds_ref: object = None
 
     def reset(self) -> None:
         self.cube.reset()
-        self._key = None
+        self._thumb_ref = None
+        self._bounds_ref = None
+        self._object_bounds_ref = None
 
     def _mesh_bounds_valid(self) -> bool:
         x0, y0 = self.state.print_mesh_min
@@ -59,19 +63,17 @@ class PrintPreview:
         thumbnail = state.print_thumbnail
         bounds = self._preview_bounds()
         object_bounds = self._object_bounds()
-        key = (
-            id(thumbnail) if thumbnail is not None else None,
-            bounds,
-            object_bounds if thumbnail is not None else None,
-        )
-        if key == self._key:
+        object_key = object_bounds if thumbnail is not None else None
+        if (
+            thumbnail is self._thumb_ref
+            and bounds == self._bounds_ref
+            and object_key == self._object_bounds_ref
+        ):
             return
-        self._key = key
-        self.cube.draw_static(
-            thumbnail,
-            bounds,
-            object_bounds if thumbnail is not None else None,
-        )
+        self._thumb_ref = thumbnail
+        self._bounds_ref = bounds
+        self._object_bounds_ref = object_key
+        self.cube.draw_static(thumbnail, bounds, object_key)
 
     def sync(self) -> None:
         self._sync_static()

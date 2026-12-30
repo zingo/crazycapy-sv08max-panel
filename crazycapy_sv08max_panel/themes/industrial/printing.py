@@ -7,13 +7,13 @@ from typing import List, Optional, Tuple
 
 from ...compat.sv08max.pages import Page
 from ...ui.draw import fill, text_font
-from .. import load_theme_palette
-from ..custom_common import CustomPrintingBase, draw_button_box, heater_readouts
-from ..move_glyphs import draw_move_icon
-from ..print_preview import PrintPreview
+from .. import load_theme_palette, theme_for_package
+from ..shared.custom_common import CustomPrintingBase, draw_button_box, heater_readouts
+from ..shared.move_glyphs import draw_move_icon
+from ..shared.print_preview import PrintPreview
 from .move import CUBE_STYLE
 
-P = load_theme_palette(__package__.rsplit(".", 1)[-1])
+P = load_theme_palette(theme_for_package(__package__))
 _PREVIEW_CARD = (8, 74, 160, 184)
 _PREVIEW_RECT = (16, 96, 144, 148)
 _PREVIEW_STYLE = replace(

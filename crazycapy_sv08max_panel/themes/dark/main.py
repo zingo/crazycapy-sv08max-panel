@@ -15,7 +15,7 @@ from ...screens.keypad import open_chamber_action
 from ...screens.press import LongPress
 from ...theme import heat_color, target_color
 from ...ui.draw import fill, text_font
-from ..thermal_graph import ThermalGraph
+from ..shared.thermal_graph import ThermalGraph
 from .common.heaters import (
     HEATERS,
     heater_state,

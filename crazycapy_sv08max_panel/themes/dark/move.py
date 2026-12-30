@@ -11,8 +11,8 @@ from ...panel.protocol import TouchEvent, visibility
 from ...panel.serial import Panel
 from ...screens.base import ScreenContext
 from ...ui.draw import fill, filled_circle, text_font
-from ..coordinate_cube import CoordinateCube
-from ..move_glyphs import draw_move_icon
+from ..shared.coordinate_cube import CoordinateCube
+from ..shared.move_glyphs import draw_move_icon
 from .common.nav import (
     activate_nav,
     draw_sidebar,

@@ -7,7 +7,7 @@ from typing import Dict, Optional, Tuple
 from ....panel.serial import Panel
 from ....theme import rgb565
 from ....ui.draw import fill, text_font
-from ...coordinate_cube import CubeStyle
+from ...shared.coordinate_cube import CubeStyle
 
 BG = rgb565(12, 24, 29)
 PANEL = rgb565(24, 41, 47)

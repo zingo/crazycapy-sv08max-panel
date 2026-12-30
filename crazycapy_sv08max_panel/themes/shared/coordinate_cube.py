@@ -6,8 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
-from ..file_browser import Thumbnail, thumbnail_rects
-from ..ui.draw import fill, text_font
+from ...file_browser import Thumbnail, thumbnail_rects
+from ...ui.draw import fill, text_font
 
 Point = Tuple[int, int]
 

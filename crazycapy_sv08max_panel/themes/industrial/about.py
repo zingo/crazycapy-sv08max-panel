@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from ...panel.protocol import TouchEvent, visibility
-from ...screens.base import ScreenContext
+from ...panel.protocol import visibility
 from ...ui.draw import fill, text_font
-from .. import load_theme_palette
+from .. import load_theme_palette, theme_for_package
 from ..dark.about import AboutScreen as DarkAboutScreen
-from ..dark.common.style import draw_back_button
+from ..dark.common.style import draw_back_button, outline
+from ..shared.touch import TouchActionMixin
 
-P = load_theme_palette("industrial")
+P = load_theme_palette(theme_for_package(__package__))
 
 _BACK_RECT = (8, 8, 66, 26)
 _TITLE_RECT = (84, 12, 220, 18)
@@ -23,7 +23,7 @@ _NOTE_TITLE_RECT = (8, 178, 464, 16)
 _NOTE_RECT = (8, 196, 464, 12)
 
 
-class AboutScreen(DarkAboutScreen):
+class AboutScreen(TouchActionMixin, DarkAboutScreen):
     page = DarkAboutScreen.page
 
     def _draw(self) -> None:
@@ -36,7 +36,7 @@ class AboutScreen(DarkAboutScreen):
         for index, (label, value) in enumerate(self._rows()):
             y = _ROW_Y0 + index * _ROW_STEP
             fill(self.panel, _ROW_X, y, _ROW_W, _ROW_H, P["panel"])
-            _outline(self.panel, _ROW_X, y, _ROW_W, _ROW_H, P["border"])
+            outline(self.panel, _ROW_X, y, _ROW_W, _ROW_H, P["border"])
             text_font(
                 self.panel,
                 _ROW_X + 8,
@@ -93,32 +93,5 @@ class AboutScreen(DarkAboutScreen):
         if action == "back":
             draw_back_button(self.panel, _BACK_RECT, pressed=pressed)
 
-    def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
-        if not event.valid():
-            return False
-        if self._sidebar.handle_touch(event, ctx):
-            return True
-        if not event.pressed:
-            if self._pressed is not None:
-                pressed_action = self._pressed
-                self._pressed = None
-                self._redraw_action(pressed_action, False)
-            return False
-        if not (
-            _BACK_RECT[0] <= event.x < _BACK_RECT[0] + _BACK_RECT[2]
-            and _BACK_RECT[1] <= event.y < _BACK_RECT[1] + _BACK_RECT[3]
-        ):
-            return False
-        if self._pressed is not None:
-            self._redraw_action(self._pressed, False)
-        self._pressed = "back"
-        self._redraw_action("back", True)
-        self._activate("back", ctx)
-        return True
-
-
-def _outline(panel, x: int, y: int, w: int, h: int, color: int) -> None:
-    fill(panel, x, y, w, 1, color)
-    fill(panel, x, y + h - 1, w, 1, color)
-    fill(panel, x, y, 1, h, color)
-    fill(panel, x + w - 1, y, 1, h, color)
+    def _touch_items(self):
+        return [(_BACK_RECT, "back")]
