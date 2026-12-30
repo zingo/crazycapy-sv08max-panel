@@ -56,6 +56,8 @@ class MessageCenterTests(unittest.TestCase):
         self.assertIsNone(center.current)
         center = MessageCenter(ignored_errors=["Unknown command: LOG_Z"])
         self.assertFalse(center.error('Unknown command:"LOG_Z"'))
+        self.assertFalse(center.info('Unknown command:"LOG_Z"'))
+        self.assertFalse(center.warning('Unknown command:"LOG_Z"'))
         self.assertIsNone(center.current)
         center = MessageCenter()
         center.configure(["Unknown command: LOG_Z"], 0)

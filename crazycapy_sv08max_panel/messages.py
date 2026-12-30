@@ -72,7 +72,7 @@ class MessageCenter:
         now: Optional[float] = None, long_timeout: Optional[float] = None
     ) -> bool:
         text = text.strip()
-        if not text:
+        if not text or self._ignored_error(text):
             return False
         key = source or text
         existing = self._messages.get(key)
@@ -97,6 +97,9 @@ class MessageCenter:
         now: Optional[float] = None,
         timeout: Optional[float] = None,
     ) -> bool:
+        text = text.strip()
+        if not text or self._ignored_error(text):
+            return False
         expires_at = 0.0
         if timeout is not None and timeout > 0:
             expires_at = (now if now is not None else time.monotonic()) + timeout
