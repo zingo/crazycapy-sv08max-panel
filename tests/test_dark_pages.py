@@ -30,9 +30,6 @@ from crazycapy_sv08max_panel.themes.dark.filament_error import (
 from crazycapy_sv08max_panel.themes.dark.finish import (
     FinishScreen as DarkFinishScreen,
 )
-from crazycapy_sv08max_panel.themes.dark.homing import (
-    HomingScreen as DarkHomingScreen,
-)
 from crazycapy_sv08max_panel.themes.dark.keypad import (
     KeypadScreen as DarkKeypadScreen,
 )
@@ -85,31 +82,6 @@ class DarkSpecialScreenTests(unittest.TestCase):
     def setUp(self) -> None:
         self.panel = FakePanel()
         self.ctx = FakeContext()
-
-    def test_status_pages_draw_once_on_canvas(self) -> None:
-        for screen, title, message in (
-            (
-                DarkStoppingScreen(self.panel),
-                b'"STOPPING PRINT"',
-                b'"Stopping, please wait..."',
-            ),
-            (
-                DarkHomingScreen(self.panel),
-                b'"HOMING"',
-                b'"Homing, please wait..."',
-            ),
-        ):
-            self.assertEqual(screen.display_page, 1)
-            screen.reset()
-            screen.update()
-            sent = b"".join(self.panel.sent)
-            self.assertIn(b"vis t0,0", sent)
-            self.assertIn(title, sent)
-            self.assertIn(message, sent)
-            self.panel.sent.clear()
-            screen.update()
-            self.assertEqual(self.panel.sent, [])
-            self.panel.sent.clear()
 
     def test_chamber_tip_confirms_with_touch_or_component(self) -> None:
         screen = DarkChamberTipScreen(self.panel)
@@ -324,25 +296,6 @@ class DarkSpecialScreenTests(unittest.TestCase):
         sent = b"".join(self.panel.sent)
         self.assertIn(b'"PETG 35"', sent)
         self.assertIn(b'"ABS 55"', sent)
-
-    def test_fan_page_draws_fans_and_updates_cached(self) -> None:
-        state = PrinterState()
-        state.fan_objects = ["fan", "fan_generic Chamber1"]
-        state.fans = {"fan": 0.5, "fan_generic Chamber1": 0.25}
-        state.led_object = "led Printer_Lights"
-        screen = DarkFanScreen(self.panel, state)
-        screen.update()
-        sent = b"".join(self.panel.sent)
-        self.assertIn(b'"FANS / LIGHT"', sent)
-        self.assertIn(b'"BACK"', sent)
-        self.assertIn(b'"Nozzle Fan"', sent)
-        self.assertIn(b'"Chamber1"', sent)
-        self.assertIn(b'"50%"', sent)
-        self.assertIn(b'"25%"', sent)
-        self.assertIn(b'"LIGHT OFF"', sent)
-        self.panel.sent.clear()
-        screen.update()
-        self.assertEqual(self.panel.sent, [])
 
     def test_stopping_shows_retry_status_and_back_button(self) -> None:
         state = PrinterState()

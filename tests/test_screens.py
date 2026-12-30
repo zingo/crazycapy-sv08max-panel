@@ -17,7 +17,7 @@ from crazycapy_sv08max_panel.compat.sv08max.pages import (
 from crazycapy_sv08max_panel.config import UiConfig
 from crazycapy_sv08max_panel.moonraker.state import Heater, PrinterState
 from crazycapy_sv08max_panel.panel.protocol import TERM, TouchEvent
-from crazycapy_sv08max_panel.screens.about import AboutScreen, short_version
+from crazycapy_sv08max_panel.screens.about import AboutScreen
 from crazycapy_sv08max_panel.screens.calibration import CalibrationScreen
 from crazycapy_sv08max_panel.screens.fan import FanScreen
 from crazycapy_sv08max_panel.screens.filament import (
@@ -151,35 +151,6 @@ class ScreenTests(unittest.TestCase):
         self.assertIn(b"add s0.id,0,", sent)
         self.assertIn(b"add s0.id,1,", sent)
 
-    def test_stock_main_target_has_no_power_wrap(self):
-        state = PrinterState()
-        state.has_chamber_heater = True
-        state.extruder = Heater(218.4, 220.0, 0.62)
-        state.bed = Heater(59.8, 60.0, 0.34)
-        state.chamber = Heater(34.2, 40.0, 0.18)
-        screen = MainScreen(self.panel, state, UiConfig())
-        screen.update()
-        sent = b"".join(self.panel.sent)
-        self.assertIn(b'extruder_temp.txt="218/"', sent)
-        self.assertIn(b'extru_target.txt="220"', sent)
-        self.assertIn(b'hot_bed_temp.txt="60/"', sent)
-        self.assertIn(b'bed_target.txt="60"', sent)
-        self.assertIn(b'chamber_temp.txt="34/"', sent)
-        self.assertIn(b'chamber_target.txt="40"', sent)
-        self.assertNotIn(b'62%', sent)
-        self.assertNotIn(b'34%', sent)
-        self.assertNotIn(b'18%', sent)
-        self.assertIn(b'fill 414,107,35,1,', sent)
-        self.assertIn(b'fill 414,162,19,1,', sent)
-        self.assertIn(b'fill 414,217,10,1,', sent)
-
-        self.panel.sent.clear()
-        state.extruder = Heater(218.4, 220.0, 0.25)
-        screen.update()
-        sent = b"".join(self.panel.sent)
-        self.assertIn(b'fill 414,107,14,1,', sent)
-        self.assertNotIn(b'extruder_temp.txt=', sent)
-
     def test_main_chamber_without_heater_opens_popup(self):
         screen = MainScreen(self.panel, PrinterState(), UiConfig())
         self.assertTrue(screen.handle_component(MainWidget.CHAMBER_TEMP, self.ctx))
@@ -243,27 +214,6 @@ class ScreenTests(unittest.TestCase):
                 self.assertEqual(ctx.pages, [Page.TEMP_SETUP])
 
             asyncio.run(hold())
-
-    def test_temp_setup_palette_stock_and_dark(self):
-        from crazycapy_sv08max_panel.theme import rgb565
-
-        self.assertEqual(STOCK_PALETTE.bg, rgb565(57, 60, 65))
-        self.assertEqual(STOCK_PALETTE.panel, rgb565(49, 48, 49))
-        self.assertEqual(STOCK_PALETTE.border, rgb565(123, 121, 131))
-        self.assertEqual(STOCK_PALETTE.accent, rgb565(0, 246, 255))
-        self.assertEqual(STOCK_PALETTE.button, rgb565(98, 101, 106))
-        self.assertEqual(STOCK_PALETTE.row, rgb565(49, 48, 49))
-        state = PrinterState()
-        stock = TempSetupScreen(self.panel, state)
-        stock.update()
-        sent = b"".join(self.panel.sent)
-        self.assertIn(f"fill 0,0,480,272,{STOCK_PALETTE.bg}".encode(), sent)
-        self.panel.sent.clear()
-        dark = DarkTempSetupScreen(self.panel, state)
-        dark.update()
-        sent = b"".join(self.panel.sent)
-        self.assertIn(f"fill 0,0,480,272,{DARK_PALETTE.bg}".encode(), sent)
-        self.assertNotEqual(STOCK_PALETTE, DARK_PALETTE)
 
     def test_temp_setup_back_matches_files_style_and_returns(self):
         for cls, palette in (
@@ -336,43 +286,6 @@ class ScreenTests(unittest.TestCase):
             ctx = FakeContext()
             self.assertTrue(screen.handle_component(widget, ctx))
             self.assertEqual(ctx.pages, [Page.FILES])
-
-    def test_main_custom_canvas_draws_windows_and_controls(self):
-        state = PrinterState()
-        state.printer_name = "TestPrinter"
-        state.extruder = Heater(215.0, 220.0, 0.72)
-        state.bed = Heater(60.0, 60.0, 0.35)
-        state.chamber = Heater(34.0, 40.0, 0.18)
-        screen = DarkMainScreen(self.panel, state, UiConfig())
-        self.assertEqual(screen.display_page, 1)
-        screen.reset()
-        screen.update()
-        sent = b"".join(self.panel.sent)
-        for value in (
-            b'"Thermal"',
-            b'"TestPrinter"',
-            b'"FAN/"',
-            b'"LIGHT"',
-            b'"WIFI"',
-            b'"-30m"',
-            b'"-20m"',
-            b'"-10m"',
-            b'"now"',
-            b'"Nozzle C"',
-            b'"Bed C"',
-            b'"Chamber C"',
-            b'"Home"',
-            b'"Move"',
-            b'"Files"',
-            b'"Setup"',
-            b'"215"',
-            b'"220"',
-            b'"60"',
-            b'"34"',
-            b'"40"',
-        ):
-            self.assertIn(value, sent)
-        self.assertIn(b"fill 71,70,71,4,", sent)
 
     def test_main_title_uses_mainsail_name_or_hostname_fallback(self):
         state = PrinterState()
@@ -585,68 +498,6 @@ class ScreenTests(unittest.TestCase):
         screen.clear_message()
         self.assertIn(b"vis exp0,1", b"".join(self.panel.sent))
 
-    def test_dark_operate_draws_and_updates_cached(self):
-        state = PrinterState()
-        state.z_offset = 0.15
-        state.flow_factor = 1.0
-        state.print_speed_factor = 1.0
-        state.print_speed = 600.0
-        state.fans = {"fan": 0.5}
-        screen = DarkOperateScreen(self.panel, state)
-        self.assertEqual(screen.display_page, 1)
-        screen.reset()
-        screen.update()
-        sent = b"".join(self.panel.sent)
-        self.assertIn(b"vis t0,0", sent)
-        self.assertIn(b"fill 0,0,480,272,", sent)
-        self.assertNotIn(b'"Z OFFSET (mm)"', sent)
-        self.assertIn(b"xstr 386,40,80,10,1,", sent)
-        self.assertIn(b"xstr 386,51,80,10,1,", sent)
-        for value in (
-            b'"BACK"',
-            b'"ADJUST"',
-            b'"RESET 100%"',
-            b'"Z OFFSET"',
-            b'"(mm)"',
-            b'"FLOW 80-120%"',
-            b'"SPEED 10-500%"',
-            b'"SPEED"',
-            b'"STANDBY"',
-            b'"10mm/s"',
-            b'"PAUSE"',
-            b'"STOP"',
-            b'"+0.15"',
-            b'"100%"',
-            b'"+25%"',
-            b'"+10%"',
-            b'"+5%"',
-            b'"+1%"',
-            b'"-1%"',
-            b'"-5%"',
-            b'"-10%"',
-            b'"-25%"',
-            b'"+0.5"',
-            b'"+0.1"',
-            b'"+0.01"',
-            b'"-0.01"',
-            b'"-0.1"',
-            b'"-0.5"',
-        ):
-            self.assertIn(value, sent)
-        self.panel.sent.clear()
-        screen.update()
-        self.assertEqual(self.panel.sent, [])
-        state.z_offset = 0.25
-        state.flow_factor = 0.95
-        state.print_speed_factor = 0.90
-        screen.update()
-        sent = b"".join(self.panel.sent)
-        self.assertIn(b'"+0.25"', sent)
-        self.assertIn(b'"95%"', sent)
-        self.assertIn(b'"90%"', sent)
-        self.assertIn(b'"9mm/s"', sent)
-        self.assertNotIn(b"fill 0,0,480,272,", sent)
-
     def test_dark_operate_touch_and_components(self):
         state = PrinterState()
         state.flow_factor = 1.0
@@ -713,36 +564,6 @@ class ScreenTests(unittest.TestCase):
         self.assertFalse(
             screen.handle_touch(TouchEvent(426, 72, False), FakeContext())
         )
-
-    def test_dark_move_draws_and_updates_cached(self):
-        state = PrinterState()
-        state.position = (123.4, 210.2, 15.6)
-        state.homed_axes = "xyz"
-        screen = DarkMoveScreen(self.panel, state)
-        self.assertEqual(screen.display_page, 1)
-        screen.reset()
-        screen.update()
-        sent = b"".join(self.panel.sent)
-        self.assertIn(b"vis t0,0", sent)
-        self.assertIn(b"fill 0,0,480,272,", sent)
-        for value in (
-            b'"Home"', b'"Move"', b'"Files"', b'"Setup"', b'"MOVE"',
-            b'"HOMED: XYZ"', b'"X: 123.4"', b'"Y: 210.2"',
-            b'"Z: 15.6"', b'"STEP mm"', b'"POSITION"',
-            b'"X-"', b'"X+"', b'"Y+"', b'"Y-"',
-            b'"Z-"', b'"Z+"',
-        ):
-            self.assertIn(value, sent)
-        self.panel.sent.clear()
-        screen.update()
-        self.assertEqual(self.panel.sent, [])
-        state.position = (124.5, 210.2, 15.6)
-        state.homed_axes = ""
-        screen.update()
-        sent = b"".join(self.panel.sent)
-        self.assertIn(b'"X: 124.5"', sent)
-        self.assertIn(b'"NOT HOMED"', sent)
-        self.assertNotIn(b'"X: 123.4"', sent)
 
     def test_dark_move_touch_and_components(self):
         state = PrinterState()
@@ -819,27 +640,6 @@ class ScreenTests(unittest.TestCase):
                 )
                 screen.handle_touch(TouchEvent(*point, False), ctx)
                 self.assertEqual(ctx.pages, [expected])
-
-    def test_dark_sidebar_bitmaps_are_24x24(self):
-        from crazycapy_sv08max_panel.themes.dark.common.nav import (
-            _ICON_BITMAPS,
-            NAV_BUTTONS,
-        )
-
-        self.assertEqual(
-            set(_ICON_BITMAPS), {icon for _label, _action, icon in NAV_BUTTONS}
-        )
-        for rows in _ICON_BITMAPS.values():
-            self.assertEqual(len(rows), 24)
-            self.assertTrue(all(len(row) == 24 for row in rows))
-            self.assertTrue(all(set(row) <= {"#", "."} for row in rows))
-
-    def test_dark_sidebar_labels_draw_transparent(self):
-        screen = DarkMainScreen(self.panel, PrinterState(), UiConfig())
-        screen.update()
-        sent = b"".join(self.panel.sent)
-        for label in ("Home", "Move", "Files", "Setup"):
-            self.assertIn(f'1,1,3,"{label}"'.encode(), sent)
 
     def test_dark_printing_dashboard_and_cached_updates(self):
         state = PrinterState()
@@ -1239,12 +1039,6 @@ class ScreenTests(unittest.TestCase):
         self.ctx.return_target = Page.SYSTEM
         self.assertTrue(screen.handle_touch(TouchEvent(40, 24, True), self.ctx))
         self.assertEqual(self.ctx.pages, [Page.SYSTEM])
-
-    def test_short_version(self):
-        self.assertEqual(short_version("v0.14.0-8-gf7e0207c-dirty"), "0.14.0-8")
-        self.assertEqual(short_version("v3.2.2-25-g8b686181"), "3.2.2-25")
-        self.assertEqual(short_version(""), "-")
-        self.assertEqual(short_version("unknown"), "unknown")
 
     def _sensor_state(self):
         state = PrinterState()

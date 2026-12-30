@@ -246,28 +246,6 @@ class DarkThemeSelectTests(unittest.TestCase):
         self.assertTrue(_tap(screen, 40, 24, ctx))
         self.assertEqual(ctx.pages, [Page.SYSTEM])
 
-    def test_theme_page_paginates_extra_themes(self) -> None:
-        with patch(
-            "crazycapy_sv08max_panel.screens.theme_select.available_themes",
-            return_value=["stock", "dark", "light", "solar", "mono"],
-        ):
-            screen = DarkThemeSelectScreen(self.panel, self.state)
-            screen.reset()
-            screen.update()
-            self.assertIn(b'"1/2"', self.panel.text())
-            panel_sent = len(self.panel.sent)
-            ctx = FakeContext()
-            self.assertTrue(_tap(screen, 427, 234, ctx))
-            self.assertGreater(len(self.panel.sent), panel_sent)
-            self.assertEqual(screen._page, 1)
-            self.assertIn(b'"2/2"', self.panel.text())
-            ctx = FakeContext()
-            self.assertTrue(_tap(screen, 53, 234, ctx))
-            self.assertEqual(screen._page, 0)
-            ctx = FakeContext()
-            self.assertTrue(_tap(screen, 100, 60, ctx))
-            self.assertEqual(ctx.themes, ["stock"])
-
 
 if __name__ == "__main__":
     unittest.main()

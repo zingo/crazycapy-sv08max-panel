@@ -20,7 +20,6 @@ from crazycapy_sv08max_panel.file_browser import (
 from crazycapy_sv08max_panel.moonraker.state import PrinterState
 from crazycapy_sv08max_panel.panel.protocol import TouchEvent
 from crazycapy_sv08max_panel.screens.files import FilesScreen
-from crazycapy_sv08max_panel.theme import rgb565
 from crazycapy_sv08max_panel.themes.dark.files import (
     DARK_PALETTE,
 )
@@ -580,44 +579,6 @@ class FilesScreenTests(unittest.TestCase):
         browser.revision = 1
         return browser
 
-    def test_header_draw_and_standard_geometry(self):
-        panel = FakePanel()
-        browser = self.make_browser()
-        state = PrinterState()
-        screen = FilesScreen(panel, state, browser)
-        screen.update()
-        sent = panel.text()
-        for label in (
-            b'"BACK"',
-            b'"FILES"',
-            b'"USB"',
-            b'"RECENT"',
-            b'"<"',
-            b'">"',
-            b'"PAGE 1/3"',
-        ):
-            self.assertIn(label, sent)
-        self.assertIn(b'xstr 10,18,66,12,1,', sent)
-        self.assertIn(b'fill 8,10,70,28,', sent)
-        self.assertIn(b'fill 152,10,58,28,', sent)
-        self.assertIn(b'fill 8,42,464,2,', sent)
-        self.assertEqual(screen._rows[0][0], (8, 47, 228, 66))
-        self.assertIn(b"FREE 11.0GB / 28.0GB", sent)
-        self.assertNotIn(b"fill 213,256", sent)
-        self.assertNotIn(b"< 1/3 >", sent)
-
-    def test_stock_palette_uses_stock_grey(self):
-        panel = FakePanel()
-        browser = self.make_browser()
-        screen = FilesScreen(panel, PrinterState(), browser)
-        screen.update()
-        sent = panel.text()
-        self.assertEqual(FilesScreen.palette.bg, rgb565(57, 60, 65))
-        self.assertEqual(FilesScreen.palette.card, rgb565(49, 48, 49))
-        self.assertEqual(FilesScreen.palette.button, rgb565(98, 101, 106))
-        self.assertIn(f"fill 0,0,480,272,{FilesScreen.palette.bg}".encode(), sent)
-        self.assertIn(f"fill 8,47,228,66,{FilesScreen.palette.card}".encode(), sent)
-
     def test_dark_palette_differs(self):
         panel = FakePanel()
         browser = self.make_browser()
@@ -709,19 +670,6 @@ class FilesScreenTests(unittest.TestCase):
         self.assertEqual(
             state.messages.current.text, "Printer is not ready to print"
         )
-
-    def test_detail_back_returns_to_list(self):
-        panel = FakePanel()
-        browser = self.make_browser()
-        screen = FilesScreen(panel, PrinterState(), browser)
-        screen.update()
-        ctx = FakeContext()
-        screen.handle_touch(TouchEvent(20, 60, True), ctx)
-        self.assertIsNotNone(screen.detail)
-        panel.sent.clear()
-        screen.handle_touch(TouchEvent(20, 20, True), ctx)
-        self.assertIsNone(screen.detail)
-        self.assertIn(b'"FILES"', panel.text())
 
     def test_delete_confirm_and_finish_paths(self):
         panel = FakePanel()

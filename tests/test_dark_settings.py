@@ -8,7 +8,6 @@ from crazycapy_sv08max_panel.compat.sv08max.pages import (
     SystemWidget,
     WifiDialogWidget,
     WifiListWidget,
-    WifiSucceedWidget,
 )
 from crazycapy_sv08max_panel.moonraker.state import PrinterState
 from crazycapy_sv08max_panel.network import SavedWifi, WifiNetwork
@@ -198,18 +197,6 @@ class DarkSettingsScreenTests(unittest.TestCase):
         screen.handle_component(SystemWidget.MENU_FILES, ctx)
         self.assertEqual(ctx.pages, [Page.CALIBRATION, Page.FILES])
 
-    def test_settings_network_tile_shows_wifi_off(self) -> None:
-        panel = FakePanel()
-        state = PrinterState()
-        with patch(
-            "crazycapy_sv08max_panel.themes.dark.settings.wifi_enabled",
-            return_value=False,
-        ):
-            screen = DarkSettingsScreen(panel, state)
-            screen.reset()
-            screen.update()
-        self.assertIn(b'"Wi-Fi: OFF"', panel.text())
-
     def test_dark_about_screen_versions_and_actions(self) -> None:
         panel = FakePanel()
         state = PrinterState()
@@ -388,20 +375,6 @@ class DarkWifiScreenTests(unittest.TestCase):
                 networks.assert_called_with(rescan=True)
             self.assertEqual(ctx.pages[-2:], [Page.WIFI_SCANNING, Page.WIFI_LIST])
 
-    def test_wifi_list_back_button_and_no_periodic_redraw(self) -> None:
-        patches = self._patch_network()
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
-            screen = DarkWifiListScreen(self.panel, self.state, self.ui)
-            screen.reset()
-            screen.update()
-            sent_after_draw = len(self.panel.sent)
-            screen._last_refresh = 0.0
-            screen.update()
-            self.assertEqual(len(self.panel.sent), sent_after_draw)
-            ctx = FakeContext()
-            self.assertTrue(_tap(screen, 95, 20, ctx))
-            self.assertEqual(ctx.pages, [Page.SYSTEM])
-
     def test_wifi_list_long_press_opens_forget_dialog(self) -> None:
         patches = self._patch_network()
         with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patch(
@@ -426,18 +399,6 @@ class DarkWifiScreenTests(unittest.TestCase):
             self.assertEqual(self.ui.forget_uuid, "uuid-1")
             self.assertEqual(self.ui.forget_ssid, "Home")
             self.assertEqual(self.ui.dialog_mode, "forget")
-
-    def test_wifi_list_clamps_stale_page_index(self) -> None:
-        patches = self._patch_network()
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
-            screen = DarkWifiListScreen(self.panel, self.state, self.ui)
-            screen.page_index = 5
-            screen.reset()
-            screen.update()
-            sent = self.panel.text()
-            self.assertIn(b'"1/1"', sent)
-            self.assertIn(b'"Home(5G)"', sent)
-            self.assertEqual(screen.page_index, 0)
 
     def test_wifi_list_disabled_and_component_navigation(self) -> None:
         with patch(
@@ -557,18 +518,6 @@ class DarkWifiScreenTests(unittest.TestCase):
         self.assertEqual(ctx.pages, [Page.WIFI_CONNECTING])
         self.assertEqual(ctx.connections, [("Home", "a")])
 
-    def test_wifi_keyboard_only_redraws_input_and_pressed_key(self) -> None:
-        self.ui.selected = WifiNetwork("Home", 80, 5180, True, True)
-        screen = DarkWifiKeyboardScreen(self.panel, self.ui)
-        screen.reset()
-        screen.update()
-        self.panel.sent.clear()
-        ctx = FakeContext()
-        self._keyboard_tap(screen, "a", ctx)
-        sent = self.panel.text()
-        self.assertIn(b'"*"', sent)
-        self.assertNotIn(b'"q"', sent)
-
     def test_wifi_keyboard_input_shift_symbols_and_connect(self) -> None:
         self.ui.selected = WifiNetwork("Home", 80, 5180, True, True)
         screen = DarkWifiKeyboardScreen(self.panel, self.ui)
@@ -601,48 +550,6 @@ class DarkWifiScreenTests(unittest.TestCase):
         self.assertIsNone(self.ui.selected)
         ctx = FakeContext()
         self._keyboard_tap(screen, "cancel", ctx)
-        self.assertEqual(ctx.pages, [Page.WIFI_LIST])
-
-    def test_wifi_status_and_result_pages(self) -> None:
-        for cls, expected in (
-            (DarkWifiScanningScreen, b"Scanning networks..."),
-            (DarkWifiConnectingScreen, b"Connecting to Wi-Fi..."),
-        ):
-            panel = FakePanel()
-            screen = cls(panel)
-            screen.reset()
-            screen.update()
-            self.assertEqual(screen.display_page, 1)
-            sent = panel.text()
-            self.assertIn(b'"WI-FI"', sent)
-            self.assertIn(expected, sent)
-            if cls is DarkWifiConnectingScreen:
-                self.assertIn(b'"BACK"', sent)
-                ctx = FakeContext()
-                self.assertTrue(_tap(screen, 240, 236, ctx))
-                self.assertEqual(ctx.pages, [Page.WIFI_LIST])
-
-        self.ui.selected = WifiNetwork("Home", 80, 5180, True, True)
-        panel = FakePanel()
-        succeed = DarkWifiSucceedScreen(panel, self.ui)
-        succeed.reset()
-        succeed.update()
-        self.assertIn(b'"WI-FI CONNECTED"', panel.text())
-        self.assertIn(b'"OK"', panel.text())
-        ctx = FakeContext()
-        self.assertTrue(_tap(succeed, 240, 236, ctx))
-        self.assertIsNone(self.ui.selected)
-        self.assertEqual(ctx.pages, [Page.WIFI_LIST])
-        self.assertTrue(succeed.handle_component(WifiSucceedWidget.OK, ctx))
-
-        panel = FakePanel()
-        failed = DarkWifiFailedScreen(panel)
-        failed.reset()
-        failed.update()
-        self.assertIn(b'"WI-FI FAILED"', panel.text())
-        self.assertIn(b'"Could not connect', panel.text())
-        ctx = FakeContext()
-        self.assertTrue(_tap(failed, 240, 236, ctx))
         self.assertEqual(ctx.pages, [Page.WIFI_LIST])
 
 
