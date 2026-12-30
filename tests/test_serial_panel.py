@@ -11,6 +11,7 @@ from crazycapy_sv08max_panel.system_info import (
     local_demon_info,
     local_klipper_info,
 )
+from crazycapy_sv08max_panel.themes import load_theme_palette
 
 
 class FakeSerial:
@@ -119,6 +120,28 @@ class PanelSerialTests(unittest.TestCase):
         self.assertIn(b'"Demon Tools: not installed"', update)
         panel.update_splash()
         self.assertEqual(len(ser.writes), before + 1)
+
+    def test_splash_uses_theme_palette(self):
+        state = PrinterState()
+        state.ui_theme = "industrial"
+        palette = load_theme_palette("industrial")
+        panel = self.make_panel(state=state)
+        ser = FakeSerial()
+        panel._show_startup_screen(ser)
+        splash = ser.writes[-1][1]
+        self.assertIn(
+            f"fill 0,0,480,272,{palette['bg']}".encode(), splash
+        )
+        self.assertIn(
+            f"fill 8,8,464,40,{palette['panel']}".encode(), splash
+        )
+        self.assertIn(
+            f"fill 8,8,464,1,{palette['border']}".encode(), splash
+        )
+        self.assertIn(
+            f"xstr 20,92,440,24,2,{palette['accent']},{palette['bg']}".encode(),
+            splash,
+        )
 
     def test_handshake_falls_back_to_base_baud(self):
         panel = self.make_panel()

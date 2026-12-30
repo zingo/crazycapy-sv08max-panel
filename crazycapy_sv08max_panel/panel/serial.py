@@ -53,6 +53,7 @@ class Panel:
         self._current_baud = baud
         self._lock = threading.Lock()
         self._session = 0
+        self._writes = 0
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -186,44 +187,63 @@ class Panel:
             demon_text,
         )
 
+    def _splash_colors(self) -> Tuple[int, int, int, int, int, int]:
+        from .. import themes
+
+        theme = (self.state.ui_theme if self.state is not None else "") or "dark"
+        try:
+            palette = themes.load_theme_palette(theme)
+        except Exception:
+            palette = {}
+        return (
+            palette.get("bg", _BG),
+            palette.get("panel", _PANEL),
+            palette.get("border", _BORDER),
+            palette.get("accent", _ACCENT),
+            palette.get("text", _TEXT),
+            palette.get("muted", _MUTED),
+        )
+
     def _splash_info_commands(self) -> bytes:
+        bg, _panel, _border, _accent, text, muted = self._splash_colors()
         version_text, klipper_text, demon_text = self._splash_lines()
         return b"".join(
             (
                 raw(
-                    f'xstr 20,130,440,18,2,{_TEXT},{_BG},1,1,1,'
+                    f'xstr 20,130,440,18,2,{text},{bg},1,1,1,'
                     f'"{self._splash_safe(version_text)}"'
                 ),
                 raw(
-                    f'xstr 20,164,440,16,1,{_MUTED},{_BG},1,1,1,'
+                    f'xstr 20,164,440,16,1,{muted},{bg},1,1,1,'
                     f'"{self._splash_safe(klipper_text)}"'
                 ),
                 raw(
-                    f'xstr 20,190,440,16,1,{_MUTED},{_BG},1,1,1,'
+                    f'xstr 20,190,440,16,1,{muted},{bg},1,1,1,'
                     f'"{self._splash_safe(demon_text)}"'
                 ),
             )
         )
 
     def _splash_full_commands(self) -> bytes:
+        bg, panel, border, accent, _text, _muted = self._splash_colors()
         return b"".join(
             (
                 raw("bkcmd=0"),
                 raw("sendxy=1"),
                 page_command(1),
                 visibility("t0", 0),
-                raw(f"fill 0,0,480,272,{_BG}"),
-                raw(f"fill 8,8,464,40,{_PANEL}"),
-                raw(f"fill 8,8,464,1,{_BORDER}"),
-                raw(f"fill 8,47,464,1,{_BORDER}"),
-                raw(f"fill 8,8,1,40,{_BORDER}"),
-                raw(f"fill 471,8,1,40,{_BORDER}"),
+                raw(f"fill 0,0,480,272,{bg}"),
+                raw(f"fill 8,8,464,40,{panel}"),
+                raw(f"fill 8,8,464,1,{border}"),
+                raw(f"fill 8,47,464,1,{border}"),
+                raw(f"fill 8,8,1,40,{border}"),
+                raw(f"fill 471,8,1,40,{border}"),
                 raw(
-                    f'xstr 12,15,456,24,2,{_ACCENT},{_PANEL},1,1,1,'
+                    f'xstr 12,15,456,24,2,{accent},{panel},1,1,1,'
                     '"Crazy Capy SV08Max Panel"'
                 ),
                 raw(
-                    f'xstr 20,92,440,24,2,{_ACCENT},{_BG},1,1,1,'
+                    f'xstr 20,92,440,24,2,{accent},{bg},1,1,1,'
                     '"Starting..."'
                 ),
                 self._splash_info_commands(),
@@ -393,6 +413,11 @@ class Panel:
         with self._lock:
             return self._session
 
+    @property
+    def write_count(self) -> int:
+        with self._lock:
+            return self._writes
+
     def send(self, data: bytes) -> bool:
         with self._lock:
             self._splash_active = False
@@ -401,6 +426,7 @@ class Panel:
                 return False
             try:
                 ser.write(data)
+                self._writes += 1
                 return True
             except Exception as exc:
                 log.warning("panel: write failed: %s", exc)

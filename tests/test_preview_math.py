@@ -6,6 +6,7 @@ from crazycapy_sv08max_panel.themes.dark.common.style import CUBE_STYLE
 from crazycapy_sv08max_panel.themes.shared import coordinate_cube as cube_mod
 from crazycapy_sv08max_panel.themes.shared.coordinate_cube import CoordinateCube
 from crazycapy_sv08max_panel.themes.shared.print_preview import PrintPreview
+from crazycapy_sv08max_panel.ui.print_controller import PrintController
 
 
 class FakePanel:
@@ -65,6 +66,65 @@ class PrintPreviewTests(unittest.TestCase):
         state.print_object_min = (15.0, 25.0)
         state.print_object_max = (90.0, 140.0)
         self.assertEqual(preview._object_bounds(), (15.0, 90.0, 25.0, 140.0, 40.0))
+
+    def test_new_print_resets_stale_bounds_to_full_bed(self) -> None:
+        state = PrinterState()
+        state.print_mesh_min = (225.0, 226.0)
+        state.print_mesh_max = (275.0, 262.0)
+        state.filename = ""
+
+        def spawn(coro):
+            coro.close()
+            return None
+
+        controller = PrintController(
+            state,
+            None,
+            None,
+            None,
+            spawn,
+            lambda *args, **kwargs: None,
+            lambda script: None,
+        )
+        controller.sync_thumbnail()
+        state.filename = "new.gcode"
+        controller.sync_thumbnail()
+        self.assertEqual(state.print_mesh_min, (0.0, 0.0))
+        self.assertEqual(state.print_mesh_max, (0.0, 0.0))
+        preview = PrintPreview(
+            FakePanel(),
+            state,
+            (0, 0, 144, 148),
+            replace(CUBE_STYLE, grid_local=True, fit_floor=True, projection="orca"),
+        )
+        self.assertEqual(preview._preview_bounds(), (0.0, 500.0, 0.0, 500.0, 500.0))
+
+        state.print_mesh_min = (10.0, 20.0)
+        state.print_mesh_max = (100.0, 150.0)
+        attach_state = PrinterState()
+        attach_state.filename = "running.gcode"
+        attach_state.print_mesh_min = (10.0, 20.0)
+        attach_state.print_mesh_max = (100.0, 150.0)
+        attach = PrintController(
+            attach_state,
+            None,
+            None,
+            None,
+            spawn,
+            lambda *args, **kwargs: None,
+            lambda script: None,
+        )
+        attach.sync_thumbnail()
+        self.assertEqual(attach_state.print_mesh_min, (10.0, 20.0))
+        self.assertEqual(attach_state.print_mesh_max, (100.0, 150.0))
+
+        attach_controller = attach
+        attach_state.print_state = "printing"
+        attach_controller.sync_thumbnail()
+        attach_state.print_state = "complete"
+        attach_controller.sync_thumbnail()
+        self.assertEqual(attach_state.print_mesh_min, (0.0, 0.0))
+        self.assertEqual(attach_state.print_mesh_max, (0.0, 0.0))
 
     def test_sync_only_redraws_when_preview_changes(self) -> None:
         panel = FakePanel()

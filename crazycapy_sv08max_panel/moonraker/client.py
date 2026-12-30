@@ -73,6 +73,8 @@ class MoonrakerClient:
         self._ids = itertools.count(1)
         self._send_lock = asyncio.Lock()
         self._metadata_filename =""
+        self._subscribed = False
+        self._resubscribe_task: Optional[asyncio.Task] = None
 
     async def run(self) -> None:
         backoff = 1.0
@@ -89,9 +91,17 @@ class MoonrakerClient:
                     receive_task = asyncio.create_task(self._receive(ws))
                     try:
                         await self._subscribe(ws)
+                        self._subscribed = True
                         await receive_task
                     finally:
+                        self._subscribed = False
                         receive_task.cancel()
+                        resubscribe_task = self._resubscribe_task
+                        if resubscribe_task is not None and not resubscribe_task.done():
+                            resubscribe_task.cancel()
+                            await asyncio.gather(
+                                resubscribe_task, return_exceptions=True
+                            )
                         await asyncio.gather(receive_task, return_exceptions=True)
                         for future in self._pending.values():
                             if not future.done():
@@ -137,6 +147,8 @@ class MoonrakerClient:
                     self.state.apply_gcode_response(params[0])
             elif method == "notify_klippy_ready":
                 self.state.klippy_ready()
+                if self._subscribed:
+                    self._schedule_resubscribe()
             elif method == "notify_klippy_shutdown":
                 self.state.klippy_shutdown()
             elif method == "notify_klippy_disconnected":
@@ -163,6 +175,20 @@ class MoonrakerClient:
                     self.state.apply_announcement_update(params[0])
             elif method == "notify_announcement_dismissed":
                 self.state.clear_announcement()
+
+    def _schedule_resubscribe(self) -> None:
+        task = self._resubscribe_task
+        if task is not None and not task.done():
+            task.cancel()
+        self._resubscribe_task = asyncio.create_task(self._resubscribe())
+
+    async def _resubscribe(self) -> None:
+        try:
+            await self._subscribe(None)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("moonraker: resubscribe failed: %s", exc)
 
     async def _fetch_metadata(self) -> None:
         filename = self.state.filename
@@ -234,6 +260,16 @@ class MoonrakerClient:
         self.state.has_z_tilt = "z_tilt" in available
         self.state.has_bed_mesh = "bed_mesh" in available
         self.state.has_resonance_tester = "resonance_tester" in available
+        try:
+            help_response = await self._request("printer.gcode.help", timeout=10.0)
+            commands = (help_response.get("result") or {})
+            if isinstance(commands, dict) and commands:
+                self.state.has_resonance_tester = (
+                    self.state.has_resonance_tester
+                    or "SHAPER_CALIBRATE" in commands
+                )
+        except Exception as exc:
+            log.debug("moonraker: gcode help unavailable: %s", exc)
         self.state.has_extruder = "extruder" in available
         self.state.has_heater_bed = "heater_bed" in available
         self.state.has_chamber_heater = (

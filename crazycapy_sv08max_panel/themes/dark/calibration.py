@@ -166,12 +166,6 @@ class CalibrationScreen(StockCalibrationScreen):
             if widget is not None:
                 self.handle_component(widget, ctx)
 
-    def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
-        handled = super().handle_component(widget, ctx)
-        if handled:
-            self._drawn_key = None
-        return handled
-
     def handle_touch(self, event: TouchEvent, ctx: ScreenContext) -> bool:
         if not event.valid():
             return False

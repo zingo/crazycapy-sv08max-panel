@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from typing import Dict, Iterable, Optional
@@ -11,6 +12,12 @@ WARNING = "warning"
 ERROR = "error"
 
 _RANK = {INFO: 1, WARNING: 2, ERROR: 3}
+
+
+def _normalize_error_text(text: str) -> str:
+    cleaned = text.lower().replace('"', "").replace("'", "")
+    cleaned = re.sub(r"\s*:\s*", ":", cleaned)
+    return " ".join(cleaned.split())
 
 
 @dataclass
@@ -34,7 +41,9 @@ class MessageCenter:
     ) -> None:
         self._messages: Dict[str, Message] = {}
         self._ignored = tuple(
-            item.lower() for item in ignored_errors if item
+            normalized
+            for item in ignored_errors
+            if (normalized := _normalize_error_text(str(item)))
         )
         self._error_auto_dismiss = max(0, int(error_auto_dismiss_sec))
         self.revision = 0
@@ -43,7 +52,9 @@ class MessageCenter:
         self, ignored_errors: Iterable[str], error_auto_dismiss_sec: int
     ) -> None:
         self._ignored = tuple(
-            item.lower() for item in ignored_errors if item
+            normalized
+            for item in ignored_errors
+            if (normalized := _normalize_error_text(str(item)))
         )
         self._error_auto_dismiss = max(0, int(error_auto_dismiss_sec))
 
@@ -61,7 +72,7 @@ class MessageCenter:
         now: Optional[float] = None, long_timeout: Optional[float] = None
     ) -> bool:
         text = text.strip()
-        if not text:
+        if not text or self.is_ignored(text):
             return False
         key = source or text
         existing = self._messages.get(key)
@@ -86,6 +97,9 @@ class MessageCenter:
         now: Optional[float] = None,
         timeout: Optional[float] = None,
     ) -> bool:
+        text = text.strip()
+        if not text or self.is_ignored(text):
+            return False
         expires_at = 0.0
         if timeout is not None and timeout > 0:
             expires_at = (now if now is not None else time.monotonic()) + timeout
@@ -99,7 +113,7 @@ class MessageCenter:
         sticky: bool = False,
     ) -> bool:
         text = text.strip()
-        if not text or self._ignored_error(text):
+        if not text or self.is_ignored(text):
             return False
         current_time = now if now is not None else time.monotonic()
         if sticky or self._error_auto_dismiss <= 0:
@@ -137,8 +151,8 @@ class MessageCenter:
             return True
         return False
 
-    def _ignored_error(self, text: str) -> bool:
-        lowered = text.lower()
+    def is_ignored(self, text: str) -> bool:
+        lowered = _normalize_error_text(text)
         return any(item in lowered for item in self._ignored)
 
     def _persistent(

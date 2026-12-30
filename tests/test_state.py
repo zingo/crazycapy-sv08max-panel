@@ -251,6 +251,13 @@ class StateTests(unittest.TestCase):
         state.apply_gcode_response("!! ✅ NEVERMORE FAN ENABLED!")
         self.assertEqual(state.messages.current.severity, "info")
 
+    def test_ignored_klipper_console_unknown_command_is_dropped(self):
+        state = PrinterState()
+        state.messages.configure(["Unknown command: LOG_Z"], 0)
+        state.apply_gcode_response('// Unknown command:"LOG_Z"')
+        self.assertIsNone(state.messages.current)
+        self.assertEqual(state.gcode_log, [])
+
     def test_display_message_is_shown_and_cleared(self):
         state = PrinterState()
         state.apply_status({"display_status": {"message": "Heating"}})
