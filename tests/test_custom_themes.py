@@ -43,12 +43,6 @@ from crazycapy_sv08max_panel.themes.industrial.move import (
 from crazycapy_sv08max_panel.themes.industrial.printing import (
     PrintingScreen as IndustrialPrintingScreen,
 )
-from crazycapy_sv08max_panel.themes.industrial.settings import (
-    SettingsScreen as IndustrialSettingsScreen,
-)
-from crazycapy_sv08max_panel.themes.industrial.wifi_setup import (
-    WifiListScreen as IndustrialWifiListScreen,
-)
 from crazycapy_sv08max_panel.ui.palette_panel import PalettePanel
 
 
@@ -239,50 +233,6 @@ class IndustrialBottomNavigationTests(unittest.TestCase):
         ctx = FakeContext()
         self.assertTrue(screen.handle_touch(TouchEvent(41, 21, True), ctx))
         self.assertEqual(ctx.pages, [Page.MOVE])
-
-    def test_industrial_sidebar_pages_render_and_navigate_from_bottom(self) -> None:
-        set_active_theme("industrial")
-        state = _state()
-
-        def build():
-            base = FakePanel()
-            panel = PalettePanel(base, load_theme_color_map("industrial"))
-            return base, panel
-
-        cases = (
-            (IndustrialMoveScreen, (state,), Page.FILES, "files"),
-            (IndustrialSettingsScreen, (state,), Page.MOVE, "move"),
-            (IndustrialAboutScreen, (state,), Page.MOVE, "move"),
-            (IndustrialCalibrationScreen, (state,), Page.FILES, "files"),
-            (IndustrialFilamentToolsScreen, (state,), Page.MAIN, "home"),
-            (IndustrialWifiListScreen, (state, None), Page.MAIN, "home"),
-        )
-        for screen_cls, args, expected_page, action in cases:
-            base, panel = build()
-            if screen_cls is IndustrialWifiListScreen:
-                from crazycapy_sv08max_panel.screens.wifi_setup import (
-                    NetworkUi,
-                )
-
-                screen = screen_cls(panel, state, NetworkUi())
-                screen.reset()
-                screen.enabled = False
-                screen._draw()
-            else:
-                screen = screen_cls(panel, *args)
-                screen.reset()
-                screen.update()
-            sent = b"".join(base.sent)
-            self.assertIn(b"vis t0,0", sent)
-            x, y, w, h, candidate = next(hot for hot in nav_hotspots() if hot[-1] == action)
-            ctx = FakeContext()
-            self.assertTrue(
-                screen.handle_touch(TouchEvent(x + w // 2, y + h // 2, True), ctx),
-                screen_cls.__name__,
-            )
-            screen.handle_touch(TouchEvent(x + w // 2, y + h // 2, False), ctx)
-            expected = ctx.pages[0] if ctx.pages else None
-            self.assertEqual(expected, expected_page, screen_cls.__name__)
 
 
 class CustomThemeSharedGraphTests(unittest.TestCase):

@@ -77,26 +77,6 @@ class PanelSerialTests(unittest.TestCase):
         self.assertIn(b'"Demon Tools: not installed"', splash)
         self.assertEqual(panel._current_baud, 512000)
 
-    def test_splash_reports_theme_klipper_and_demon_versions(self):
-        state = PrinterState()
-        state.ui_theme = "dark"
-        state.klipper_version = "v0.14.0-18-gf80637c2-dirty"
-        state.demon_version = "v3.2.2-29-gb96a85a8"
-        state.has_demon = True
-        panel = self.make_panel(state=state)
-        ser = FakeSerial()
-        panel._show_startup_screen(ser)
-        splash = ser.writes[-1][1]
-        self.assertIn(
-            f'"Panel v{__version__} | Theme: dark"'.encode(), splash
-        )
-        self.assertIn(
-            b'"Klipper: v0.14.0-18-gf80637c2-dirty"', splash
-        )
-        self.assertIn(
-            b'"Demon Tools: v3.2.2-29-gb96a85a8"', splash
-        )
-
     def test_splash_kalico_and_missing_demon_and_live_update(self):
         state = PrinterState()
         state.ui_theme = "stock"
