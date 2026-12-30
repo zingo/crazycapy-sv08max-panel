@@ -278,7 +278,7 @@ dashboard and thermal graph, printing and calibration, filament controls,
 Files/USB/Recent browser, full on-panel Wi-Fi setup, macro prompts, live
 messages, PLR integration and safe stock fallback.
 
-**378 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.
+**379 unit tests.** See [`PLAN.md`](PLAN.md) for longer-term milestones.
 
 ## Credits
 

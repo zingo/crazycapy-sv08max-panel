@@ -487,16 +487,7 @@ class App:
             if not self.panel.send(page_command(display_page)):
                 return
             self._display_page = display_page
-        screen_theme, note = self._page_log_info(screen)
-        if note:
-            log.info(
-                'panel: page -> %s "%s" (%s)',
-                page.value,
-                screen_theme,
-                note,
-            )
-        else:
-            log.info('panel: page -> %s "%s"', page.value, screen_theme)
+        self._log_page(page, screen)
         self._current_page = page
         if screen is None:
             return
@@ -844,12 +835,39 @@ class App:
             self.message_overlay.active and not self.message_overlay.inline
         )
 
+    def _log_page(self, page: Page, screen: Optional[Screen]) -> None:
+        screen_theme, note = self._page_log_info(screen)
+        if note:
+            log.info(
+                'panel: page -> %s "%s" (%s)',
+                page.value,
+                screen_theme,
+                note,
+            )
+        else:
+            log.info('panel: page -> %s "%s"', page.value, screen_theme)
+
     def _redraw_current(self) -> None:
-        if self._current_page is not None:
-            self._display_page = None
-            current = self._current_page
-            self._current_page = None
-            self.show_page(current)
+        page = self._current_page
+        if page is None:
+            return
+        screen = self._screens.get(page)
+        display_page = (
+            getattr(screen, "display_page", page.value)
+            if screen is not None
+            else page.value
+        )
+        self._display_page = None
+        if not self.panel.send(page_command(display_page)):
+            return
+        self._display_page = display_page
+        self._log_page(page, screen)
+        if screen is None:
+            return
+        screen.reset()
+        if page == Page.FILES:
+            self.request_files(self.files_screen.tab, self.files_screen.page_index)
+        self._update_screen(screen)
 
     def _current_screen(self) -> Optional[Screen]:
         if self._current_page is None:

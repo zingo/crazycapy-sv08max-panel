@@ -1,6 +1,7 @@
 import asyncio
 import os
 import tempfile
+import time
 import unittest
 from contextlib import ExitStack
 from pathlib import Path
@@ -524,6 +525,30 @@ class AppOverlayTests(unittest.IsolatedAsyncioTestCase):
                     app.return_page()
                     self.assertEqual(app._current_page, root, (root, page))
                     self.assertEqual(app._page_stack, [], (root, page))
+
+    async def test_inline_toast_expiry_keeps_calibration_completed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config()
+            config.ui.theme = "industrial"
+            config.ui.theme_file = str(Path(directory) / "theme.cfg")
+            state = PrinterState()
+            app = App(config, state)
+            fake = FakePanel()
+            app.panel = fake
+            app.main.panel = fake
+            app.message_overlay.panel = fake
+            app.show_page(Page.CALIBRATION)
+            app.calibration.mark_success("gantry")
+            now = time.monotonic()
+            state.messages.info(
+                "Gantry leveling complete", "Klipper", timeout=2.0, now=now
+            )
+            app._sync_overlays()
+            self.assertTrue(app.message_overlay.active)
+            state.messages.tick(now + 3.0)
+            app._sync_overlays()
+            self.assertEqual(app._current_page, Page.CALIBRATION)
+            self.assertIn("gantry", app.calibration.completed)
 
     async def test_calibration_progress_returns_to_previous_page(self):
         with tempfile.TemporaryDirectory() as directory:
