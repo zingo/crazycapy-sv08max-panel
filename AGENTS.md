@@ -150,7 +150,7 @@ Short rules (full workflow, screen contracts, hints and checklist:
   `move`, `settings`, `language`, `about`, `calibration`, `wifi_setup`,
   `filament` (plus custom Main/Printing pages). Moving the rail outside the
   left 62 px column also requires reflowing those page layouts; Industrial does this
-  with bottom numbered tabs and theme-owned Move/Settings/Language/About/
+  with bottom numbered tabs and theme-owned Move/Settings/About/
   Calibration/Wi-Fi/Filament overrides.
 - An override must match the stock module/class name and constructor signature.
   Resolution falls back per page to the base theme, then `screens/<module>.py`;
